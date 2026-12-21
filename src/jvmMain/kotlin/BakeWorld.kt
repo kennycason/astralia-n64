@@ -1,0 +1,647 @@
+package game.astralia
+
+import com.kengine.n64.N64Glb
+import com.kengine.n64.N64World
+import com.kengine.n64.N64World.Mesh
+import com.kengine.n64.N64World.Point
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.*
+
+private const val NIGHT = 0x100f27
+private const val STEEL = 0x354771
+private const val SLATE = 0x22264b
+private const val AQUA = 0x44ffe0
+private const val ICE = 0xb8f4ff
+private const val GOLD = 0xffb921
+private const val RED = 0xff408f
+
+fun main(args: Array<String>) {
+    val room = N64World()
+    val pilot = N64Glb(File(args[1]), unitsPerMeter = 1.0)
+    println(pilot.report())
+    for (i in Art.IDLE..Art.FIRE) room.pose(i, pilot, "Stances", (i - Art.IDLE) / 16.0)
+    room.animation(Art.WALK, pilot, "Stride")
+    room.animation(Art.RUN, pilot, "Sprint")
+    room.mesh(Art.LOTUS) { lotus() }
+    room.mesh(Art.ROOT) { arch(AQUA) }
+    room.mesh(Art.MOTH) { moth(1) }
+    room.mesh(Art.FLAP) { moth(-1) }
+    room.mesh(Art.PLUME) { gem(GOLD, 8, 14) }
+    room.mesh(Art.PRISM) { gem(AQUA, 10, 14) }
+    room.mesh(Art.ORBIT) { gem(RED, 10, 14) }
+    val garden = args[2] == "garden"
+    if (garden) {
+        room.mesh(Art.SKY) { dusk() }
+        room.mesh(Art.PLATE) { stone(64, 100, -100) }
+        room.mesh(Art.LEDGE) { stone(128, 16, 0) }
+        room.mesh(Art.SPINE) { stone(64, 176, 0) }
+        room.mesh(Art.REEDS) { reeds() }
+        room.mesh(Art.STARS) {
+            for (i in 0..4) {
+                val x = i * 64 - 128
+                val y = 90 + i * 79 % 128
+                val color = if (i % 2 == 0) 0xae76be else 0x668cca
+                panel(x-1,y,x+1,320,0,0x372d60)
+                quad(color,Point(x,y+15,1),Point(x+4,y,1),Point(x,y-15,1),Point(x-4,y,1))
+                quad(color,Point(x,y+3,2),Point(x+12,y,2),Point(x,y-3,2),Point(x-12,y,2))
+                panel(x-1,y-35,x+1,y-31,1,ICE)
+            }
+        }
+        room.mesh(Art.SEAL) {
+            panel(0, 0, 64, 64, -9, 0x463075)
+            for (i in 0..6) panel(4+i*9, 0, 6+i*9, 64, 0, 0x8664bc)
+            panel(58, 0, 64, 64, 3, AQUA)
+            eye(32, 31, 9, AQUA)
+        }
+        room.mesh(Art.CROWN) { arch(RED) }
+        room.mesh(Art.PULSE) { gem(GOLD, 4, 4) }
+        room.mesh(Art.RAY) { gem(AQUA, 6, 6) }
+        room.mesh(Art.STAR) { gem(RED, 4, 4) }
+        room.mesh(Art.SHADOW) {
+            quad(NIGHT,Point(-12,0,0),Point(0,0,-8),Point(12,0,0),Point(0,0,8))
+        }
+    } else {
+        room.pose(WorldArt.SLIDE, pilot, "Glide", 0.0)
+        room.mesh(WorldArt.GATEHOUSE) { gatehouse() }
+        room.mesh(WorldArt.FLOOR) { ledge(320, false) }
+        room.mesh(WorldArt.BRIDGE) { ledge(320, true) }
+        room.mesh(WorldArt.WALL) {
+            box(0,0,-9,16,224,2,SLATE)
+            panel(1,0,3,224,4,STEEL)
+            panel(13,0,15,224,4,STEEL)
+            for (y in 16..214 step 32) panel(6,y,10,y+6,6,0xa48ddc)
+        }
+        room.mesh(WorldArt.STEP) { ledge(128, true) }
+        room.mesh(WorldArt.TUNNEL) {
+            box(0,0,-8,64,48,2,SLATE)
+            panel(1,0,63,4,4,GOLD)
+            panel(1,45,63,48,4,ICE)
+            eye(32,24,6,GOLD)
+        }
+        room.mesh(WorldArt.SHELF) { ledge(96,true) }
+        room.mesh(WorldArt.CRAG) { rock(128,64,true) }
+        room.mesh(WorldArt.ROCK) { rock(64,48,false) }
+        room.mesh(WorldArt.CAVE) { grotto() }
+        room.mesh(WorldArt.GEAR) { cog() }
+        room.mesh(WorldArt.WORKS) { engineHouse() }
+        room.mesh(WorldArt.FRONDS) { fronds() }
+        room.mesh(WorldArt.CITY) { city() }
+        for (z in 0 until Atlas.ZONES) {
+            room.mesh(WorldArt.SKY+z) { horizon(z) }
+            if (z > 0) room.mesh(WorldArt.GROWTH+z) { flora(z) }
+            room.mesh(WorldArt.GUARDIAN+z) { guardian(z) }
+            if (z > 0) room.mesh(WorldArt.CREATURE+z-1) { creature(z) }
+        }
+    }
+    println(room.report())
+    val header = File(args[0])
+    header.parentFile.mkdirs()
+    header.writeText(room.header())
+    if (!garden) bakePetals(header.resolveSibling("petals.png"))
+}
+
+// Store the core and dark outline in one command per bullet.
+private fun bakePetals(target: File) {
+    val colors = intArrayOf(0xff4848, 0xff5c30, 0xb4ec40, 0xff3c55, 0xfc79ce, 0xff7e58, 0xffc841, 0x54ffd8, 0xff76df, 0x83bdff)
+    val sheet = BufferedImage(8 * colors.size, 8, BufferedImage.TYPE_INT_ARGB)
+    for (i in colors.indices) for (y in 0..7) for (x in 0..7) {
+        val u = x * 2 - 7
+        val v = y * 2 - 7
+        val d = u*u + v*v
+        val rgb = when {
+            d > 60 || (i >= Atlas.ZONES && d > 32) -> continue
+            d <= 4 -> 0xfffff6
+            d > 28 -> NIGHT
+            else -> colors[i]
+        }
+        sheet.setRGB(8*i + x, y, rgb or (255 shl 24))
+    }
+    check(ImageIO.write(sheet, "png", target))
+}
+
+private fun Mesh.panel(l: Int, b: Int, r: Int, t: Int, z: Int, rgb: Int) {
+    quad(rgb,Point(l,b,z),Point(r,b,z),Point(r,t,z),Point(l,t,z))
+}
+
+private fun Mesh.disk(x: Int, y: Int, z: Int, radius: Int, rgb: Int) {
+    fun rim(i: Int): Point {
+        val angle = i * PI / 14
+        return Point(x + (radius*cos(angle)).roundToInt(), y + (radius*sin(angle)).roundToInt(), z)
+    }
+    for (i in 0..27) triangle(rgb,Point(x,y,z),rim(i),rim(i+1))
+}
+
+private fun Mesh.dusk() {
+    // Sky, satellite and terrain are on separate depth planes for parallax.
+    val shades = intArrayOf(0xfd8977,0xea707d,0xd55a83,0xb34985,0x914084,
+        0x793c82,0x5e357c,0x493071,0x392968,0x2d2559,0x241e50,0x211a46,0x19153b)
+    for (i in shades.indices) panel(-1100,i*68-220,2300,i*68-152,-1450,shades[i])
+    panel(-1100,-740,2300,-220,-1450,shades[0])
+    panel(-1100,664,2300,1250,-1450,0x141335)
+    for (i in 0 until 76) {
+        val x = i*283%2500-620
+        val y = 174 + (i*167)%880
+        val w = if (i%5==0) 6 else 3
+        panel(x-w,y-w,x+w,y+w,-1310,0xffddc5)
+    }
+    // Non-overlapping rings retain their colors on the N64 depth buffer.
+    fun rim(i: Int, r: Int): Point {
+        val a = i * PI / 16
+        return Point(460 + (r*cos(a)).roundToInt(), 276 + (r*sin(a)).roundToInt(), -1150)
+    }
+    fun band(r: Int, radius: Int, color: Int) {
+        for (i in 0..31) quad(color, rim(i,r), rim(i+1,r), rim(i+1,radius), rim(i,radius))
+    }
+    band(201, 211, 0xe35791)
+    band(154, 175, 0xff8c64)
+    band(102, 154, 0xffbe76)
+    band(66, 102, 0xffe7a3)
+    disk(460,276,-1150,67,0x582863)
+    disk(447,295,-1010,18,0xfff3b1)
+    disk(1100,362,-940,49,0xeba1cb)
+    for (i in 0..13) {
+        val x = -540 + i*178
+        val y = 40 + i*79%184
+        val z = -715 + i*11
+        triangle(0x58366d,Point(x-220,-245,z),Point(x,y,z),Point(x+226,-245,z))
+        triangle(0x9e5482,Point(x,y,z+15),Point(x+65,-160,z+15),Point(x+178,-148,z+15))
+    }
+    for (i in 0..19) {
+        val x = i * 100 - 375
+        val y = 12 + i*79%103
+        val z = -400 + i*6
+        panel(x,-128,x+62,y,z,0x322552)
+        panel(x+12,y,x+51,y+18,z,0x322552)
+        panel(x+17,y+18,x+20,y+39,z,0x322552)
+        panel(x+6,y-10,x+39,y-6,z+10,0xe66f8d)
+        panel(x+51,y-47,x+56,y-6,z+10,0x5c477f)
+    }
+}
+
+private fun Mesh.stone(width: Int, height: Int, base: Int) {
+    val top = base + height
+    box(0, base, -20, width, top, 15, 0x4f4682)
+    panel(0, base, width, top - 5, 17, SLATE)
+    panel(0, top - 4, width, top - 1, 18, AQUA)
+    panel(0, top - 1, width, top, 19, ICE)
+    for (x in 8 until width step 16) {
+        val y = top - 7
+        triangle(if (x % 32 == 8) GOLD else STEEL, Point(x-4,y,20),Point(x+4,y,20),Point(x,y-6,20))
+    }
+    if (height <= 16) return
+    for (x in 0 until width step 32) {
+        panel(x+2,base,x+30,top-16,20,NIGHT)
+        panel(x+4,base,x+7,top-18,22,STEEL)
+        panel(x+22,base,x+26,top-28,22,0x432b68)
+    }
+    if (height > 120) {
+        eye(32, 110, 26, GOLD)
+        for (y in 12..90 step 18) panel(31,y,33,y+6,26,GOLD)
+    }
+}
+
+private fun Mesh.gem(color: Int, w: Int, h: Int) {
+    val ring = arrayOf(Point(w,0,0),Point(0,0,w),Point(-w,0,0),Point(0,0,-w))
+    for (i in ring.indices) {
+        val a = ring[i]
+        val b = ring[(i+1)%4]
+        triangle(if (i%2==0) 0xfff6bd else color, a,b,Point(0,h,0))
+        triangle(if (i%2==0) color else 0x983878, b,a,Point(0,-h,0))
+    }
+}
+
+private fun Mesh.eye(x: Int, y: Int, z: Int, light: Int) {
+    quad(light,Point(x-15,y,z),Point(x,y+10,z),Point(x+15,y,z),Point(x,y-10,z))
+    quad(NIGHT,Point(x-5,y,z+1),Point(x,y+9,z+1),Point(x+5,y,z+1),Point(x,y-9,z+1))
+    panel(x-1,y-3,x+2,y+3,z+2,ICE)
+}
+
+private fun Mesh.arch(light: Int) {
+    panel(-21,0,21,52,-10,NIGHT)
+    triangle(NIGHT,Point(-21,52,-10),Point(21,52,-10),Point(0,73,-10))
+    for (s in listOf(-1,1)) {
+        val x = s*21
+        box(x-3,0,-10,x+3,52,0,STEEL)
+        panel(x-1,0,x+1,52,1,light)
+        quad(light,Point(x,50,2),Point(0,70,2),Point(0,74,2),Point(x,54,2))
+        triangle(light,Point(x-3,52,0),Point(x+3,52,0),Point(x,66,0))
+    }
+    eye(0,49,3,light)
+}
+
+private fun Mesh.moth(flap: Int) {
+    for (s in listOf(-1,1)) {
+        triangle(0x663285,Point(0,-4,-2),Point(s*24,flap*17,-2),Point(s*18,-11,-2))
+        triangle(RED,Point(0,0,-1),Point(s*24,flap*17,-1),Point(s*13,flap*2,-1))
+        triangle(AQUA,Point(s*10,-2,0),Point(s*20,-7,0),Point(s*12,-14,0))
+    }
+    quad(NIGHT,Point(-17,0,1),Point(0,13,1),Point(17,0,1),Point(0,-13,1))
+    eye(0,0,2,GOLD)
+}
+
+private fun Mesh.lotus() {
+    // Dark silhouettes anchor the luminous petals behind the playable plane.
+    for (i in -3..3) {
+        val x = i*43
+        val y = 35+abs(i)*24
+        panel(x-4,-12,x+4,y,-10,0x331952)
+        quad(0x4b2769,Point(x,y-15,0),Point(x-21,y+16,0),Point(x,y+50,0),Point(x+21,y+16,0))
+        for (s in listOf(-1,1)) {
+            triangle(0x752962,Point(x,y-11,2),Point(x+s*36,y+34,2),Point(x+s*7,y+19,2))
+            triangle(0xaa5698,Point(x,y-11,4),Point(x+s*19,y+16,4),Point(x,y+6,4))
+        }
+        panel(x-2,y+12,x+2,y+21,6,0xf3948d)
+    }
+}
+
+private fun Mesh.reeds() {
+    for (i in -4..4) {
+        val x = i*34
+        val y = 38+(i+4)*87%150
+        panel(x-3,-10,x+3,y,-6,0x271943)
+        panel(x-1,0,x+1,y,0,0x44618a)
+        quad(0x174869,Point(x,y-18,2),Point(x-11,y,2),Point(x,y+22,2),Point(x+11,y,2))
+        triangle(0x39cfc5,Point(x-6,y,3),Point(x,y+16,3),Point(x+6,y,3))
+        panel(x-1,y+28,x+1,y+32,4,ICE)
+    }
+}
+
+private val hue = intArrayOf(0xff568d,0x52ffca,0xff962e,0xd59dff,0xc5ff64,0x82eaff)
+private val deep = intArrayOf(0x502660,0x104262,0x612038,0x372669,0x113737,0x203a6a)
+private val haze = intArrayOf(0xdd668b,0x197d89,0xe35849,0x823dab,0x538d64,0x5384bb)
+
+private fun Mesh.ledge(w: Int, pass: Boolean) {
+    // Separate bands avoid depth ties across the full width of a platform.
+    panel(0,0,w,3,0,0x57547a)
+    panel(0,3,w,13,0,if (pass) 0x3b3865 else 0x211c44)
+    panel(0,13,w,16,0,if (pass) AQUA else 0xb5a0da)
+    for (x in 16 until w step 32) {
+        if (pass) triangle(ICE,Point(x-5,11,6),Point(x,6,6),Point(x+5,11,6))
+        else panel(x-2,6,x+2,11,3,0x696592)
+    }
+}
+
+private fun Mesh.horizon(z: Int) {
+    // A moving backdrop anchored to the camera keeps coordinates small in a large world.
+    fun mix(a: Int, b: Int, t: Int): Int {
+        fun channel(n: Int) = (((a shr n and 255)*(16-t) + (b shr n and 255)*t)/16) shl n
+        return channel(16) or channel(8) or channel(0)
+    }
+    for (i in 0..16) panel(-820,i*50-420,820,i*50-370,-520,mix(haze[z],0x0b0b28,i))
+    // Pinpricks and wandering satellites above the ridge.
+    for (i in 0..6) {
+        val u = (i*219+z*37)%930-465
+        val v = (i*133+57*z)%220+42
+        val n = if (i%3 == 0) 10 else 6
+        val color = if (i%2 == 0) 0xdaa5ce else 0x8ee2dd
+        quad(color,Point(u,v-n,-450),Point(u-2,v,-450),Point(u,v+n,-450),Point(u+2,v,-450))
+        panel(u-n+2,v-1,u+n-2,v+1,-448,color)
+    }
+    for (i in 0..39) {
+        val x = (i*193)%1100-550
+        val y = (i*101)%490-140
+        panel(x,y,x+4,y+4,-440,if (i%3 == 0) hue[z] else 0xffdcce)
+    }
+    val x = if (z%2 == 0) 126 else -131
+    val y = 96
+    if (z == 4) {
+        for (i in 0..5) {
+            val u = i*168-410
+            val v = 52+i*127%160
+            disk(u,v,-396,30+i*6,0x38735e)
+            disk(u-12,v+8,-358,14+i*3,0xb5db76)
+        }
+    } else if (z == 5) {
+        for (i in 0..9) {
+            val u = 116*i-520
+            val v = (i*79)%162
+            quad(if (i%2==0) 0x225490 else 0x5887cd,Point(u-24,410,-400),Point(u+48,410,-400),
+                Point(u+85,10+v,-400),Point(u+40,38+v,-400))
+            triangle(0x8efde7,Point(u+48,410,-381),Point(u+85,10+v,-381),Point(u+67,127+v,-381))
+        }
+    } else {
+        disk(x,y,-400,108,hue[z])
+        disk(x,y,-370,92,if (z == 0) 0xffd275 else deep[z])
+        disk(x,y,-340,68,if (z == 0) 0x692860 else hue[z])
+        disk(x-5,y+9,-310,50,NIGHT)
+        disk(x-16,y+29,-288,11,ICE)
+        if (z == 0 || z == 3) {
+            for (i in 0..26) {
+                val a = i*PI/13.5
+                val u = x+(141*cos(a)).roundToInt()
+                val v = y+(30*sin(a)).roundToInt()+(u-x)/3
+                panel(u-2,v-2,u+2,v+2,if (i<14) -409 else -282,if (i%3==0) AQUA else 0xe49acb)
+            }
+        }
+    }
+    for (i in 0..12) {
+        val l = i*78-480
+        val h = i*137%131 - 58
+        triangle(deep[z],Point(l-104,-302,-238),Point(l,h,-238),Point(l+106,-302,-238))
+        triangle(0x1e193b,Point(l+24,-309,-207),Point(l+62,h-55,-207),Point(l+164,-309,-207))
+    }
+}
+
+private fun Mesh.flora(z: Int) {
+    for (i in -3..3) {
+        val x = 45*i
+        val h = 28 + (i+3)*109%113
+        val tilt = (i%2)*12
+        when (z) {
+            1 -> { // Kelp spires and suspended air bubbles.
+                quad(0x164e65,Point(x-6,0,0),Point(x+6,0,0),Point(x+tilt+8,h,0),Point(x+tilt-7,h,0))
+                for (s in listOf(-1,1)) triangle(0x267c86,Point(x,h/3,2),Point(x+s*23,h/2+19,2),Point(x,h/2,2))
+                panel(x+tilt-3,h,x+tilt+3,h+6,2,0x38cca8)
+                panel(x-9,h+25,x-6,h+28,2,0x77ded9)
+            }
+            2 -> { // Forked obsidian trunks.
+                triangle(0x39142f,Point(x-18,0,0),Point(x+8,0,0),Point(x+tilt,h+42,0))
+                for (s in listOf(-1,1)) triangle(0x581c33,Point(x,h/2,1),Point(x+s*30,h+28,1),Point(x,h,1))
+                panel(x,h-17,x+3,h,3,0xe85729)
+            }
+            4 -> {
+                panel(x-4,0,x+4,h,0,0x14393a)
+                quad(0x218765,Point(x-28,h,3),Point(x-12,h+18,3),Point(x+13,h+16,3),Point(x+28,h,3))
+                triangle(0x26604c,Point(x-28,h,4),Point(x,h-8,4),Point(x+28,h,4))
+                panel(x-5,h+6,x+3,h+10,8,0xa3da65)
+                panel(x+13,h+28,x+16,h+31,4,0xf5e284)
+            }
+            5 -> {
+                triangle(0x2e4f8c,Point(x-26,0,0),Point(x+tilt,h+40,0),Point(x+18,0,0))
+                triangle(0x6599c9,Point(x-22,8,3),Point(x+tilt,h+40,3),Point(x+tilt,h/2,3))
+                panel(x-6,h+46,x-3,h+49,6,ICE)
+            }
+            else -> { // Crystals.
+                quad(0x3d296c,Point(x-17,h/2,0),Point(x,0,0),Point(x+19,h/2,0),Point(x,h+20,0))
+                triangle(0x8365bd,Point(x-17,h/2,2),Point(x,h+20,2),Point(x-6,h/2+8,2))
+                panel(x-2,h+33,x+2,h+38,2,0xddadff)
+            }
+        }
+    }
+}
+
+private fun Mesh.guardian(z: Int) {
+    if (z == 3) return hydraCrown()
+    if (z == 4) return colony()
+    if (z == 5) return bell()
+    val tint = hue[z]
+    for (s in listOf(-1,1)) {
+        when (z) {
+            0 -> for (i in 0..3) { // A many-winged lantern.
+                val t = 52 - i*23
+                triangle(deep[z],Point(0,0,-5),Point(s*(66-i*4),t,-5),Point(s*36,t-24,-5))
+                triangle(tint,Point(s*20,0,-3),Point(s*(66-i*4),t,-3),Point(s*42,t-13,-3))
+            }
+            1 -> for (i in 1..4) {
+                val x = s*11*i
+                quad(0x258694,Point(x-5,14,-4),Point(x+4,12,-4),Point(x+s*9,-34-i*4,-4),Point(x,-17,-4))
+                triangle(tint,Point(x,-20,-2),Point(x+s*9,-34-i*4,-2),Point(x+s*5,-52-i*3,-2))
+            }
+            2 -> {
+                triangle(0xff6a22,Point(s*7,0,-5),Point(s*54,65,-5),Point(s*42,5,-5))
+                for (i in 1..3) triangle(GOLD,Point(s*31,i*9,-3),Point(s*28,i*15+23,-3),Point(s*48,i*11,-3))
+                triangle(tint,Point(s*14,0,0),Point(s*44,-6,0),Point(s*18,-43,0))
+            }
+        }
+    }
+    if (z == 1) {
+        for (s in listOf(-1,1)) {
+            quad(0x24adbb,Point(0,42,0),Point(s*33,27,0),Point(s*53,-5,0),Point(0,-5,0))
+            triangle(0x89ffca,Point(0,42,4),Point(s*27,24,4),Point(s*45,0,4))
+            panel(s*11-3,6,s*11+3,15,6,NIGHT)
+            panel(s*11-1,10,s*11+1,14,9,ICE)
+        }
+        panel(-52,-7,52,-3,9,0xb8fcf5)
+        return
+    }
+    if (z == 2) {
+        for (s in listOf(-1,1)) {
+            quad(if (s > 0) 0xe0ac82 else 0xffe1a1,Point(0,26,2),Point(s*26,12,2),Point(s*11,-22,2),Point(0,-29,2))
+            triangle(NIGHT,Point(s*20,9,7),Point(s*5,3,7),Point(s*13,-4,7))
+            panel(s*13-2,1,s*13+2,5,10,RED)
+        }
+        triangle(NIGHT,Point(-6,-17,10),Point(6,-17,10),Point(0,-23,10))
+        return
+    }
+    disk(0,0,1,32,tint)
+    disk(0,0,5,27,NIGHT)
+    eye(0,0,10,if (z==2) GOLD else ICE)
+    for (s in listOf(-1,1)) triangle(tint,Point(-6,s*16,11),Point(6,s*16,11),Point(0,s*23,11))
+}
+
+// The Violet Deep enemies are young hydras. They share a crown mesh
+// with Iris so the articulated neck and root fit the same 64-slot bank.
+private fun Mesh.hydraScale() {
+    for (s in listOf(-1,1)) {
+        quad(0x291348,Point(0,20,0),Point(17*s,7,0),Point(14*s,-10,1),Point(0,-19,1))
+        triangle(0x7c48ad,Point(0,12,4),Point(19*s,8,4),Point(0,-12,4))
+        triangle(0x4f2f85,Point(0,-11,7),Point(12*s,4,7),Point(0,8,7))
+        triangle(0xcb81e5,Point(0,11,9),Point(13*s,8,9),Point(0,6,9))
+    }
+}
+
+private fun Mesh.hydraCrown() {
+    for (s in listOf(-1,1)) {
+        // Back-swept horns, a layered gill fan and hooked ivory fangs.
+        triangle(0x7f37ae,Point(8*s,8,-4),Point(33*s,29,-4),Point(24*s,-3,-4))
+        triangle(0xff6ca5,Point(8*s,8,-2),Point(33*s,29,-2),Point(19*s,8,-2))
+        for (i in 0..2) {
+            val y = 12-i*10
+            triangle(if (i==1) 0xe05baf else 0x7954d3,
+                Point(12*s,y,0),Point((37-i*4)*s,y-3,0),Point(10*s,y-15,0))
+        }
+        quad(0x412575,Point(0,21,3),Point(23*s,7,3),Point(13*s,-15,3),Point(0,-21,3))
+        triangle(0xa38af8,Point(0,21,5),Point(23*s,7,5),Point(0,10,5))
+        triangle(0xf9a350,Point(0,18,8),Point(5*s,13,8),Point(0,8,8))
+        triangle(0x150e2e,Point(0,-22,7),Point(15*s,-8,7),Point(0,-7,7))
+        triangle(ICE,Point(7*s,-8,10),Point(14*s,-7,10),Point(9*s,-20,10))
+        triangle(RED,Point(0,-25,12),Point(12*s,-14,12),Point(0,-18,12))
+    }
+    quad(NIGHT,Point(0,11,12),Point(18,4,12),Point(0,-7,12),Point(-18,4,12))
+    eye(0,2,15,GOLD)
+}
+
+private fun Mesh.creature(z: Int) {
+    if (z == 3) return hydraScale()
+    for (s in listOf(-1,1)) {
+        when (z) {
+            1 -> triangle(AQUA,Point(0,-7,0),Point(s*26,10,0),Point(s*7,9,0))
+            2 -> for (i in 0..2) triangle(GOLD,Point(s*i*7,-7,0),Point(s*(i*7+4),15-i*4,0),Point(s*(i*7+7),-9,0))
+            4 -> {
+                triangle(0xd3ff54,Point(0,22,0),Point(s*24,1,0),Point(0,0,0))
+                triangle(0x438057,Point(0,0,0),Point(s*18,0,0),Point(s*9,-18,0))
+            }
+            5 -> triangle(0x88d4f8,Point(0,-24,0),Point(s*16,7,0),Point(0,19,0))
+            else -> triangle(0x8752dc,Point(s*16,0,0),Point(0,s*21,0),Point(-s*16,0,0))
+        }
+    }
+    eye(0,0,3,hue[z])
+}
+
+private fun Mesh.rock(w: Int, h: Int, roof: Boolean) {
+    panel(0,0,w,h,0,0x211936)
+    for (i in 0 until w/16) {
+        val x = i*16
+        val y = if (roof) 5+(i*19)%22 else h-(i*13)%18
+        triangle(0x594773,Point(x,if (roof) h else 0,3),Point(x+16,if (roof) h else 0,3),Point(x+8,y,3))
+        triangle(0x373253,Point(x,0,6),Point(x+9,h,6),Point(x+16,h/2,6))
+    }
+    if (roof) panel(0,0,w,3,9,0x91749c) else panel(0,h-3,w,h,9,0xffb56d)
+}
+
+private fun Mesh.grotto() {
+    // Twin layers of mineral teeth behind the collision plane.
+    for (i in 0..8) {
+        val x = i*44-176
+        val h = 29+(i*91)%112
+        triangle(0x19152f,Point(x-56,282,-10),Point(x+32,282,-10),Point(x+8,227-h,-10))
+        triangle(0x2d234c,Point(x-39,273,-2),Point(x+5,264,-2),Point(x+8,227-h,-2))
+        triangle(0x191532,Point(x-65,-54,0),Point(x-8,h,0),Point(x+64,-54,0))
+        panel(x+7,203-h,x+10,209-h,8,0x7769a5)
+    }
+}
+
+private fun Mesh.bell() {
+    for (s in listOf(-1,1)) {
+        quad(0x334979,Point(0,42,0),Point(s*25,24,0),Point(s*36,-19,0),Point(0,-23,0))
+        triangle(0x8ec8f0,Point(s*20,24,5),Point(s*24,-18,5),Point(s*33,-18,5))
+        for (i in 0..2) {
+            val y = i*13
+            triangle(if (i==1) ICE else 0x43abdf,Point(s*25,y-12,1),Point(s*61,y+16,1),Point(s*39,y-19,1))
+        }
+    }
+    panel(-5,35,5,48,3,GOLD)
+    panel(-9,39,9,44,5,ICE)
+    panel(-42,-24,42,-16,10,0x6ee9ff)
+    panel(-44,-28,44,-24,12,0x164570)
+    disk(0,-29,7,9,GOLD)
+    quad(ICE,Point(0,22,6),Point(12,4,6),Point(0,-11,6),Point(-12,4,6))
+    triangle(NIGHT,Point(0,15,10),Point(-6,0,10),Point(6,0,10))
+}
+
+private fun Mesh.colony() {
+    for (s in listOf(-1,1)) {
+        for (i in 0..2) {
+            val x = s*(19+i*15)
+            val y = 20-i*11
+            triangle(0x413c53,Point(0,-4,1),Point(x,y,1),Point(x,-31,1))
+            triangle(0x59cf98,Point(x,-30,4),Point(x+s*14,-12,4),Point(x,-8,4))
+        }
+        quad(0x387755,Point(0,2,5),Point(s*51,-2,5),Point(s*26,31,5),Point(0,41,5))
+        triangle(0xb2ee68,Point(0,41,9),Point(s*36,22,9),Point(s*51,-2,9))
+        triangle(0xf8cf89,Point(0,-7,10),Point(s*51,-2,10),Point(s*34,7,10))
+        for (i in 0..2) panel(s*(9+9*i)-2,20-i*4,s*(9+9*i)+2,25-i*4,13,0xf5ecda)
+    }
+    panel(-11,-22,11,-9,10,NIGHT)
+    for (i in -1..1) panel(i*6-1,-18,i*6+2,-9,13,0xd1ff58)
+}
+
+// A YZ wheel turned to face the camera by yaw. Pitch then spins its axle.
+private fun Mesh.cog() {
+    fun point(step: Int, radius: Int, depth: Int): Point {
+        val a = step*PI/24.0
+        return Point(-depth,(radius*sin(a)).roundToInt(),(radius*cos(a)).roundToInt())
+    }
+    fun band(i: Int,j: Int,a: Int,b: Int,d: Int,tint: Int) =
+        quad(tint,point(i,a,d),point(j,a,d),point(j,b,d),point(i,b,d))
+    for (i in 0 until 48 step 2) {
+        band(i,i+2,30,37,0,0x704056)
+        band(i,i+2,33,35,2,0xcb7356)
+        if (i%4==0) band(i,i+2,36,42,1,0xae6049)
+        if (i%8==0) band(i,i+2,7,31,1,0x884558)
+        if (i%4==0) {
+            triangle(0x3c2844,Point(-3,0,0),point(i,12,3),point(i+4,12,3))
+            band(i,i+4,5,8,4,0xffb154)
+        }
+    }
+    band(0,2,25,30,5,AQUA)
+}
+
+private fun Mesh.engineHouse() {
+    panel(-160,-10,160,248,0,0x141229)
+    for (i in -3..3) {
+        val x = i*48
+        panel(x-15,0,x+14,240,1,0x2d2849)
+        panel(x-14,0,x-12,240,3,0x5b4263)
+        for (y in 26..226 step 64) panel(x-12,y,x+12,y+5,4,0x473959)
+        for (y in 35..204 step 80) panel(x-6,y,x+6,y+2,5,0x8ec0bf)
+    }
+    for (s in listOf(-1,1)) {
+        val x = s*118
+        panel(x-7,0,x+7,240,8,0x352539)
+        panel(x-4,0,x+3,240,9,0x93594d)
+        for (y in 46..215 step 60) panel(x-10,y,x+10,y+8,11,0x542f45)
+    }
+    panel(-100,13,100,20,8,0x533b54)
+    panel(-93,15,93,17,9,0xffad62)
+}
+
+// The first mesh also establishes the camera at the world origin. All
+// playable terrain starts two rows above it. Reuse this slot at doorways.
+private fun Mesh.gatehouse() {
+    // Stepped silhouette with paired observatory towers and inset lanterns.
+    for (s in listOf(-1,1)) {
+        for (j in 0..2) {
+            val x = s*(45+24*j)
+            val h = 116-j*28 + if (s < 0 && j == 1) 14 else 0
+            panel(x-12,-12,x+12,h-6,-24,0x1e163b)
+            panel(x-12,h-6,x+12,h,-24,0x594273)
+            triangle(0x45305f,Point(x-13,h,-24),Point(x+13,h,-24),Point(x,h+26,-24))
+            panel(x-1,h+26,x+1,h+39,-24,0xd3a5ed)
+            val light = if (s < 0) 0xff639f else 0x53e8d7
+            panel(x-2,h+37,x+2,h+41,-18,light)
+            for (k in 1..3) {
+                val y = h-18*k
+                panel(x-4,y-5,x-1,y+2,-6,if (k == 1) light else 0x714778)
+                panel(x+2,y-5,x+5,y+2,-6,0x745496)
+            }
+        }
+    }
+    panel(-38,-8,38,96,-16,0x271a40)
+    triangle(0x4e346d,Point(-43,102,-16),Point(43,102,-16),Point(0,141,-16))
+    panel(-41,96,41,102,-16,0x896298)
+    panel(-26,-8,26,56,-7,0x6b467a)
+    triangle(0x9a619a,Point(-26,56,-7),Point(26,56,-7),Point(0,78,-7))
+    panel(-21,-8,21,54,1,0x0b0a22)
+    triangle(0x0b0a22,Point(-21,54,1),Point(21,54,1),Point(0,71,1))
+    for (s in listOf(-1,1)) {
+        val x = s*25
+        panel(x-2,0,x+2,57,3,if (s < 0) 0xfa6899 else AQUA)
+        panel(x-5,0,x+5,7,4,0x9377a5)
+    }
+    // Eclipse and four-pointed star echo the title without changing it.
+    disk(0,103,-5,20,0xf36eaa)
+    disk(1,104,5,16,0x170f31)
+    triangle(0xffcf6f,Point(-10,104,16),Point(10,104,16),Point(0,102,16))
+    quad(0xffe9aa,Point(0,115,16),Point(2,104,16),Point(0,93,16),Point(-2,104,16))
+}
+
+private fun Mesh.city() {
+    for (i in -4..4) {
+        val x = i*41
+        val h = 43+((i+5)*71%88)
+        panel(x-17,-32,x+17,h-7,0,0x211938)
+        panel(x-19,h-7,x+19,h,0,0x503574)
+        triangle(0x49315b,Point(x-17,h,0),Point(x,h+26,0),Point(x+17,h,0))
+        panel(x-1,h+25,x+1,h+34,0,0xefa1ff)
+        for (y in 19 until h-16 step 21) {
+            panel(x-9,y,x-5,y+7,14,0x86539f)
+            panel(x+3,y,x+7,y+7,14,if ((i+y)%3 == 0) 0xf4abbe else 0x67669e)
+        }
+    }
+    panel(-190,30,190,35,24,0x110f29)
+    panel(-190,35,190,37,24,0x785792)
+}
+
+private fun Mesh.fronds() {
+    for (i in -4..4) {
+        val x = i*13
+        val y = 6+(i+6)*31%18
+        val l = if (i%2==0) 9 else -8
+        triangle(0x12162e,Point(x-10,-12,0),Point(x+l,y,0),Point(x+12,-12,0))
+        triangle(0x1b3b4b,Point(x+1,0,1),Point(x+l,y,1),Point(x+6,0,1))
+        if (i%3==0) panel(x+l,y,x+l+2,y+2,2,0x64c6a3)
+    }
+}

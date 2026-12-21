@@ -1,0 +1,142 @@
+package game.astralia
+
+import com.kengine.render.RenderContext
+import kotlin.math.abs
+
+/** The three crowns shield Iris. All positions are shared by aim, hits and drawing. */
+internal class Hydra {
+    companion object {
+        const val CORE = 3
+        const val CROWN_HP = 18
+        const val LIFE = 3*CROWN_HP+26
+    }
+
+    val x = IntArray(3)
+    val y = IntArray(3)
+    val hp = IntArray(3)
+    val flash = IntArray(3)
+    val windup = IntArray(3)
+    val exposed get() = hp[0]+hp[1]+hp[2] == 0
+
+    fun reset() {
+        hp.fill(CROWN_HP)
+        flash.fill(0)
+        windup.fill(0)
+    }
+
+    fun update(p: Patterns, body: Runner) {
+        val t = p.time
+        for (i in 0..2) if (flash[i] > 0) flash[i]--
+        if (exposed) {
+            if (t%40 == 0) {
+                // The safe spokes rotate between waves. The last ring of
+                // each group breaks into two faster fans instead.
+                val turn = t/40
+                if (turn%3 == 2) p.fan(body,3)
+                else for (i in 0..31 step 2) if (i%8 != 0) p.spoke(i+turn*3,435)
+            }
+            if (t%60 == 30) p.fan(body,1)
+            return
+        }
+        for (i in 0..2) {
+            if (hp[i] == 0) continue
+            val beat = (t+166-i*36)%111
+            windup[i] = if (beat >= 108) beat-107 else 0
+            x[i] = p.x + (i-1)*65 + p.drift(t+i*42,5)/16
+            y[i] = p.y + (if (i == 1) 91 else 59) + p.drift(t+i*36,4)/20 + windup[i]/3
+            if (beat != 0) continue
+            when (i) {
+                0 -> p.fan(body,2,x[i],y[i])
+                1 -> for (j in 0..31 step 3) p.spoke(j+t/11,315,x[i],y[i])
+                2 -> for (j in -3..3) p.emit(x[i],y[i],j*109+(body.x-x[i]).coerceIn(-130,130),326-abs(j)*40,-12)
+            }
+        }
+    }
+
+    // CORE is shielded while any crown lives. Excess damage cannot jump
+    // from a dying head into the next one.
+    fun damage(part: Int, amount: Int): Int {
+        if (part == CORE) return if (exposed) amount else 0
+        val hit = minOf(hp[part],amount)
+        hp[part] -= hit
+        flash[part] = if (hp[part] == 0) 28 else 6
+        return hit
+    }
+
+    fun partAt(p: Patterns, u: Int, v: Int, rx: Int, ry: Int): Int {
+        for (i in 0..2) {
+            if (hp[i] > 0 && abs(u-x[i]) <= 21+rx && abs(v-y[i]) <= 20+ry) return i
+        }
+        if (exposed && abs(u-p.x) <= 30+rx && abs(v-p.y) <= 30+ry) return CORE
+        return -1
+    }
+
+    fun firstLiving(): Int {
+        for (i in 0..2) if (hp[i] > 0) return i
+        return CORE
+    }
+}
+
+private val crownLight = intArrayOf(PINK, MINT, GOLD)
+
+internal fun Astralia.drawHydra(r: RenderContext) {
+    val h = fight.hydra
+    val l = 160-cameraX
+    val f = 120+cameraY
+    val x = fight.x
+    val y = fight.y
+    // Repeated overlapping scales form three articulated necks. Move the
+    // bend, keeping each end fixed to the crown and shared root.
+    for (i in 0..2) {
+        val u = h.x[i]
+        val v = h.y[i]
+        if (h.hp[i] == 0) {
+            if (h.flash[i] > 0) {
+                val radius = 28-h.flash[i]
+                for (j in 0..31 step 4) {
+                    r.fillRect(l+u+wave[j]*radius/128,f-v+wave[(j+8) and 31]*radius/128-radius,3,3,crownLight[i])
+                }
+            }
+            continue
+        }
+        val sway = wave[(tick/5+i*7) and 31]/25
+        for (j in 1..4) {
+            val a = x+(u-x)*j/5+(sway+(i-1)*15)*j*(5-j)/6
+            val b = y+(v-y)*j/5
+            if (r.supportsWorld3D) r.drawMesh3D(WorldArt.SCALE,a,b,-18+j*2,scale=1060-j*43)
+            else r.fillRect(l+a-9,f-b-10,19,21,0xff934a77.toInt())
+        }
+        val charge = h.windup[i]
+        val tint = if (h.flash[i] > 0) PALE else crownLight[i]
+        if (r.supportsWorld3D) {
+            r.drawMesh3D(WorldArt.HYDRA,u,v,0,scale=1000+charge*6+if (h.flash[i] > 0) 130 else 0)
+        } else {
+            r.drawTriangle(l+u-29,f-v-30,l+u+29,f-v-30,l+u,f-v+27,tint)
+            r.fillRect(l+u-15,f-v-10,30,21,INK)
+        }
+        val pupil = (body.x-u).coerceIn(-60,60)/20
+        r.fillRect(l+u-9,f-v-6,19,8,tint)
+        r.fillRect(l+u+pupil-2,f-v-7,5,10,INK)
+        // Each head has a separate health strip and a contracting tell.
+        r.fillRect(l+u-11,f-v-32,22,4,INK)
+        r.fillRect(l+u-10,f-v-31,(h.hp[i]*20+Hydra.CROWN_HP-1)/Hydra.CROWN_HP,2,tint)
+        if (charge > 0) for (j in 0..31 step 4) {
+            val d = 38-charge
+            r.fillRect(l+u+wave[j]*d/256-1,f-v+wave[(j+8) and 31]*d/256-1,3,3,tint)
+        }
+    }
+    val cx = x+l
+    val cy = f-y
+    if (r.supportsWorld3D) {
+        r.drawMesh3D(WorldArt.SCALE,x,y,-3,scale=if (h.exposed) 2300 else 1970)
+    } else r.fillRect(cx-29,cy-29,58,58,0xff793851.toInt())
+    if (h.exposed) {
+        r.drawTriangle(cx-19,cy,cx,cy-12,cx+19,cy,PALE)
+        r.drawTriangle(cx-19,cy,cx,cy+12,cx+19,cy,PINK)
+        r.fillRect(cx-4,cy-10,8,20,INK)
+        r.fillRect(cx-1,cy-3,3,6,GOLD)
+    } else for (i in 0..2) {
+        val u = cx+12*(i-1)
+        r.fillRect(u-3,cy-5,7,10,if (h.hp[i] > 0) crownLight[i] else INK)
+    }
+}

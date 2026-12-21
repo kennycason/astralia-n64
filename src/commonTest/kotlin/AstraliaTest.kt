@@ -1,0 +1,458 @@
+package game.astralia
+
+import com.kengine.PortableFrameDriver
+import com.kengine.audio.AudioCommandType
+import com.kengine.audio.AudioContext
+import com.kengine.input.InputButton
+import com.kengine.input.InputState
+import kotlin.test.*
+
+class AstraliaTest {
+    private fun press(vararg keys: InputButton) = InputState().apply { for (k in keys) set(k) }
+    private fun atlas() = Atlas().apply { generate(1) }
+
+    @Test fun chargeStoreBurstAndTimeout() {
+        val a = atlas()
+        val c = a.cells[a.start]
+        val b = Runner(a).apply { gear = Gear.BOOSTER }
+        repeat(2) { lap ->
+            b.reset(c.x+80,c.y+16)
+            repeat(95) { b.step(1,true,false,false,false,false) }
+            assertTrue(b.boosted && b.vx == 6*Runner.ONE)
+            b.step(0,false,true,false,false,true)
+            assertTrue(b.bank == 210 && !b.boosted && b.vx == 0)
+            val x = b.x
+            if (lap == 0) {
+                b.step(1,false,false,true,true,false)
+                repeat(25) { b.step(0,false,false,false,false,false) }
+                assertEquals(x+260,b.x)
+                assertEquals(0,b.bank)
+                assertEquals(0,b.burst)
+            } else {
+                repeat(210) { b.step(0,false,false,false,false,false) }
+                assertEquals(0,b.bank)
+                b.step(0,false,false,true,true,true,up=true)
+                assertEquals(0,b.burst)
+                assertTrue(b.jumped)
+            }
+        }
+    }
+
+    @Test fun burstStopsAtAClosedWall() {
+        val a = atlas()
+        val c = a.cells[a.start]
+        val b = Runner(a).apply { gear = Gear.BOOSTER }
+        b.reset(c.x+80,c.y+16)
+        repeat(95) { b.step(1,true,false,false,false,false) }
+        b.step(0,false,true,false,false,true)
+        val d = a.cells[a.start+1]
+        d.block(WorldArt.WALL,208,16,16,224)
+        b.step(1,false,false,true,true,false)
+        repeat(32) { b.step(0,false,false,false,false,false) }
+        assertEquals(d.x+208-Runner.RADIUS,b.x)
+        assertEquals(0,b.burst)
+    }
+
+    @Test fun slideStaysLowUnderARoofThenStands() {
+        val a = atlas()
+        val c = a.cells.first { cell -> (0 until cell.count).any { cell.blocks[it].shape == WorldArt.TUNNEL && cell.blocks[it].bottom == cell.y+48 } }
+        val b = Runner(a).apply { gear = Gear.BOOSTER; gear = gear or Gear.SLIDE }
+        b.reset(c.x+28,c.y+16)
+        repeat(17) { b.step(1,true,false,false,false,false) }
+        b.step(1,true,true,false,false,true)
+        assertTrue(b.slide > 0)
+        assertEquals(WorldArt.SLIDE,b.pose(false))
+        repeat(22) { b.step(1,false,false,false,false,false) }
+        assertTrue(b.crouched && b.x in c.x+128..c.x+192)
+        b.step(1,false,false,true,true,false)
+        assertFalse(b.jumped)
+        repeat(36) { b.step(1,false,false,false,false,false) }
+        assertFalse(b.crouched)
+        assertTrue(b.x > c.x + 200)
+    }
+
+    @Test fun climbAndDropAcrossEveryTemplate() {
+        val a = atlas()
+        a.unlock(31)
+        val types = mutableSetOf<Int>()
+        for (c in a.cells) if (c.exits and Way.N != 0 && c.kind != Place.CHIMNEY) {
+            types.add(c.variant)
+            val b = Runner(a).apply { gear = Gear.BOOSTER }
+            b.reset(c.x+160,c.y+16)
+            val heights = listOf(c.y+16, c.blocks[c.count-2].top, c.blocks[c.count-1].top, c.y+256)
+            for (level in 1..3) {
+                repeat(95) { b.step(0,false,false,it==0,true,false) }
+                assertEquals(heights[level],b.y,"cell ${c.id} at level $level")
+                assertTrue(b.grounded)
+            }
+            for (level in 2 downTo 0) {
+                repeat(80) { b.step(0,false,it==0,it==0,it==0,true) }
+                assertEquals(heights[level],b.y,"cell ${c.id} at level $level")
+            }
+        }
+        assertEquals(12,types.size)
+    }
+
+    @Test fun onlyAChargedRunnerCanBreakShortcutsFromEitherDirection() {
+        val a = atlas()
+        for (dir in listOf(1,-1)) {
+            val side = if (dir > 0) Way.E else Way.W
+            val back = if (dir > 0) Way.W else Way.E
+            val c = a.cells.first { it.cracks and side != 0 }
+            val next = a.cells[c.id+dir]
+            val b = Runner(a).apply { gear = Gear.BOOSTER or Gear.BREAKER }
+            val x = c.x + if (dir > 0) 26 else 294
+            b.reset(x,c.y+16)
+            repeat(180) { b.step(dir,false,false,false,false,false) }
+            assertEquals(c.x + if (dir > 0) 297 else 23,b.x)
+            assertTrue(c.exits and side == 0 && next.exits and back == 0)
+            b.reset(x,c.y+16)
+            var opened = 0
+            repeat(92) {
+                b.step(dir,true,false,false,false,false)
+                if (b.shattered) opened++
+            }
+            assertEquals(1,opened)
+            assertSame(next,a.cell(b.x,b.y))
+            a.unlock(31)
+            assertTrue(c.exits and side != 0 && next.exits and back != 0)
+            a.generate(1)
+            assertTrue(c.cracks and side != 0 && next.cracks and back != 0)
+        }
+    }
+
+    @Test fun wallKickAndVerticalBurst() {
+        val a = atlas()
+        val c = a.cells.first { it.zone == 0 && it.exits and Way.W == 0 }
+        val b = Runner(a).apply { gear = Gear.BOOSTER }
+        b.reset(c.x+23,c.y+16)
+        b.step(-1,false,false,true,true,false)
+        repeat(5) { b.step(0,false,false,false,false,false) }
+        b.step(1,false,false,true,true,false)
+        assertTrue(b.jumped && b.vx > 0 && b.vy > 0)
+        val start = a.cells[a.start]
+        for (dir in 0..1) {
+            b.reset(start.x+80,start.y+16)
+            repeat(95) { b.step(1,true,false,false,false,false) }
+            b.step(0,false,true,false,false,true)
+            val x = b.x
+            val y = b.y
+            b.step(dir,false,false,true,true,false,up=true)
+            assertEquals(25,b.burst)
+            assertEquals(x + dir*7,b.x)
+            assertEquals(y + if (dir == 0) 10 else 7,b.y)
+            assertEquals(0,b.bank)
+        }
+    }
+
+    @Test fun stationaryAimOverridesRunAndDigitalShouldersStillAim() {
+        val g = Astralia()
+        g.begin(1)
+        val fire = press(InputButton.B,InputButton.R)
+        g.update(fire)
+        assertEquals(181,g.aim.y)
+        fire.set(InputButton.R,false)
+        fire.setLeftStick(800,600)
+        repeat(16) { g.update(fire) }
+        val x = g.body.x
+        fire.set(InputButton.R)
+        repeat(15) { g.update(fire) }
+        assertEquals(x,g.body.x)
+        assertEquals(204,g.aim.x)
+        assertEquals(153,g.aim.y)
+        fire.setLeftStick(0,0)
+        g.update(fire)
+        assertEquals(153,g.aim.y)
+        fire.set(InputButton.Z)
+        fire.setLeftStick(-900,0)
+        repeat(15) { g.update(fire) }
+        assertEquals(x,g.body.x)
+        assertTrue(g.aim.planted)
+        assertEquals(-256,g.aim.x)
+        fire.set(InputButton.Z,false)
+        g.update(fire)
+        assertEquals(-256,g.aim.x)
+        fire.setLeftStick(0,-1000)
+        g.update(fire)
+        assertEquals(-256,g.aim.y)
+        assertFalse(g.body.crouched)
+        g.update(InputState())
+        assertFalse(g.aim.locked)
+        g.update(press(InputButton.B,InputButton.L))
+        assertEquals(-181,g.aim.y)
+    }
+
+    @Test fun guardianTracksTwoScreensAndTheExitMargin() {
+        val g = Astralia()
+        g.begin(1)
+        val c = g.world.cells[g.world.lairs[0]]
+        val p = InputState()
+        g.body.reset(c.x+313,c.y+16)
+        g.update(p)
+        g.strike(3)
+        val wounded = g.fight.health
+        val t = g.fight.time
+        repeat(15) {
+            g.body.reset(c.x+if (it%2 == 0) 331 else 313,c.y+16)
+            g.update(p)
+            assertEquals(wounded,g.fight.health)
+        }
+        g.body.reset(c.x-40,c.y+16)
+        g.update(p)
+        assertEquals(t+16,g.fight.time)
+        assertTrue(g.inBattle)
+        assertEquals(wounded,g.fight.health)
+        g.body.reset(c.x-190,c.y+16)
+        g.update(p)
+        assertFalse(g.inBattle)
+        assertTrue(g.fight.petals.none { it.life > 0 })
+    }
+
+    @Test fun backingAcrossABiomeEdgeDoesNotResetTheGuardian() {
+        val g = Astralia()
+        val p = InputState()
+        g.begin(1)
+        val c = g.world.cells[g.world.lairs[0]]
+        val west = g.world.cells[c.id-1]
+        // Generated bosses now live inside large halls. Simulate a border
+        // on the west door to keep exercising the cross-biome retreat rule.
+        west.zone = 1
+        g.world.unlock(31)
+        g.body.reset(c.x+40,c.y+16)
+        g.update(p)
+        g.strike(2)
+        g.body.reset(c.x-40,c.y+16)
+        g.update(p)
+        assertSame(west,g.here)
+        assertSame(c,g.target)
+        assertEquals(g.fight.maximum-2,g.fight.health)
+    }
+
+    @Test fun equipmentIsPhysicalAndOneUsePerRun() {
+        val g = Astralia()
+        g.begin(1)
+        assertFalse(g.body.hasBooster)
+        val p = InputState()
+        for (i in intArrayOf(Gear.BOOSTER,Gear.COIL,Gear.RAPID,Gear.WARD,Gear.ECHO)) {
+            val c = g.world.cells.first { it.item == i }
+            g.body.reset(c.itemX,c.itemY-20)
+            g.update(p)
+            assertEquals(0,c.item)
+            assertTrue(g.gear and i != 0)
+        }
+        assertTrue(g.body.hasBooster)
+        g.begin(1)
+        assertFalse(g.body.hasBooster)
+        assertEquals(0,g.gear)
+    }
+
+    @Test fun optionalGearChangesMovementShotsAndDamage() {
+        val g = Astralia()
+        g.begin(1)
+        val idle = InputState()
+        val start = g.here
+        val fire = press(InputButton.B)
+        repeat(8) { g.update(fire) }
+        assertEquals(1,g.shots.count { it.life > 0 })
+        for (item in intArrayOf(Gear.BOOSTER,Gear.COIL,Gear.RAPID,Gear.WARD)) {
+            val c = g.world.cells.first { it.item == item }
+            g.body.reset(c.itemX,c.itemY-20)
+            g.update(idle)
+        }
+        for (bolt in g.shots) bolt.life = 0
+        g.body.reset(start.x+80,start.y+16)
+        repeat(8) { g.update(fire) }
+        assertEquals(2,g.shots.count { it.life > 0 })
+
+        val sprint = press(InputButton.RIGHT,InputButton.Z)
+        repeat(95) { g.update(sprint) }
+        assertTrue(g.body.boosted)
+        g.update(press(InputButton.DOWN))
+        assertEquals(360,g.body.bank)
+
+        // Simulate direct hits at a safe distance from the Lantern itself.
+        val arena = g.world.cells[g.world.lairs[0]]
+        g.body.reset(arena.x+30,arena.y+16)
+        g.update(idle)
+        fun hit() {
+            g.grace = 0
+            g.fight.petals.first().apply {
+                px = g.body.x * Runner.ONE
+                py = (g.body.y+10) * Runner.ONE
+                dx = 0
+                dy = 0
+                gravity = 0
+                life = 10
+            }
+            g.update(idle)
+        }
+        hit()
+        assertEquals(g.capacity,g.health)
+        assertEquals(480,g.ward)
+        hit()
+        assertEquals(g.capacity-1,g.health)
+        // Retreat, let the ward recharge and return to the arena.
+        g.body.reset(start.x+80,start.y+16)
+        repeat(479) { g.update(idle) }
+        assertEquals(0,g.ward)
+        g.body.reset(arena.x+30,arena.y+16)
+        g.update(idle)
+        hit()
+        assertEquals(g.capacity-1,g.health)
+        assertEquals(480,g.ward)
+    }
+
+    @Test fun bootRandomnessOnlySelectsTheSuggestedWorld() {
+        val first = Astralia(rolls = kotlin.random.Random(15))
+        val second = Astralia(rolls = kotlin.random.Random(16))
+        assertNotEquals(first.seed,second.seed)
+        val code = first.seed
+        second.seed = code
+        for (game in listOf(first,second)) {
+            game.update(press(InputButton.START))
+            assertEquals(code,game.world.seed)
+        }
+        for (c in first.world.cells) {
+            val other = second.world.cells[c.id]
+            assertEquals(c.links,other.links)
+            assertEquals(c.variant,other.variant)
+            assertEquals(c.item,other.item)
+        }
+    }
+
+    @Test fun titleRollIsStableAndOnlySeedFocusEditsIt() {
+        val g = Astralia()
+        val none = InputState()
+        fun tap(key: InputButton) {
+            g.update(press(key))
+            g.update(none)
+        }
+        val roll = g.seed
+        assertTrue(roll in 0..Atlas.MAX_SEED)
+        repeat(200) { g.update(none) }
+        tap(InputButton.C_UP)
+        assertEquals(roll,g.seed)
+        tap(InputButton.DOWN)
+        assertTrue(g.seedFocus)
+        g.seed = 0xffffff
+        tap(InputButton.C_UP)
+        assertEquals(0,g.seed)
+        tap(InputButton.C_DOWN)
+        assertEquals(0xffffff,g.seed)
+        for (nibble in intArrayOf(1,10,15,1,4,2)) {
+            tap(InputButton.RIGHT)
+            repeat((nibble+1)%16) { tap(InputButton.R) }
+        }
+        assertEquals(0x1AF142,g.seed)
+        tap(InputButton.C_RIGHT)
+        assertEquals(0x1AF142+100,g.seed)
+        tap(InputButton.C_LEFT)
+        assertEquals(0x1AF142,g.seed)
+        tap(InputButton.UP)
+        tap(InputButton.A)
+        assertEquals(0x1AF142,g.world.seed)
+        assertFalse(g.title)
+    }
+
+    @Test fun startAndRunCanNeverDiscardASeed() {
+        val g = Astralia()
+        g.begin(0x1af142)
+        fun tap(vararg keys: InputButton) {
+            g.update(press(*keys))
+            g.update(InputState())
+        }
+        tap(InputButton.Z,InputButton.START)
+        val t = g.tick
+        repeat(20) { g.update(press(InputButton.Z,InputButton.RIGHT)) }
+        assertTrue(g.map && g.leaveFocus)
+        assertEquals(t,g.tick)
+        tap(InputButton.Z,InputButton.START)
+        assertFalse(g.title || g.map)
+        tap(InputButton.START)
+        assertFalse(g.leaveFocus)
+        tap(InputButton.RIGHT)
+        tap(InputButton.A)
+        assertTrue(g.confirming && !g.leaveFocus)
+        tap(InputButton.A)
+        assertTrue(g.map && !g.confirming && !g.title)
+        tap(InputButton.DOWN)
+        tap(InputButton.A)
+        tap(InputButton.RIGHT)
+        tap(InputButton.B)
+        assertFalse(g.confirming || g.title)
+        tap(InputButton.RIGHT)
+        tap(InputButton.A)
+        tap(InputButton.RIGHT)
+        tap(InputButton.A)
+        assertTrue(g.title && !g.map && !g.seedFocus)
+        assertNotEquals(0x1af142,g.seed)
+    }
+
+    @Test fun guardiansFireAndKeysWorkInEitherOrder() {
+        for (order in listOf(listOf(0,1,4,2,5,3),listOf(0,2,5,1,4,3))) {
+            val g = Astralia()
+            g.begin(257)
+            val render = PortableFrameDriver(g,supportsWorld3D=true,renderCapacity=512)
+            val p = InputState()
+            for (z in order) {
+                val c = g.world.cells[g.world.lairs[z]]
+                assertTrue(g.world.accessible(z,g.owned))
+                g.body.reset(c.x+80,c.y+16)
+                var max = 0
+                repeat(155) {
+                    render.step(p)
+                    max = maxOf(max,g.fight.petals.count { it.life > 0 })
+                    assertEquals(0,render.render.droppedCommandCount)
+                }
+                assertTrue(max >= 4,"zone $z max $max")
+                g.strike(g.fight.maximum)
+                assertFalse(c.boss)
+                assertTrue(g.fight.petals.none { it.life > 0 })
+            }
+            assertTrue(g.complete)
+            assertEquals(31,g.owned)
+        }
+    }
+
+    @Test fun lifeShrinesCanOnlyBeClaimedOncePerSeedRoll() {
+        val g = Astralia()
+        val pad = InputState()
+        repeat(2) {
+            g.begin(1)
+            assertEquals(5,g.capacity)
+            for (z in 0 until Atlas.ZONES) {
+                val c = g.world.cells.first { it.zone == z && it.shrine }
+                g.body.reset(c.pickupX,c.y+16)
+                g.health = 1
+                repeat(5) { g.update(pad) }
+                assertEquals(6+z,g.capacity)
+                assertEquals(g.capacity,g.health)
+                assertFalse(c.shrine)
+            }
+        }
+    }
+
+    @Test fun controllerReplayAndAudio() {
+        val replay = AstraliaReplay()
+        val host = PortableFrameDriver(replay,supportsWorld3D=true,renderCapacity=512)
+        val p = InputState()
+        var peak = 0
+        repeat(2 * AstraliaReplay.LENGTH) { frame ->
+            host.step(p)
+            peak = maxOf(peak,host.render.commandCount)
+            if (frame == 0) assertEquals(AudioCommandType.LOOP_MUSIC,host.audio.commandField(0,0))
+            assertEquals(0,host.audio.droppedCommandCount)
+            assertFalse(replay.failed, "tick $frame, relics ${replay.game.owned}, boss hp ${replay.game.fight.health}, location ${replay.game.here.id}, gear ${replay.game.gear}, px ${replay.game.body.x}, py ${replay.game.body.y}, speed ${replay.game.body.vx}")
+        }
+        assertTrue(peak in 200..512)
+        val g = Astralia()
+        val audio = AudioContext()
+        g.begin(1)
+        g.audio(audio)
+        audio.beginFrame()
+        g.update(press(InputButton.B))
+        g.audio(audio)
+        assertEquals(1,audio.commandCount)
+        assertEquals(43,audio.commandField(0,2))
+    }
+}

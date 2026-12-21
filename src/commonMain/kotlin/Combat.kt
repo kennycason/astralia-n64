@@ -1,0 +1,192 @@
+package game.astralia
+
+import com.kengine.input.InputButton
+import com.kengine.input.InputState
+import kotlin.math.abs
+
+/** A direction in 1/256 units. No angle quantization or floating point in the game loop. */
+internal class Aim {
+    var x = 0
+        private set
+    var y = 0
+        private set
+
+    var planted = false
+        private set
+    val locked get() = planted
+
+    // R owns the controls before the first shot too. Preserve the last stick
+    // vector at neutral so tapping B never changes the stationary aim.
+    fun focus(input: InputState, body: Runner) {
+        val held = planted
+        planted = input.isPressed(InputButton.R)
+        if (!planted) return
+        val sx = input.leftStickX
+        val sy = input.leftStickY
+        val dx = input.axis(InputButton.LEFT, InputButton.RIGHT)
+        val dy = input.axis(InputButton.DOWN, InputButton.UP)
+        when {
+            sx*sx + sy*sy >= 250*250 -> point(sx,sy)
+            input.isPressed(InputButton.L) -> { x = (if (dx == 0) body.face else dx)*181; y = -181 }
+            dx != 0 && dy != 0 -> { x = dx*181; y = dy*181 }
+            dx != 0 || dy != 0 -> { x = dx*256; y = dy*256 }
+            !held -> { x = body.face*181; y = 181 }
+        }
+    }
+
+    fun release() {
+        planted = false
+        x = 0
+        y = 0
+    }
+
+    private fun point(sx: Int, sy: Int) {
+        val length = magnitude(sx, sy)
+        x = sx * 256 / length
+        y = sy * 256 / length
+    }
+
+    fun update(input: InputState, body: Runner, firing: Boolean) {
+        if (locked) return
+        if (!firing) {
+            x = 0
+            y = 0
+            return
+        }
+        val sx = input.leftStickX
+        val sy = input.leftStickY
+        val angle = input.axis(InputButton.L, InputButton.R)
+        when {
+            angle != 0 -> { x = body.face * 181; y = angle * 181 }
+            sx * sx + sy * sy >= 250 * 250 -> point(sx, sy)
+            input.isPressed(InputButton.UP) -> { x = 0; y = 256 }
+            input.isPressed(InputButton.DOWN) && !body.grounded -> { x = 0; y = -256 }
+            else -> { x = body.face * 256; y = 0 }
+        }
+    }
+
+    private fun magnitude(x: Int, y: Int): Int {
+        var lo = 1
+        var hi = 1415
+        val square = x * x + y * y
+        while (hi - lo > 1) {
+            val m = (lo + hi) / 2
+            if (m * m <= square) lo = m else hi = m
+        }
+        return lo
+    }
+}
+
+internal class Bolt {
+    companion object { const val CHARGE = 42 }
+    var charged = false
+        private set
+    private var px = 0
+    private var py = 0
+    val x get() = px shr 8
+    val y get() = py shr 8
+    var dx = 0
+        private set
+    var dy = 0
+        private set
+    private var reflected = false
+    var kind = 0
+        private set
+    var life = 0
+
+    fun fire(x: Int, y: Int, vx: Int, vy: Int, item: Int, charged: Boolean = false) {
+        this.charged = charged
+        px = x * 256
+        py = y * 256
+        dx = vx
+        dy = vy
+        reflected = false
+        kind = item
+        life = 38
+    }
+
+    fun advance(w: Astralia) {
+        if (life == 0) return
+        val oldX = px
+        val oldY = py
+        px += dx * 9
+        py += dy * 9
+        life--
+        // All solid faces are at least 16px thick, and bolts travel at most 9px per tick.
+        if (x !in 0 until Atlas.WIDTH || y !in 0 until Atlas.HEIGHT) {
+            life = 0
+            return
+        }
+        val c = w.world.cell(x,y)
+        for (i in 0 until c.count) {
+            val b = c.blocks[i]
+            if (!b.oneWay && x in b.left until b.right && y in b.bottom until b.top) {
+                if (kind == Relic.ECHO) {
+                    if (!reflected) {
+                        // Reflect only the component that crossed the solid face.
+                        if ((oldX shr 8) !in b.left until b.right) dx = -dx else dy = -dy
+                        px = oldX
+                        py = oldY
+                        reflected = true
+                        return
+                    }
+                }
+                life = 0
+                return
+            }
+        }
+        val target = w.fight
+        if (!w.inBattle && (c !== w.target || !w.target.enemy)) return
+        val radius = if (w.inBattle) 31 else 15
+        val part = if (w.hydraBattle) target.hydra.partAt(target,x,y,4,4) else -1
+        val hit = if (w.hydraBattle) part >= 0 else abs(x-target.x) <= radius && abs(y-target.y) <= radius
+        if (hit) {
+            life = 0
+            val power = if (reflected) 3 else if (kind == Relic.PRISM) 2 else 1
+            w.strike(power + (if (charged) 5 else 0),part)
+        }
+    }
+
+    // Trace three 3px substeps so a diagonal beam cannot skip a narrow edge.
+    fun advance(game: MainGame) {
+        if (life == 0) return
+        repeat(3) {
+            val lastX = x
+            px += dx * 3
+            py += dy * 3
+            if (x !in 0 until Garden.width || y !in 0 until Garden.height) {
+                life = 0
+                return
+            }
+            Garden.solids(x, y, x, y, game.opened) { b ->
+                if (b.shape == Art.SEAL && kind == Relic.PRISM && dx < 0 && lastX >= b.right) {
+                    game.openSeal()
+                }
+                life = 0
+                return
+            }
+            game.visitMoths(x, y, 14, 11) { m ->
+                // Shots can reach a nest before it enters the camera's update window.
+                m.fly(game.tick)
+                if (abs(x - m.x) <= 14 && abs(y - m.y) <= 11) {
+                    m.alive = false
+                    game.chime()
+                    life = 0
+                    return
+                }
+            }
+        }
+        life--
+    }
+}
+
+internal class Moth(private val nest: Landmark) {
+    var alive = true
+    var x = nest.x
+    var y = nest.y
+    fun fly(tick: Int) {
+        val t = tick + nest.index * 41
+        x = nest.x + abs((t and 127) - 64) - 32
+        y = nest.y + abs((t and 63) - 32) - 16
+    }
+}
