@@ -1,5 +1,7 @@
 # Astralia · v3
 
+Experiment with OpenAI's Astra building a game in Kotlin Native (Kengine)
+
 A human climbs toward a signal in a silent machine. An AI called Astra has
 spent years listening to the gears. She knows how to send a pulse through
 solid rock, but she has never seen the sky. Together they can reach places
