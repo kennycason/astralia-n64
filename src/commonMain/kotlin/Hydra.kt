@@ -7,8 +7,8 @@ import kotlin.math.abs
 internal class Hydra {
     companion object {
         const val CORE = 3
-        const val CROWN_HP = 24
-        const val LIFE = 3*CROWN_HP+24
+        const val CROWN_HP = 35
+        const val LIFE = 3*CROWN_HP+45
     }
 
     val x = IntArray(3)
@@ -36,13 +36,14 @@ internal class Hydra {
         for (i in 0..2) if (flash[i] > 0) flash[i]--
         if (exposed) {
             // A fresh downbeat on exposure, even if the last crown fell mid-cast.
-            if (beat in 10..39) p.windup = beat-9
-            if (beat == 40) p.fan(body,1)
-            if (beat == 92) {
+            if (beat in 4..33) p.windup = beat-3
+            if (beat == 34) p.fan(body,2)
+            if (beat == 58) p.fan(body,0)
+            if (beat == 82) {
                 val vertical = cycle%2 == 0
                 p.beam(c,vertical,if (vertical) body.x else c.y+30)
             }
-            if (++beat == 176) {
+            if (++beat == 144) {
                 beat = 0
                 cycle++
             }
@@ -59,13 +60,16 @@ internal class Hydra {
             x[i] = p.x + (i-1)*65 + p.drift(t+i*42,5)/16
             y[i] = p.y + (if (i == 1) 91 else 59) + p.drift(t+i*36,4)/20 + windup[i]/3
             if (i != singer || beat != Laser.WARNING) continue
+            // Frost can keep a full arch aloft until the next crown sings.
+            // Finish its turn before releasing another five-shot pattern.
+            for (shot in p.petals) shot.life = 0
             when (i) {
-                0 -> p.fan(body,1,x[i],y[i])
-                2 -> for (j in -1..1)
+                0 -> p.fan(body,2,x[i],y[i])
+                2 -> for (j in -2..2)
                     p.emit(x[i],y[i],j*166+(body.x-x[i]).coerceIn(-174,174),305-abs(j)*32,-12)
             }
         }
-        beat = (beat+1)%102
+        beat = (beat+1)%78
     }
 
     // CORE is shielded while any crown lives. Excess damage cannot jump

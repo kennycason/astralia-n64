@@ -11,7 +11,7 @@ import javax.imageio.ImageIO
 fun main(args: Array<String>) {
     val world = Atlas()
     world.generate(args[1].toInt(16))
-    world.unlock(Relic.PLUME or Relic.PRISM or Relic.ORBIT or Relic.BLOOM or Relic.FROST)
+    world.unlock(Relic.PLUME or Relic.PRISM or Relic.ORBIT or Relic.BLOOM or Relic.FROST,airJumps=2)
     val image = BufferedImage(1360, 1308, BufferedImage.TYPE_INT_RGB)
     val g = image.createGraphics()
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -19,6 +19,7 @@ fun main(args: Array<String>) {
     val paper = Color(0xfcf5ff)
     val mist = Color(0xbab4d6)
     val gold = Color(0xffd25d)
+    val mint = Color(0x6afde6)
     val hues = arrayOf(Color(0xff72b6),Color(0x4ce6d6),Color(0xff9461),Color(0xcc9fff),Color(0xc5ff64),Color(0x82eaff))
     val fills = arrayOf(Color(0x83365f),Color(0x166563),Color(0x853e32),Color(0x533a8a),Color(0x416537),Color(0x284e81))
     fun text(s: String, x: Int, y: Int, size: Int, color: Color, bold: Boolean = false) {
@@ -49,6 +50,7 @@ fun main(args: Array<String>) {
         }
         if (c.links and Way.N != 0) {
             g.color = if (c.zone != world.cells[c.id+Atlas.COLS].zone) paper else hues[c.zone]
+            if (c.wingGate > 0) g.color = mint
             g.fillRect(x-2,y-21,5,14)
         }
         if (c.cracks and Way.E != 0) {
@@ -62,7 +64,16 @@ fun main(args: Array<String>) {
         } else g.fillRoundRect(x-9,y-9,18,18,5,5)
         g.color = hues[c.zone]
         if (c.kind != Place.PASSAGE) g.drawRoundRect(x-9,y-9,18,18,5,5)
-        if (c.door >= 0) {
+        if (c.trail == Trail.VENT) {
+            g.color = gold
+            g.fillRect(x-6,y-1,13,3)
+        } else if (c.trail == Trail.RUNWAY) {
+            if (c.switchX != 0) {
+                g.color = gold
+                g.fillRect(x-6,y+5,13,3)
+            }
+            text((c.wingGate+1).toString(),x-4,y+4,12,mint,true)
+        } else if (c.door >= 0) {
             g.color = if (world.entrances[c.zone] == c.id) paper else gold
             g.fillRoundRect(x-6,y-7,12,14,5,5)
             g.color = ink
@@ -105,7 +116,7 @@ fun main(args: Array<String>) {
     }
     g.color = paper
     g.fillOval(col,570,16,16)
-    text("Start  /  Speed Booster",col+30,584,16,paper)
+    text("Start",col+30,584,16,paper)
     diamond(col+8,612)
     text("Two-screen arena",col+30,618,16,paper)
     g.color = paper
@@ -121,10 +132,11 @@ fun main(args: Array<String>) {
     g.color = Color(0xff60bf)
     g.fillOval(col,740,16,16)
     text("Coil  /  Firefly  /  Ward  /  Echo",col+30,754,16,paper)
-    text("Slide  /  Halo  /  Lance",col+30,776,16,paper)
+    text("Booster  /  Slide  /  Halo  /  Lance",col+30,776,16,paper)
     text("Jets  /  Breaker  /  Pinion  /  Kinetic",col+30,798,15,paper)
+    text("R   Ripple       M   Seeker pod",col+30,820,15,paper)
     text("Beyond the gates",36,813,26,paper,true)
-    text("White doors lead to courts. Gold doors lead to vaults. Find the map signal (+) and the memory (★).",328,811,17,mist)
+    text("White doors lead to courts. Gold doors lead to vaults.  +  Map signal     ★  Memory",328,811,16,mist)
     val keys = arrayOf("Echo","Prism","Orbit","Echo","Bloom","Frost")
     for ((index,z) in order.withIndex()) {
         val left = 36+(index%3)*436
@@ -138,10 +150,14 @@ fun main(args: Array<String>) {
         for (c in world.cells) {
             if (c.zone != z || !c.interior) continue
             val x = left+35+(c.col-z*6-1)*33 + if (c.vault) 208 else 0
-            val y = top+151-32*(c.row-(if (c.vault) Atlas.VAULT else Atlas.COURT))-(if (c.vault) 16 else 0)
+            val rise = if (c.vault) 32 else 27
+            val y = top+157-rise*(c.row-(if (c.vault) Atlas.VAULT else Atlas.COURT))-(if (c.vault) 22 else 0)
             g.color = hues[z]
             if (c.links and Way.E != 0) g.fillRect(x+8,y-1,16,3)
-            if (c.links and Way.N != 0) g.fillRect(x-1,y-24,3,17)
+            if (c.links and Way.N != 0) {
+                if (c.wingGate > 0) g.color = Color(0x6afde6)
+                g.fillRect(x-1,y-rise+8,3,rise-16)
+            }
             if (c.cracks and Way.E != 0) {
                 g.color = gold
                 g.fillRect(x+15,y-6,3,12)
@@ -161,7 +177,7 @@ fun main(args: Array<String>) {
             }
         }
     }
-    text("Find Jet Wings (J) above the Observatory map. Echo opens the Moon Archive for Breaker (B). Seek P and K in the next two vaults.",38,1276,18,mist)
+    text("Slide under a gold bar. Boost across an underlined number. Mint climbs lead to guarded gear. 2 or 3 marks the jumps needed.",38,1276,18,mist)
     g.dispose()
     val output = File(args[0])
     output.parentFile.mkdirs()

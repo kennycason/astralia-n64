@@ -112,6 +112,13 @@ internal class Bolt {
     var kind = 0
         private set
     var life = 0
+    val radius get() = if (kind == Relic.RIPPLE) minOf(23,6+(38-life)*2) else 3
+
+    fun steer(u: Int, v: Int) {
+        val dist = maxOf(1,abs(u-x),abs(v-y))
+        dx += ((u-x)*176/dist-dx).coerceIn(-58,58)
+        dy += ((v-y)*176/dist-dy).coerceIn(-58,58)
+    }
 
     fun fire(x: Int, y: Int, vx: Int, vy: Int, item: Int, charged: Boolean = false) {
         this.charged = charged
@@ -176,15 +183,27 @@ internal class Bolt {
             }
         }
         val target = w.fight
+        if (kind != SEEKING && w.hitAltar(x,y)) {
+            life = 0
+            return
+        }
         val power = (if (reflected) 3 else if (kind == Relic.PRISM) 2 else 1) + (if (charged) 5 else 0)
+        for (i in 0..2) if (c.wisps and (1 shl i) != 0 &&
+            abs(x-c.wispX(i,w.tick)) <= 8+radius && abs(y-c.wispY(i,w.tick)) <= 8+radius) {
+            w.scatter(c,i)
+            if (kind != Relic.RIPPLE) {
+                life = 0
+                return
+            }
+        }
         val medium = c.medium
-        if (c.enemy && abs(x-w.enemyX(c)) <= (medium?.rx ?: 12)+3 &&
-            abs(y-w.enemyY(c)) <= (medium?.ry ?: 12)+3) {
+        if (c.enemy && abs(x-w.enemyX(c)) <= (medium?.rx ?: 12)+radius &&
+            abs(y-w.enemyY(c)) <= (medium?.ry ?: 12)+radius) {
             life = 0
             w.strike(power,victim=c)
         } else if (w.inBattle) {
-            val part = if (w.hydraBattle) target.hydra.partAt(target,x,y,4,4) else -1
-            val hit = if (w.hydraBattle) part >= 0 else abs(x-target.x) <= 31 && abs(y-target.y) <= 31
+            val part = if (w.hydraBattle) target.hydra.partAt(target,x,y,radius+1,radius+1) else -1
+            val hit = if (w.hydraBattle) part >= 0 else abs(x-target.x) <= 28+radius && abs(y-target.y) <= 28+radius
             if (!hit) return
             life = 0
             w.strike(power,part)

@@ -12,6 +12,7 @@ class CavernTest {
 
     private fun Astralia.take(item: Int) {
         val c = world.cells.first { it.item == item }
+        if (c.enemy) strike(99,victim=c)
         body.reset(c.itemX,c.itemY-15)
         update(idle)
         assertTrue(gear and item != 0)
@@ -140,8 +141,9 @@ class CavernTest {
         g.begin(1)
         g.take(Gear.HALO)
         val lair = g.world.cells[g.world.lairs[0]]
-        g.body.reset(lair.x+40,lair.y+16)
+        g.body.reset(lair.x+80,lair.y+16)
         g.update(idle)
+        g.summon()
         g.grace = 0
         val p = g.fight.petals[0]
         p.px = g.body.x*256
@@ -163,6 +165,7 @@ class CavernTest {
         val c = g.world.cells[g.world.lairs[3]]
         g.body.reset(c.x+140,c.y+16)
         g.update(idle)
+        g.summon()
         val f = g.fight
         val h = f.hydra
         assertTrue(g.hydraBattle)

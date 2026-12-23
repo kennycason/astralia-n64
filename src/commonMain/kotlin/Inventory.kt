@@ -9,6 +9,11 @@ internal enum class Item(val label: String, val gear: Int = 0, val relic: Int = 
     ECHO("ECHO",gear=Gear.ECHO,beam=Relic.ECHO),
     PRISM("PRISM",relic=Relic.PRISM,beam=Relic.PRISM),
     ORBIT("ORBIT",relic=Relic.ORBIT,beam=Relic.ORBIT),
+    RIPPLE("RIPPLE",gear=Gear.RIPPLE,beam=Relic.RIPPLE),
+    SEEKER("TIDE SEEKER",gear=Gear.SEEKER),
+    SALVO("ASH SEEKER",gear=Gear.SALVO),
+    SWARM("SPORE SEEKER",gear=Gear.SWARM),
+    BARRAGE("RIME SEEKER",gear=Gear.BARRAGE),
     BOOSTER("SPEED BOOSTER",gear=Gear.BOOSTER),
     SLIDE("SLIDE",gear=Gear.SLIDE),
     JETS("JET WINGS",gear=Gear.JETS),
@@ -115,6 +120,7 @@ internal fun Astralia.drawInventory(r: RenderContext) {
     val kind = when {
         item.beam == selected -> "EQUIPPED BEAM"
         item.beam >= 0 -> "BEAM"
+        item.gear and Gear.MISSILES != 0 -> "MISSILE POD"
         item.relic != 0 -> "PASSIVE RELIC"
         item == Item.WARD && ward > 0 -> "RECHARGING"
         item == Item.WARD -> "SHIELD READY"
@@ -123,6 +129,7 @@ internal fun Astralia.drawInventory(r: RenderContext) {
     }
     r.drawText(kind,DETAIL-kind.length*3,118,tint,1)
     describe(r,item)
+    r.drawText(if (keyboardHints) "HOLD SHIFT FOR MOVES" else "HOLD Z FOR MOVES",163,199,VIOLET,1)
     if (inv.count > 1) {
         r.drawTriangle(19,221,23,217,27,221,VIOLET)
         r.drawTriangle(19,223,23,227,27,223,VIOLET)
@@ -160,6 +167,16 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
         Item.ORBIT -> r.lines("FIRES THREE SHOTS AT ONCE.",
             if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
             "OPENS RIME CHOIR.")
+        Item.RIPPLE -> r.lines("EXPANDS AS IT TRAVELS.",
+            "PIERCES SWARMS OF WISPS.", "SOLID WALLS STOP THE WAVE.")
+        Item.SEEKER, Item.SALVO, Item.SWARM, Item.BARRAGE -> r.lines(
+            "AUTO FIRES WITH YOUR BEAM.", "ONE MISSILE PER TARGET.",
+            "EACH POD ADDS ONE LOCK.", when (missileCount) {
+                1 -> "CAPACITY   1 OF 4"
+                2 -> "CAPACITY   2 OF 4"
+                3 -> "CAPACITY   3 OF 4"
+                else -> "CAPACITY   4 OF 4"
+            })
         Item.BOOSTER -> r.lines(if (keys) "HOLD SHIFT WHILE MOVING." else "HOLD Z WHILE MOVING.",
             "TAP DOWN AT FULL SPEED.",
             "JUMP OR MOVE WHILE GOLD.",

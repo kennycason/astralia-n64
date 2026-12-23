@@ -5,6 +5,49 @@ import kotlin.math.abs
 
 private val hex = arrayOf("0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F")
 
+private fun RenderContext.twoDigits(n: Int, x: Int, y: Int) {
+    drawText(hex[n/10%10],x,y,PALE,2)
+    drawText(hex[n%10],x+12,y,PALE,2)
+}
+
+internal fun Astralia.runRecord(r: RenderContext) {
+    val t = endingTick-Finale.RECORD
+    r.clear(INK)
+    r.verticalGradient(NIGHT,INDIGO)
+    for (i in 0..39) {
+        val x = (i*137+17)%320
+        val y = (i*i*9+17*i+240-t/4)%240
+        if (x !in 35..285 || y !in 33..210) r.fillRect(x,y,2,2,VIOLET)
+    }
+    for (i in 0..5) r.star(100+i*24,38,5+wave[(t/4+i*4) and 31]/100,Atlas.colors[i])
+    r.center("GUARDIANS AT REST",58,PALE,2)
+    r.fillRect(42,85,236,1,RULE)
+    r.drawText("CLEAR TIME",54,100,MINT,1)
+    r.drawText("DEATHS",215,100,PINK,1)
+    val seconds = runTicks/60
+    r.twoDigits(seconds/3600,54,119)
+    r.twoDigits(seconds/60%60,90,119)
+    r.twoDigits(seconds%60,126,119)
+    for (x in 82..118 step 36) {
+        r.fillRect(x,122,3,3,GOLD)
+        r.fillRect(x,128,3,3,GOLD)
+    }
+    val count = minOf(9999,deaths)
+    var div = 1000
+    for (i in 0..3) {
+        if (count >= div || div == 1) r.drawText(hex[count/div%10],213+i*12,119,PALE,2)
+        div /= 10
+    }
+    r.fillRect(42,151,236,1,RULE)
+    r.drawText("SEED",124,168,VIOLET,1)
+    r.hexSeed(seed,156,168,PALE)
+    r.center("DAWN APPROACHES",199,GOLD)
+    if (t < 20) {
+        r.fillRect(0,0,160-8*t,240,PALE)
+        r.fillRect(160+8*t,0,160-8*t,240,PALE)
+    }
+}
+
 internal fun RenderContext.hexSeed(seed: Int, x: Int, y: Int, color: Int) {
     for (i in 0..5) drawText(hex[(seed ushr (20-i*4)) and 15],x+i*7,y,color,1)
 }

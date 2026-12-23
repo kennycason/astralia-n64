@@ -270,7 +270,7 @@ private fun Mesh.reeds() {
 
 private val hue = intArrayOf(0xff568d,0x52ffca,0xff962e,0xd59dff,0xc5ff64,0x82eaff)
 private val deep = intArrayOf(0x502660,0x104262,0x612038,0x372669,0x113737,0x203a6a)
-private val haze = intArrayOf(0xdd668b,0x197d89,0xe35849,0x823dab,0x538d64,0x5384bb)
+private val haze = intArrayOf(0xdd668b,0x197d89,0xe35849,0x840e30,0x4d247d,0x446499)
 
 private fun Mesh.ledge(w: Int, pass: Boolean) {
     // Separate bands avoid depth ties across the full width of a platform.
@@ -306,28 +306,20 @@ private fun Mesh.horizon(z: Int) {
     }
     val x = if (z%2 == 0) 126 else -131
     val y = 96
-    if (z == 4) {
-        for (i in 0..5) {
-            val u = i*168-410
-            val v = 52+i*127%160
-            disk(u,v,-396,30+i*6,0x38735e)
-            disk(u-12,v+8,-358,14+i*3,0xb5db76)
-        }
+    if (z == 3) {
+        ossuary()
+        return
+    } else if (z == 4) {
+        for (i in -1..1) sporeEye(i*283+36,if (i == 0) 104 else 173,if (i == 0) 128 else 82,i == 0)
     } else if (z == 5) {
-        for (i in 0..9) {
-            val u = 116*i-520
-            val v = (i*79)%162
-            quad(if (i%2==0) 0x225490 else 0x5887cd,Point(u-24,410,-400),Point(u+48,410,-400),
-                Point(u+85,10+v,-400),Point(u+40,38+v,-400))
-            triangle(0x8efde7,Point(u+48,410,-381),Point(u+85,10+v,-381),Point(u+67,127+v,-381))
-        }
+        aurora()
     } else {
         disk(x,y,-400,108,hue[z])
         disk(x,y,-370,92,if (z == 0) 0xffd275 else deep[z])
         disk(x,y,-340,68,if (z == 0) 0x692860 else hue[z])
         disk(x-5,y+9,-310,50,NIGHT)
         disk(x-16,y+29,-288,11,ICE)
-        if (z == 0 || z == 3) {
+        if (z == 0) {
             for (i in 0..26) {
                 val a = i*PI/13.5
                 val u = x+(141*cos(a)).roundToInt()
@@ -344,7 +336,120 @@ private fun Mesh.horizon(z: Int) {
     }
 }
 
+// Paint these at bake time. They share the same six sky and foliage
+// slots as the quieter districts and need no per-frame geometry uploads.
+private val spectrum = intArrayOf(0xff5989,0xff9452,0xffdf73,0x67efaf,0x3bcaf7,0x7968ed,0xd868f6)
+
+private fun Mesh.aurora() {
+    // A continuous folded ribbon and its reflection in the hanging ice.
+    fun point(i: Int, band: Int): Point {
+        val crest = 144 + 64*sin(i*0.39+0.8) + 24*cos(i*0.66)
+        val width = 12 + 4*sin(i*0.53)
+        return Point(-432+i*36,(crest+(3-band)*width).roundToInt(),-400)
+    }
+    for (i in 0 until 24) {
+        for (j in spectrum.indices)
+            quad(spectrum[j],point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1))
+        val p = point(i,7)
+        if (i%3 != 2) {
+            val k = i*5%7
+            val x = -432+i*36
+            val h = 110+i*59%136
+            triangle(0x284d91,Point(x-23,340,-423),Point(x+30,340,-423),Point(x+22,h,-423))
+            triangle(0x5180bc,Point(x+28,340,-420),Point(x+8,340,-420),Point(x+22,h,-420))
+            val y = p.y-16-i*11%46
+            panel(x-1,y,x+1,p.y,-397,0x7e9ed7)
+            quad(spectrum[k],Point(x,y-13,-390),Point(x-6,y,-390),Point(x,y+13,-390),Point(x+6,y,-390))
+        }
+    }
+}
+
+private fun Mesh.sporeEye(x: Int, y: Int, radius: Int, clockwise: Boolean) {
+    val colors = intArrayOf(0x922cb3,0x47135d,0x1eb5ac,0x23617f,0xe541a8,0x59166f)
+    fun petal(i: Int, layer: Int): Point {
+        val a = i*PI/12+layer*(if (clockwise) 0.32 else -0.32)
+        val r = radius*(1.0-0.145*layer)*(if (i%2 == 0) 1.18 else 0.91)
+        return Point(x+(r*cos(a)).roundToInt(),y+(r*sin(a)).roundToInt(),-392+4*layer)
+    }
+    for (j in colors.indices) for (i in 0..23)
+        triangle(colors[j],Point(x,y,-392+4*j),petal(i,j),petal(i+1,j))
+    quad(0xb2ee60,Point(x-35,y,-364),Point(x,y+19,-364),Point(x+35,y,-364),Point(x,y-19,-364))
+    quad(0x241642,Point(x-8,y,-361),Point(x,y+18,-361),Point(x+8,y,-361),Point(x,y-18,-361))
+    panel(x-4,y+5,x+1,y+10,-358,ICE)
+}
+
+// The red eclipse frames a horned skull. Keep the bottom third dark so
+// floor hazards, the runner and the Hydra's attack markers read clearly.
+private fun Mesh.ossuary() {
+    val x = -94
+    val y = 108
+    val ash = 0x100b20
+    disk(x,y,-406,151,0x94102f)
+    disk(x,y,-398,139,0xfe4639)
+    disk(x,y,-386,118,ash)
+    for (i in -6..6) {
+        val u = 76*i
+        val h = 59+(i+6)*71%94
+        triangle(0x410d2c,Point(u-72,-214,-337),Point(u,h,-337),Point(u+47,-214,-337))
+        triangle(0xa41933,Point(u-11,h-34,-334),Point(u,h,-334),Point(u+9,h-81,-334))
+    }
+    skull(x,y,-310,3)
+    for (i in -6..6) {
+        val u = i*65
+        val h = -102+(i+6)*47%58
+        triangle(ash,Point(u-62,-272,-236),Point(u,h+80,-236),Point(u+49,-272,-236))
+        triangle(0xe32425,Point(u-25,-253,-228),Point(u,h,-228),Point(u+6,-253,-228))
+        triangle(0xff7738,Point(u-8,-254,-220),Point(u,h-32,-220),Point(u+4,-254,-220))
+    }
+}
+
+private fun Mesh.skull(x: Int, y: Int, z: Int, scale: Int) {
+    fun p(u: Int, v: Int, layer: Int) = Point(x+u*scale,y+v*scale,z+layer)
+    val bone = if (scale == 1) 0x95627b else 0xc07178
+    val shade = 0x6b304f
+    val dark = 0x160e23
+    for (d in -1..1 step 2) {
+        if (scale > 1) {
+            quad(shade,p(d*15,4,0),p(d*28,5,0),p(d*38,24,0),p(d*13,14,0))
+            triangle(bone,p(d*25,13,1),p(d*38,24,1),p(d*41,47,1))
+            triangle(bone,p(d*19,8,1),p(d*25,13,1),p(d*32,15,1))
+        }
+        quad(bone,p(0,20,2),p(d*13,18,2),p(d*21,6,2),p(0,0,2))
+        quad(bone,p(0,2,2),p(d*21,6,2),p(d*16,-11,2),p(0,-15,2))
+        triangle(shade,p(d*20,6,3),p(d*16,-11,3),p(d*9,-10,3))
+        quad(dark,p(d*3,0,5),p(d*16,6,5),p(d*14,-5,5),p(d*5,-8,5))
+        triangle(0xff3828,p(d*6,-3,6),p(d*12,0,6),p(d*9,-5,6))
+        for (k in 0..1) {
+            val a = d*(1+6*k)
+            quad(bone,p(a,-12,3),p(a+d*4,-11,3),p(a+d*4,-17,3),p(a,-20,3))
+        }
+    }
+    triangle(dark,p(0,-6,5),p(-3,-12,5),p(3,-12,5))
+}
+
+private fun Mesh.bones() {
+    for (i in -2..2) {
+        val x = i*73
+        val h = 36+(i+2)*47%68
+        if (i%2 == 0) {
+            // Black iron pikes with burnt edges.
+            triangle(0x140c22,Point(x-16,0,0),Point(x+5,h+30,0),Point(x+13,0,0))
+            triangle(0x912438,Point(x+5,h+30,1),Point(x+5,h-23,1),Point(x+9,h-42,1))
+            continue
+        }
+        panel(x-3,0,x+3,h,0,0x784258)
+        for (d in -1..1 step 2) for (j in 0..3) {
+            val y = h-22-j*10
+            val end = x+d*(25-j*3)
+            quad(0x945368,Point(x,y,1),Point(end,y-4,1),Point(end,y-9,1),Point(x,y-4,1))
+            triangle(0x72304d,Point(end,y-4,2),Point(end,y-9,2),Point(end-d*4,y-17,2))
+        }
+        skull(x,h,2,1)
+    }
+}
+
 private fun Mesh.flora(z: Int) {
+    if (z == 3) return bones()
     for (i in -3..3) {
         val x = 45*i
         val h = 28 + (i+3)*109%113
@@ -362,16 +467,23 @@ private fun Mesh.flora(z: Int) {
                 panel(x,h-17,x+3,h,3,0xe85729)
             }
             4 -> {
-                panel(x-4,0,x+4,h,0,0x14393a)
-                quad(0x218765,Point(x-28,h,3),Point(x-12,h+18,3),Point(x+13,h+16,3),Point(x+28,h,3))
-                triangle(0x26604c,Point(x-28,h,4),Point(x,h-8,4),Point(x+28,h,4))
-                panel(x-5,h+6,x+3,h+10,8,0xa3da65)
-                panel(x+13,h+28,x+16,h+31,4,0xf5e284)
+                val tint = if (i%2 == 0) 0xc3379f else 0x209d9e
+                quad(0x251740,Point(x-8,0,0),Point(x+4,0,0),Point(x+10,h,0),Point(x,h,0))
+                panel(x+1,h-24,x+4,h,2,tint)
+                triangle(0x501761,Point(x-26,h,3),Point(x+4,h-13,3),Point(x+34,h,3))
+                quad(tint,Point(x-26,h,4),Point(x-6,h+19,4),Point(x+12,h+22,4),Point(x+34,h,4))
+                for (d in -1..1) {
+                    val u = x+4+d*12
+                    val v = h+11-abs(d)*5
+                    quad(if (d == 0) 0xc6ef69 else 0x562457,Point(u-4,v,6),Point(u,v-5,6),Point(u+4,v,6),Point(u,v+5,6))
+                }
             }
             5 -> {
-                triangle(0x2e4f8c,Point(x-26,0,0),Point(x+tilt,h+40,0),Point(x+18,0,0))
-                triangle(0x6599c9,Point(x-22,8,3),Point(x+tilt,h+40,3),Point(x+tilt,h/2,3))
-                panel(x-6,h+46,x-3,h+49,6,ICE)
+                val u = x+tilt
+                triangle(0x20366a,Point(x-26,0,0),Point(u,h+28,0),Point(x+18,0,0))
+                triangle(0x4267a6,Point(x-22,8,3),Point(u,h+28,3),Point(u,h/2,3))
+                triangle(spectrum[i+3],Point(x-10,h/2+18,5),Point(u,h+28,5),Point(u,h/2+9,5))
+                panel(u-2,h+34,u+1,h+38,6,ICE)
             }
             else -> { // Crystals.
                 quad(0x3d296c,Point(x-17,h/2,0),Point(x,0,0),Point(x+19,h/2,0),Point(x,h+20,0))

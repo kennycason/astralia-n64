@@ -201,7 +201,9 @@ class AstraliaTest {
         val left = press(InputButton.LEFT,InputButton.Z)
         g.body.gear = Gear.BOOSTER or Gear.BREAKER
         g.body.reset(c.x-26,c.y+16)
-        repeat(20) { g.update(right) }
+        repeat(42) { g.update(right) }
+        assertFalse(g.inBattle)
+        g.summon()
         assertTrue(g.inBattle)
         assertTrue(c.gates and Way.W != 0)
         assertEquals(0,westDoor.exits and Way.E)
@@ -237,7 +239,11 @@ class AstraliaTest {
         val exits = c.exits
         g.body.reset(c.x+1,c.y+16)
         g.update(p)
-        assertEquals(c.x+23,g.body.x)
+        assertEquals(c.x+1,g.body.x)
+        assertFalse(g.inBattle)
+        g.body.reset(c.x+85,c.y+16)
+        g.update(p)
+        g.summon()
         g.strike(2)
         g.grace = 0
         g.health = 1
@@ -246,8 +252,9 @@ class AstraliaTest {
         assertEquals(g.world.start,g.here.id)
         assertEquals(0,c.gates)
         assertEquals(exits,c.exits)
-        g.body.reset(c.x+40,c.y+16)
+        g.body.reset(c.x+80,c.y+16)
         g.update(p)
+        g.summon()
         assertTrue(g.inBattle)
         assertEquals(g.fight.maximum,g.fight.health)
     }
@@ -259,6 +266,7 @@ class AstraliaTest {
         val p = InputState()
         for (i in intArrayOf(Gear.BOOSTER,Gear.COIL,Gear.RAPID,Gear.WARD,Gear.ECHO)) {
             val c = g.world.cells.first { it.item == i }
+            if (c.enemy) g.strike(99,victim=c)
             g.body.reset(c.itemX,c.itemY-20)
             g.update(p)
             assertEquals(0,c.item)
@@ -280,6 +288,7 @@ class AstraliaTest {
         assertEquals(1,g.shots.count { it.life > 0 })
         for (item in intArrayOf(Gear.BOOSTER,Gear.COIL,Gear.RAPID,Gear.WARD)) {
             val c = g.world.cells.first { it.item == item }
+            if (c.enemy) g.strike(99,victim=c)
             g.body.reset(c.itemX,c.itemY-20)
             g.update(idle)
         }
@@ -296,8 +305,9 @@ class AstraliaTest {
 
         // Simulate direct hits at a safe distance from the Lantern itself.
         val arena = g.world.cells[g.world.lairs[0]]
-        g.body.reset(arena.x+30,arena.y+16)
+        g.body.reset(arena.x+80,arena.y+16)
         g.update(idle)
+        g.summon()
         fun hit() {
             g.grace = 0
             g.fight.petals.first().apply {
@@ -420,13 +430,15 @@ class AstraliaTest {
                 val c = g.world.cells[g.world.lairs[z]]
                 assertTrue(g.world.accessible(z,g.owned))
                 g.body.reset(c.x+80,c.y+16)
+                g.update(p)
+                g.summon()
                 var max = 0
                 repeat(155) {
                     render.step(p)
                     max = maxOf(max,g.fight.petals.count { it.life > 0 })
                     assertEquals(0,render.render.droppedCommandCount)
                 }
-                assertTrue(max in 1..4,"zone $z max $max")
+                assertTrue(max in 1..6,"zone $z max $max")
                 g.strike(g.fight.maximum)
                 assertFalse(c.boss)
                 assertTrue(g.fight.petals.none { it.life > 0 })

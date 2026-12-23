@@ -23,7 +23,7 @@ class ExplorationTest {
         val sign = cells.first { it.zone == 0 && it.chart }
         g.visit(sign)
         assertEquals(1,g.charts)
-        for (c in cells) assertEquals(c.zone == 0 && !c.vault,g.mapped(c))
+        for (c in cells) assertEquals(c.zone == 0 && !c.vault && !c.secret,g.mapped(c))
         assertTrue(cells.count { it.seen } == 2)
         val memory = cells.first { it.zone == 0 && it.shard }
         g.visit(memory)
@@ -32,7 +32,11 @@ class ExplorationTest {
         assertEquals(g.capacity,g.health)
         g.visit(memory)
         assertEquals(6,g.capacity)
-        for (c in cells) assertEquals(c.zone == 0,g.mapped(c))
+        for (c in cells) assertEquals(c.zone == 0 && !c.secret,g.mapped(c))
+        val hidden = cells.first { it.zone == 0 && it.trail == Trail.VENT }
+        g.visit(hidden)
+        assertTrue(g.mapped(hidden))
+        assertFalse(g.mapped(cells.first { it.zone == 0 && it.trail == Trail.PRIZE }))
         g.begin(42)
         assertTrue(sign.chart && memory.shard)
         assertEquals(0,g.charts or g.memories)
@@ -51,7 +55,7 @@ class ExplorationTest {
         g.update(up)
         assertEquals(0,g.crossing)
         assertTrue(g.notice.contains("SEALED"))
-        val booster = g.world.cells[g.world.start]
+        val booster = g.world.cells.single { it.item == Gear.BOOSTER }
         g.body.reset(booster.itemX,booster.y+96)
         g.update(idle)
         g.visit(outside)

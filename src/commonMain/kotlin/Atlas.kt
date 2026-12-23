@@ -56,7 +56,13 @@ internal object Gear {
     const val BREAKER = 512
     const val PINION = 1024
     const val KINETIC = 2048
-    const val COUNT = 12
+    const val RIPPLE = 4096
+    const val SEEKER = 8192
+    const val SALVO = 16384
+    const val SWARM = 32768
+    const val BARRAGE = 65536
+    const val MISSILES = SEEKER or SALVO or SWARM or BARRAGE
+    const val COUNT = 17
 
     fun letter(item: Int) = when (item) {
         BOOSTER -> "Z"
@@ -71,6 +77,8 @@ internal object Gear {
         BREAKER -> "B"
         PINION -> "P"
         KINETIC -> "K"
+        RIPPLE -> "R"
+        SEEKER, SALVO, SWARM, BARRAGE -> "M"
         else -> ""
     }
 }
@@ -78,6 +86,7 @@ internal object Gear {
 // Keep the original footprint when an unlock or a broken wall rebuilds
 // terrain after a pickup has gone or a patrol has been defeated.
 internal enum class Site { OPEN, RESERVED, LANDMARK }
+internal enum class Trail { NONE, VENT, RUNWAY, PRIZE, SPUR }
 
 internal class Chunk(val id: Int) {
     val col = id % Atlas.COLS
@@ -108,6 +117,13 @@ internal class Chunk(val id: Int) {
     var cache = false
     var shrine = false
     var item = 0
+    var wingGate = 0 // Air jumps required by the optional north exit.
+    val roost get() = row == Atlas.COURT+3
+    var trail = Trail.NONE
+    val secret get() = trail == Trail.VENT || trail == Trail.RUNWAY || trail == Trail.PRIZE
+    val guarded get() = roost || trail == Trail.PRIZE
+    var switchX = 0
+    var wisps = 0
     var door = -1
     var lock = 0
     var chart = false
@@ -118,7 +134,11 @@ internal class Chunk(val id: Int) {
     val centerX get() = x+160
     // The center of a shaft always has a landing, even in a blind branch.
     val pickupX get() = x + if (exits and Way.S != 0) 160 else 80
-    val itemX get() = if (item == Gear.BOOSTER) x + 208 else pickupX
+    val itemX get() = when {
+        item == Gear.BOOSTER -> x+120
+        guarded -> x+232 // Leave the reward visible beside the takeoff line.
+        else -> pickupX
+    }
     val itemY get() = y + if (item == Gear.BOOSTER) 110 else 31
     val underpass get() = kind == Place.PASSAGE && (variant == 0 || variant == 4) &&
         exits and (Way.N or Way.S) == 0 && shortcutWalls == 0
@@ -207,6 +227,10 @@ internal class Atlas {
             c.cache = false
             c.shrine = false
             c.item = 0
+            c.wingGate = 0
+            c.trail = Trail.NONE
+            c.switchX = 0
+            c.wisps = 0
             c.lift = -1
             c.door = -1
             c.lock = 0
@@ -238,7 +262,8 @@ internal class Atlas {
         for (c in cells) {
             if (c.zone < 0 || c.lair >= 0 || c.id == well || c.id == start) continue
             if (c.room == 0) {
-                // One patrol before the ascent. Keep both landings safe.
+                // The second screen has a small patrol. The mantis goes
+                // on the first after generation. Keep both landings safe.
                 c.enemy = c.id == start+2
                 // Keep ring-firing sentries out of the introductory patrol.
                 if (c.enemy && c.sentry) c.variant = (c.variant+1)%12
@@ -259,7 +284,7 @@ internal class Atlas {
                 east.shortcutWalls = east.shortcutWalls or Way.W
             }
         }
-        place(cells[start],Gear.BOOSTER)
+        place(cells[start+3],Gear.BOOSTER)
         place(cells[well+COLS],Gear.ECHO)
         for (z in 0 until ZONES) {
             val shrine = remote(z)
@@ -305,21 +330,158 @@ internal class Atlas {
             c.feature = true
             if (c.zone == 2 || c.zone == 5) c.enemy = false
         }
+        placeTrials()
+        growBranches()
         unlock(0)
-        placeMediumEnemies()
+        placePatrols()
     }
 
-    // Pick from the finished terrain so changing the patrols never rerolls
-    // the rooms or pickups. Prefer replacing ordinary patrols on broad routes.
-    private fun placeMediumEnemies() {
-        for (pass in 0..2) for (z in 0 until ZONES) {
+    // Move the five optional field upgrades after rolling the entire world.
+    // Keep their old dead ends useful without changing a seed's door rolls.
+    private fun placeTrials() {
+        for (c in cells) {
+            if (c.wingGate == 0) continue
+            val item = when (c.zone) {
+                0 -> Gear.COIL
+                1 -> Gear.RAPID
+                2 -> Gear.WARD
+                4 -> Gear.HALO
+                else -> Gear.LANCE
+            }
+            val cache = cells.first { it.item == item }
+            cache.item = 0
+            cache.cache = true
+            c.feature = false
+            c.enemy = false
+            val prize = cells[c.id+COLS]
+            join(c.id,prize.id)
+            prize.zone = c.zone
+            prize.room = c.room
+            prize.kind = c.kind
+            prize.variant = c.variant
+            prize.site = Site.RESERVED
+            prize.enemy = true
+            prize.medium = MediumEnemy.entries[c.zone]
+            prize.item = item
+        }
+    }
+
+    // Extend existing side walls into unused ground inside this district.
+    // Draw the hidden routes first, while the long horizontal runs are free.
+    private fun growBranches() {
+        for (z in 0 until ZONES) if (z != 3) branch(z,true)
+        repeat(3) { for (z in 0 until ZONES) branch(z,false) }
+    }
+
+    private fun branch(z: Int, hidden: Boolean) {
+        var origin = -1
+        var direction = 0
+        var rise = 0
+        var best = Int.MIN_VALUE
+        for (c in cells) {
+            if (c.zone != z || c.interior || c.lair >= 0 || c.room == 0 || c.secret ||
+                c.underpass || c.shortcutWalls != 0 || c.kind == Place.CHIMNEY ||
+                c.id == start-1 || c.id == start+2*COLS || c.feature) continue
+            for (d in -1..1 step 2) {
+                val col = c.col%REGION_W+2*d
+                if (col !in 0 until REGION_W || cells[c.id+d].zone >= 0 || cells[c.id+2*d].zone >= 0) continue
+                for (dy in -1..1 step 2) {
+                    if (hidden && dy < 0 || c.row%REGION_H+dy !in 0 until REGION_H ||
+                        cells[c.id+2*d+dy*COLS].zone >= 0) continue
+                    var score = choose(32)
+                    if (c.room != cells[lairs[z]].room) score += 30
+                    if (c.kind != Place.PASSAGE) score += 12
+                    if (c.door < 0 && !c.shrine && c.item == 0) score += 16
+                    if (c.trail == Trail.SPUR) score -= 24
+                    if (score > best) {
+                        origin = c.id
+                        direction = d
+                        rise = dy*COLS
+                        best = score
+                    }
+                }
+            }
+        }
+        if (origin < 0) return
+        val a = cells[origin+direction]
+        val b = cells[origin+2*direction]
+        val tip = cells[b.id+rise]
+        line(origin,b.id)
+        line(b.id,tip.id)
+        val room = 36+a.id
+        for (i in 0..2) {
+            val c = when (i) { 0 -> a; 1 -> b; else -> tip }
+            c.room = room
+            c.site = Site.RESERVED
+            c.kind = when (z) {
+                0,1 -> Place.GROVE
+                3,5 -> Place.CITY
+                4 -> Place.HIVE
+                else -> Place.HALL
+            }
+            c.trail = Trail.SPUR
+        }
+        if (hidden) {
+            a.trail = Trail.VENT
+            a.kind = Place.PASSAGE
+            a.variant = 4
+            b.trail = Trail.RUNWAY
+            b.wingGate = if (z >= 4) 2 else 1
+            if (z == 2 || z == 5) b.switchX = b.centerX+direction*104
+            tip.trail = Trail.PRIZE
+            tip.enemy = true
+            tip.medium = MediumEnemy.entries[z]
+            tip.item = when (z) {
+                0 -> Gear.RIPPLE
+                1 -> Gear.SEEKER
+                2 -> Gear.SALVO
+                4 -> Gear.SWARM
+                else -> Gear.BARRAGE
+            }
+            return
+        }
+        a.enemy = true
+        b.enemy = choose(3) != 0
+        tip.cache = true
+        // Sometimes curl back toward the first shaft. Keep arena walls,
+        // secret routes and frontiers intact.
+        val elbow = cells[a.id+rise]
+        if (elbow.zone < 0) {
+            line(tip.id,elbow.id)
+            elbow.room = room
+            elbow.kind = tip.kind
+            elbow.trail = Trail.SPUR
+            elbow.site = Site.RESERVED
+            elbow.enemy = true
+            val other = cells[origin+rise]
+            if (other.zone == z && other.lair < 0 && other.room != 0 && !other.secret &&
+                other.shortcutWalls == 0 && other.kind != Place.CHIMNEY && !other.feature &&
+                other.id != start-1 && other.id != start+2*COLS && !other.underpass)
+                line(elbow.id,other.id)
+        }
+    }
+
+    fun lightSwitch(c: Chunk, body: Runner): Boolean {
+        if (c.switchX == 0 || abs(body.x-c.switchX) > 19 || body.y > c.y+48 ||
+            !body.boosted && body.burst == 0) return false
+        c.switchX = 0
+        terrain(c)
+        return true
+    }
+
+    // Pick from finished terrain so patrols never reroll rooms or pickups.
+    private fun placePatrols() {
+        val first = cells[start+1]
+        first.enemy = true
+        first.medium = MediumEnemy.PETAL_MANTIS
+        for (pass in 0..4) for (z in 0 until ZONES) {
             var best: Chunk? = null
             var bestScore = Int.MIN_VALUE
             for (c in cells) {
-                if (c.zone != z || c.medium != null || c.room == cells[lairs[z]].room ||
+                if (c.zone != z || c.secret || c.medium != null || c.room == cells[lairs[z]].room ||
                     c.lair >= 0 || c.kind == Place.CHIMNEY || c.kind == Place.WORKS ||
                     c.feature || c.item != 0 || c.cache || c.shrine || c.chart || c.shard ||
-                    c.door >= 0 || z == 0 && c.interior && !c.vault) continue
+                    c.door >= 0 || c.wingGate > 0 || z == 0 && c.interior && !c.vault) continue
                 val sides = c.links and (Way.W or Way.E)
                 if (sides == 0 || !c.hasPatrolSpace()) continue
                 // Favor a solid floor, or a roof for the hanging reaper.
@@ -327,8 +489,10 @@ internal class Atlas {
                 if (c.links and Way.S == 0) score += if (z == 3) 14 else 40
                 if (c.links and Way.N == 0) score += if (z == 3) 40 else 14
                 if (sides == (Way.W or Way.E)) score += 12
+                if (pass == 0 && c.links == (Way.W or Way.E)) score += 96
                 if (!c.interior) score += if (pass == 0) 128 else 12
-                if (c.enemy) score += if (c.mutation || c.sentry) -24 else 28
+                if (!c.enemy) score += 32
+                else if (c.mutation || c.sentry) score -= 24
                 if (score > bestScore) {
                     bestScore = score
                     best = c
@@ -338,6 +502,23 @@ internal class Atlas {
                 best.enemy = true
                 best.medium = MediumEnemy.entries[z]
             }
+        }
+        // Break up quiet stretches. Keep a retreat lane at lifts, hazards,
+        // rest stops, narrow tunnels and the first Observatory lesson.
+        for (c in cells) {
+            if (c.zone < 0 || c.site != Site.OPEN || c.enemy || c.lair >= 0 ||
+                c.room == cells[lairs[c.zone]].room || c.kind == Place.CHIMNEY ||
+                c.kind == Place.WORKS || c.feature || c.wingGate > 0 || c.underpass ||
+                c.zone == 0 && c.interior && !c.vault || !c.hasPatrolSpace()) continue
+            val horizontal = c.links and (Way.W or Way.E) != 0
+            if ((c.id*7+c.variant*3+seed)%10 < if (horizontal) 6 else 3) c.enemy = true
+        }
+        for (c in cells) {
+            if (c.zone <= 0 || !c.enemy || c.medium != null || c.sentry || c.feature ||
+                c.underpass || c.kind == Place.WORKS || !c.hasPatrolSpace()) continue
+            val deep = c.zone >= 3
+            if (c.trail == Trail.SPUR || (c.id+c.variant+seed)%5 < if (deep) 4 else 2)
+                c.wisps = if (deep) 7 else 3
         }
     }
 
@@ -469,6 +650,10 @@ internal class Atlas {
         // This landing is directly above the map, accessible by a single
         // jump at each step even if the upper gallery is partitioned.
         if (z == 0) place(wingCell(z,2,COURT+2,flip),Gear.JETS)
+        if (z != 3) {
+            val ledge = wingCell(z,if (z == 1 || z == 4) 2 else 3,COURT+2,flip)
+            ledge.wingGate = if (z < 3) 1 else 2
+        }
         val front = wingCell(z,0,COURT,flip)
         pair(porch,front,Doors.entry[z])
         val back = site(z,porch,true)
@@ -734,12 +919,14 @@ internal class Atlas {
         else -> false
     }
 
-    // Only boundary doors change as powers are won. No topology or collectible resets.
-    fun unlock(keys: Int) {
+    // Reopen frontiers and wing gates without resetting defeated enemies or pickups.
+    fun unlock(keys: Int, airJumps: Int = 0) {
         liftCount = 0
         for (c in cells) {
             if (c.zone < 0) continue
             var exits = c.links
+            if (c.wingGate > airJumps) exits = exits and Way.N.inv()
+            if (c.guarded && cells[c.id-COLS].wingGate > airJumps) exits = exits and Way.S.inv()
             for (i in 0..3) {
                 val side = 1 shl i
                 if (exits and side == 0) continue
@@ -811,14 +998,21 @@ internal class Atlas {
         val openDeck = south && c.room > 0 && cells[c.id-COLS].room == c.room
         // A shaft has a landing in the middle. Leave its sides open unless
         // the player can walk in from that side. Keep arena floors continuous.
-        if (south && !arena && c.shortcutWalls == 0 && c.id != start) {
+        if (south && !arena && !c.guarded && c.shortcutWalls == 0 && c.id != start) {
             c.step(96,0)
             if (!openDeck && exits and Way.W != 0) c.block(WorldArt.SHELF,0,0,96,16)
             if (!openDeck && exits and Way.E != 0) c.block(WorldArt.SHELF,224,0,96,16)
         } else c.block(if (south) WorldArt.BRIDGE else WorldArt.FLOOR,0,0,320,16)
         if (exits and Way.W == 0) c.block(WorldArt.WALL,0,16,16,224)
         if (exits and Way.E == 0) c.block(WorldArt.WALL,304,16,16,224)
-        if (sealedArena || c.row == ROWS-1 || cells[c.id+COLS].zone < 0) c.block(WorldArt.FLOOR,0,224,320,16)
+        if (sealedArena || c.row == ROWS-1 || cells[c.id+COLS].zone < 0 || c.guarded || c.switchX != 0 ||
+            c.wingGate > 0 && !north) c.block(WorldArt.FLOOR,0,224,320,16)
+        // A double jump reaches the high perch. A triple spans the full
+        // 240 pixels to the bridge. The return is always a drop through it.
+        if (c.wingGate > 0 || c.guarded) {
+            if (c.wingGate == 1 && north && c.switchX == 0) c.step(96,160)
+            return
+        }
         if (c.feature && (c.zone == 1 || c.zone == 4)) {
             c.lift = c.count
             c.step(96,driveY(c,motorTick))

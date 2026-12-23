@@ -3,11 +3,96 @@ package game.astralia
 import com.kengine.render.RenderContext
 
 internal object Finale {
-    const val DAWN = 150
+    const val RECORD = 150
+    const val DAWN = RECORD+270
     const val REST = DAWN+480
 }
 
 private val flare = intArrayOf(PINK,MINT,GOLD)
+
+// Store the point of impact separately. Reopening the east half can hand
+// the encounter state to another cell on the very same tick.
+internal class GuardianBurst {
+    companion object {
+        const val FLASH = 33
+        const val END = 69
+    }
+    var age = END
+    var x = 0
+    var y = 0
+    var zone = 0
+
+    fun start(district: Int, fight: Patterns) {
+        zone = district
+        x = fight.x
+        y = fight.y
+        age = 0
+    }
+
+    fun draw(r: RenderContext, cx: Int, cy: Int) {
+        val u = x-cx+160
+        val v = cy+120-y
+        if (age >= END || u !in -144..464 || v !in -144..384) return
+        val color = Atlas.colors[zone]
+        val t = age-FLASH
+        if (t < 0) {
+            val shake = wave[(age*5) and 31]/80
+            if (r.supportsWorld3D) {
+                r.drawMesh3D(WorldArt.GUARDIAN+zone,x+shake,y,5,scale=1060-age*age/2)
+            } else {
+                val radius = 64-age
+                r.drawTriangle(u-radius+shake,v-8,u+radius+shake,v-8,u,v+radius/2,color)
+            }
+        }
+        // Three fractures light the shell, then a single local flash.
+        for (i in 0..2) {
+            val a = age-i*11
+            if (a !in 0..18) continue
+            val phase = (zone*5+i*11) and 31
+            val sx = u+wave[phase]/10
+            val sy = v+wave[(phase+8) and 31]/14
+            if (a < 9) {
+                val radius = 14-a
+                for (s in -1..1 step 2) {
+                    r.drawTriangle(sx-radius,sy,sx,sy+s*radius,sx+radius,sy,color)
+                    r.drawTriangle(sx-radius/2,sy,sx,sy+s*radius/2,sx+radius/2,sy,PALE)
+                }
+            }
+            r.star(sx,sy,22-a,if (a < 8) PALE else color)
+            for (j in 0..31 step 4) {
+                val k = (j+phase) and 31
+                r.fillRect(sx+wave[k]*a/130,sy+wave[(k+8) and 31]*a/130,3,3,color)
+            }
+        }
+        if (t < 0) return
+        if (t < 10) {
+            val w = 90-t*9
+            val h = 41-t*4
+            for (s in -1..1 step 2) {
+                r.drawTriangle(u-w,v,u,v+s*h,u+w,v,color)
+                r.drawTriangle(u-w/2,v,u,v+s*h/2,u+w/2,v,PALE)
+            }
+            r.star(u,v,w,PALE)
+        }
+        for (i in 0..31 step 2) {
+            val a = (i+zone*3) and 31
+            val dx = wave[a]
+            val dy = wave[(a+8) and 31]
+            val d = 12+t*5-t*t/16
+            val sx = u+dx*d/256
+            val sy = v+dy*d/256
+            val length = (END-age)*(if (i%4 == 0) 2 else 1)/2
+            r.drawTriangle(sx-dy/95,sy+dx/95,sx+dy/95,sy-dx/95,
+                sx-dx*length/256,sy-dy*length/256,if (t < 6) PALE else color)
+            if (i%4 == 0 && t < 30) {
+                val sparkX = u+dx*d/390
+                val sparkY = v+dy*d/390+t*t/20
+                r.star(sparkX,sparkY,6-t/6,color)
+                r.fillRect(sparkX-1,sparkY-1,2,2,PALE)
+            }
+        }
+    }
+}
 
 // Break the shell at six points, then send the last pulse up the shaft.
 internal fun Astralia.shatter(r: RenderContext) {

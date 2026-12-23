@@ -157,13 +157,22 @@ class AtlasTest {
                 approach += step
             }
             check(approach < lantern.id && atlas.cells[lantern.id-1].feature)
+            check(atlas.cells[atlas.start+1].medium == MediumEnemy.PETAL_MANTIS)
+            check(atlas.cells[atlas.start+3].item == Gear.BOOSTER)
+            check(atlas.cells.count { it.interior && it.wingGate == 1 } == 3 && atlas.cells.count { it.interior && it.wingGate == 2 } == 2)
             for (id in approach until lantern.id) check(atlas.cells[id].exits and Way.E != 0)
+            check(atlas.cells.count { it.trail == Trail.PRIZE } == 5)
+            check(atlas.cells.count { it.trail == Trail.SPUR } >= 48)
             patrols.fill(0)
             for (c in atlas.cells) {
                 val kind = c.medium
                 if (kind != null) {
                     check(kind.ordinal == c.zone && c.enemy && !c.sentry && !c.mutation)
-                    check(c.room != atlas.cells[atlas.lairs[c.zone]].room && c.lair < 0)
+                    if (c.guarded) {
+                        check(c.item != 0 && c.links == Way.S && atlas.cells[c.id-Atlas.COLS].wingGate != 0)
+                        continue
+                    }
+                    check((c.id == atlas.start+1 || c.room != atlas.cells[atlas.lairs[c.zone]].room) && c.lair < 0)
                     check(!c.feature && !c.underpass && c.kind != Place.CHIMNEY && c.kind != Place.WORKS)
                     check(c.zone != 0 || !c.interior || c.vault)
                     check(c.door < 0 && !c.chart && !c.shard && !c.cache && !c.shrine && c.item == 0)
@@ -183,13 +192,13 @@ class AtlasTest {
                     check(east.cracks and Way.W != 0 && c.links and Way.E == 0)
                 }
             }
-            check(patrols.all { it in 1..3 }) { "Missing patrol in seed $seed" }
+            check(patrols.all { it in 3..6 }) { "Patrols in seed $seed ${patrols.toList()}" }
             for (z in 0 until Atlas.ZONES) check(atlas.cells.count { it.zone == z && it.shrine && !it.enemy && !it.boss } == 1)
             for (id in atlas.lairs) {
                 val c = atlas.cells[id]
                 check(c.boss && c.lair == id && atlas.cells[id+1].lair == id && c.links and Way.E != 0)
             }
-            for (gear in intArrayOf(Gear.BOOSTER,Gear.RAPID,Gear.WARD,Gear.COIL,Gear.ECHO,Gear.SLIDE,Gear.HALO,Gear.LANCE,Gear.JETS,Gear.BREAKER,Gear.PINION,Gear.KINETIC)) {
+            for (gear in intArrayOf(Gear.BOOSTER,Gear.RAPID,Gear.WARD,Gear.COIL,Gear.ECHO,Gear.SLIDE,Gear.HALO,Gear.LANCE,Gear.JETS,Gear.BREAKER,Gear.PINION,Gear.KINETIC,Gear.RIPPLE,Gear.SEEKER,Gear.SALVO,Gear.SWARM,Gear.BARRAGE)) {
                 check(atlas.cells.count { it.item == gear } == 1)
             }
             for (z in 0 until Atlas.ZONES) {
@@ -221,7 +230,8 @@ class AtlasTest {
             small = minOf(small, size)
             large = maxOf(large, size)
             for (keys in intArrayOf(0,1,3,5,7,11,15,21,23,31)) {
-                atlas.unlock(keys)
+                val jumps = (i+keys)%3
+                atlas.unlock(keys,airJumps=jumps)
                 var n = 1
                 var j = 0
                 queue[0] = atlas.start
@@ -231,7 +241,8 @@ class AtlasTest {
                     val i = queue[j++]
                     val c = atlas.cells[i]
                     check(c.zone >= 0)
-                    // With all optional gear, only the current relics limit doors.
+                    // Assume the booster and Echo for doors. Rotate the
+                    // wing count to check both forks before and after flight.
                     if (c.door >= 0 && Doors.open(c.lock,keys,Gear.BOOSTER or Gear.ECHO) && !seen[c.door]) {
                         queue[n++] = c.door
                         seen[c.door] = true
@@ -271,13 +282,14 @@ class AtlasTest {
                         3 -> keys == 31
                         else -> false
                     }
-                    val reachable = allowed && (!c.vault || Doors.open(Doors.inner[c.zone],keys,Gear.BOOSTER or Gear.ECHO))
+                    val reachable = allowed && (!c.vault || Doors.open(Doors.inner[c.zone],keys,Gear.BOOSTER or Gear.ECHO)) &&
+                        (!c.guarded || atlas.cells[c.id-Atlas.COLS].wingGate <= jumps)
                     check(seen[c.id] == reachable) { "seed $seed, keys $keys, cell ${c.id}" }
                 }
                 for (z in 0 until Atlas.ZONES) check(atlas.cells[atlas.lairs[z]].boss && atlas.cells[atlas.lairs[z]].zone == z)
             }
         }
         println("Sampled seeds passed. Active cell counts $small..$large.")
-        assertTrue(small >= 300 && large <= 500 && large > small)
+        assertTrue(small >= 300 && large <= 550 && large > small)
     }
 }

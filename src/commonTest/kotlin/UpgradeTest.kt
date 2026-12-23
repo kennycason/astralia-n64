@@ -39,6 +39,7 @@ class UpgradeTest {
             val c = g.world.cells[g.world.lairs[0]]
             g.body.reset(c.centerX,c.y+16)
             g.update(idle)
+            g.summon()
             g.strike(g.fight.maximum)
             assertEquals(Relic.PLUME,g.owned)
             assertTrue(g.world.accessible(1,g.owned) && g.world.accessible(2,g.owned))
@@ -62,6 +63,63 @@ class UpgradeTest {
             }
             g.begin(0x1af142)
             assertEquals(0,g.body.airJumps)
+        }
+    }
+
+    @Test fun wingTrialsNeedTheClimbAndTheGuardBeforeAwardingGear() {
+        val g = Astralia()
+        val drop = InputState().apply { set(InputButton.DOWN); set(InputButton.A) }
+        for (first in listOf(Gear.JETS,Gear.PINION)) {
+            g.begin(0x1af142)
+            g.owned = 31
+            g.world.unlock(31)
+            val trials = g.world.cells.filter { it.interior && it.wingGate > 0 }
+            assertEquals(5,trials.size)
+            for (wings in 0..2) {
+                if (wings == 1) g.take(first)
+                if (wings == 2) g.take(Gear.JETS xor Gear.PINION xor first)
+                for (base in trials) {
+                    val prize = g.world.cells[base.id+Atlas.COLS]
+                    assertEquals(wings >= base.wingGate,base.exits and Way.N != 0)
+                    assertEquals(wings >= base.wingGate,prize.exits and Way.S != 0)
+                    if (wings < base.wingGate) {
+                        assertTrue(base.blocks.take(base.count).any {
+                            !it.oneWay && it.width == 320 && it.bottom == base.y+224
+                        })
+                        continue
+                    }
+                    if (wings > base.wingGate) continue
+                    g.body.reset(base.centerX,base.y+16)
+                    g.update(idle)
+                    // Hold almost to the apex, release for a tick and jump again.
+                    repeat(if (wings == 1) 135 else 175) { t ->
+                        g.update(if (t%40 == 39 && t < wings*40) idle else jump)
+                    }
+                    if (wings == 1) {
+                        assertEquals(base.y+176,g.body.y)
+                        g.update(idle)
+                        repeat(85) { g.update(jump) }
+                    }
+                    assertSame(prize,g.here)
+                    assertTrue(g.body.grounded && prize.enemy)
+                    val item = prize.item
+                    val right = InputState().apply { set(InputButton.RIGHT) }
+                    repeat(40) { g.update(right) }
+                    assertTrue(kotlin.math.abs(g.body.x-prize.itemX) < 10)
+                    assertTrue(item != 0 && g.gear and item == 0)
+                    g.strike(g.fight.health)
+                    g.update(idle)
+                    assertEquals(item,g.gear and item)
+                    assertEquals(0,prize.item)
+                    assertFalse(prize.cache)
+                    // Return to the middle, over the landing below the bridge.
+                    val left = InputState().apply { set(InputButton.LEFT) }
+                    repeat(45) { g.update(left) }
+                    g.update(drop)
+                    repeat(65) { g.update(idle) }
+                    assertSame(base,g.here)
+                }
+            }
         }
     }
 
@@ -292,7 +350,10 @@ class UpgradeTest {
                 assertEquals(0,audio.droppedCommandCount)
                 for (i in 0 until audio.commandCount) {
                     val id = audio.commandField(i,1)
-                    assertNotEquals(drift,id)
+                    if (id == drift) {
+                        assertTrue(z == 0 && it < 7 && audio.commandField(i,2) < 106)
+                        continue
+                    }
                     if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) notes.add(id)
                     else chords.add(id)
                 }
@@ -301,9 +362,41 @@ class UpgradeTest {
             assertTrue(arrangements.add(notes))
         }
         g.title = true
-        audio.beginFrame()
-        g.audio(audio)
-        assertEquals(drift,audio.commandField(0,1))
-        assertEquals(106,audio.commandField(0,2))
+        repeat(12) {
+            audio.beginFrame()
+            g.audio(audio)
+            if (audio.commandCount > 0 && audio.commandField(0,1) == drift) {
+                assertEquals(106,audio.commandField(0,2))
+                return
+            }
+        }
+        fail("The title score did not resume after the fade")
+    }
+
+    @Test fun everyChordChangeLeavesTimeForTheMixerToReachSilence() {
+        val audio = AudioContext(16)
+        val g = Astralia().apply { begin(1) }
+        var playing = 0
+        var gain = 0
+        var silent = 0
+        var changes = 0
+        repeat(7200) { t ->
+            if (t == 2017 || t == 5921) g.title = true
+            if (t == 2093 || t == 6038) g.begin(1)
+            audio.beginFrame()
+            g.audio(audio)
+            for (i in 0 until audio.commandCount) {
+                if (audio.commandField(i,0) != AudioCommandType.LOOP_MUSIC) continue
+                val next = audio.commandField(i,1)
+                if (playing != 0 && playing != next) {
+                    assertTrue(silent >= 6,"Only $silent quiet ticks before change at $t")
+                    changes++
+                }
+                playing = next
+                gain = audio.commandField(i,2)
+            }
+            silent = if (gain == 0) silent+1 else 0
+        }
+        assertTrue(changes > 30)
     }
 }

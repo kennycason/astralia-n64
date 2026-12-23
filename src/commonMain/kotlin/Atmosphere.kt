@@ -7,6 +7,8 @@ private const val AMBER = 0xff6cb6ff.toInt()
 private const val GLASS = 0xffc59684.toInt()
 private const val PETAL = 0xffba81ed.toInt()
 
+private val spectrum = intArrayOf(PINK,AMBER,GOLD,MINT,0xfff7ca3b.toInt(),VIOLET,PETAL)
+
 private fun RenderContext.spark(x: Int, y: Int, size: Int, color: Int) {
     fillRect(x-size,y,size*2+1,1,color)
     fillRect(x,y-size-1,1,size*2+3,color)
@@ -122,6 +124,11 @@ internal fun Astralia.weather(r: RenderContext) {
                 y = (sy-tick*(near+1)/2) and 255
                 r.fillRect(x,y,1,2+near,if (near == 0) AMBER else 0xff566ada.toInt())
             }
+            z == 3 -> {
+                x = (sx+tick/6+sway) and 511
+                y = (sy-tick*(near+1)/3) and 255
+                r.fillRect(x,y,1,1+near*2,if (phase < 9) AMBER else 0xff3629ea.toInt())
+            }
             z == 5 -> {
                 x = (sx+tick/4+wind/6+sway) and 511
                 y = (sy+tick*(near+1)/2) and 255
@@ -131,7 +138,7 @@ internal fun Astralia.weather(r: RenderContext) {
                 // Petals, rising spores, or slow pinpoints over the city.
                 x = (sx+tick/(4-near*2)+wind/6+sway) and 511
                 y = (sy+(if (z == 4) -tick/4 else tick/8)+sway) and 255
-                val tint = if (z == 4) 0xff99d6b4.toInt() else if (near == 1) PETAL else GLASS
+                val tint = if (z == 4) spectrum[phase/5] else if (near == 1) PETAL else GLASS
                 if (phase == 8 && i%3 == 0) r.spark(x,y,2,PALE)
                 else r.fillRect(x,y,1+near,1,tint)
             }
@@ -237,14 +244,13 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             }
         }
         3 -> {
-            // A constellation draws itself in the sky above the towers.
-            val a = (t/10) and 31
+            // Embers lift off the lava, then fade at different heights.
             for (i in 0..7) {
-                val n = (a+4*i) and 31
-                val x = start+160+wave[n]/4
-                val y = deck-146+wave[(n+8) and 31]/7
+                val n = (t/2+13*i) and 63
+                val x = start+22+i*39+wave[(n+i*5) and 31]/27
+                val y = deck-2-n*(1+i%3)
                 if (x !in 0..319 || y !in 0..239) continue
-                r.spark(x,y,if (i%2 == 0) 2 else 1,if (i%2 == 0) PETAL else GLASS)
+                r.fillRect(x,y,1,if (n < 24) 4 else 2,if (n < 15) AMBER else 0xff4523ab.toInt())
             }
         }
         5 -> {
@@ -254,7 +260,7 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
                 val x = start+9+i*20
                 val y = deck-154+wave[a]/12
                 if (x !in 0..319 || y !in 0..239) continue
-                r.fillRect(x,y,1,8+wave[(a+8) and 31]/34,GLASS)
+                r.fillRect(x,y,1,8+wave[(a+8) and 31]/34,spectrum[(tick/9+i)%7])
                 if (i%4 == 0) r.spark(x,y,2,MINT)
             }
         }

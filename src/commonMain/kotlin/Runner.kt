@@ -131,16 +131,6 @@ internal class Runner(private val atlas: Atlas? = null) {
             py += dy*ONE
     }
 
-    // Entry is detected with the feet. Move the whole body beyond the
-    // closing door, including the head when descending through a shaft.
-    fun clearThreshold(west: Chunk) {
-        px = px.coerceIn((west.x+16+RADIUS)*ONE,(west.x+624-RADIUS)*ONE)
-        py = py.coerceIn((west.y+16)*ONE,(west.y+224-HEIGHT)*ONE)
-        onBridge = false
-        drop = false
-        wallTicks = 0
-    }
-
     fun plantFeet() {
         if (!grounded || burst > 0) return
         vx = 0

@@ -31,6 +31,8 @@ internal class CavernCamera {
         val wantedX = when {
             g.hydraBattle -> p.x+((g.fight.x-p.x)*3/4).coerceIn(-103,103)
             g.inBattle -> p.x+((g.fight.x-p.x)/2).coerceIn(-92,92)
+            g.guardianBurst.age < GuardianBurst.FLASH+10 && c.lair >= 0 ->
+                p.x+((g.guardianBurst.x-p.x)/2).coerceIn(-92,92)
             else -> p.x+lead
         }
         // Allow enough of the adjacent stone to frame the cavern. Ease toward

@@ -70,10 +70,10 @@ internal class Patterns {
         pressure = pressureFor(c,relics)
         maximum = if (c.boss) when (c.zone) {
             0 -> 36
-            1 -> 48+pressure*4
-            2 -> 52+pressure*4
-            4 -> 68+pressure*4
-            5 -> 72+pressure*4
+            1 -> 56+pressure*8
+            2 -> 60+pressure*8
+            4 -> 86+pressure*10
+            5 -> 90+pressure*10
             else -> Hydra.LIFE
         } else enemyLife(c,relics)
         if (c.boss && c.zone == 3) hydra.reset()
@@ -169,14 +169,17 @@ internal class Patterns {
         when (c.zone) {
             1 -> {
                 // Surface, light a fixed geyser lane, then dive away from it.
-                if (beat == 12+24*(turn%2)) beam(c,true,body.x)
+                if (beat == 12+24*(turn%2)) {
+                    val sweep = secondPhase && turn%2 == 1
+                    beam(c,!sweep,if (sweep) base+30 else body.x)
+                }
                 val side = if (turn%2 == 0) 1 else -1
                 // Exactly half a sine in 180 ticks, so alternating sides meet.
                 x = center + side*drift(beat*4,45)/4
                 y = base+136 - (beat-68).coerceIn(0,36)*2 + (beat-144).coerceAtLeast(0)*2
                 if (beat in 98..127) windup = beat-97
-                if (beat == 128) fan(body,1)
-                if (secondPhase && beat == 148) fan(body,0)
+                if (beat == 128) fan(body,if (secondPhase || pressure >= 3) 2 else 1)
+                if (beat == 156) fan(body,0)
             }
             2 -> {
                 // Commit to the marked end of the run before lowering the antlers.
@@ -188,6 +191,7 @@ internal class Patterns {
                 when {
                     beat < 46 -> warning = 46-beat
                     beat < 104 -> {
+                        if (beat == 46) for (shot in petals) shot.life = 0
                         bodyAttack = x != mark
                         x += (mark-x).coerceIn(-6,6)
                     }
@@ -195,8 +199,15 @@ internal class Patterns {
                         val u = beat-104
                         y += u*(64-u)/9
                         x += (center-x).coerceIn(-3,3)
-                        if (u in 4..33) windup = u-3
-                        if (u == 34) fan(body,if (secondPhase) 1 else 0)
+                        // Alternate the landing with a column. Start the
+                        // warning only once the antlers are harmless.
+                        if (turn%2 == 1) {
+                            if (u == 0) beam(c,true,body.x)
+                        } else {
+                            if (u in 4..33) windup = u-3
+                            if (u == 34) fan(body,if (secondPhase || pressure >= 3) 2 else 1)
+                            if (u == 57 && secondPhase) fan(body,0)
+                        }
                     }
                 }
             }
@@ -208,26 +219,42 @@ internal class Patterns {
                     x += (mark-x).coerceIn(-4,4)
                 }
                 y = base+83 + drift(time,6)/12
-                if (beat in 43..72) windup = beat-42
-                if (beat == 73) {
+                if (beat in 25..54) windup = beat-24
+                if (beat == 55) {
                     val bias = (body.x-x).coerceIn(-145,145)
-                    for (i in -1..1) emit(x,y,bias+176*i,435-abs(i)*45,-13)
+                    val width = if (secondPhase || pressure >= 3) 2 else 1
+                    for (i in -width..width) emit(x,y,bias+176*i,350-abs(i)*37,-22)
                 }
-                if (secondPhase && turn%2 == 0 && beat == 112) beam(c,true,body.x)
+                if (beat == 78 && (secondPhase || pressure > 2)) fan(body,0)
+                if (beat == 118) {
+                    val column = turn%2 == 0 || !secondPhase
+                    beam(c,column,if (column) body.x else base+30)
+                }
             }
             5 -> {
                 // Track briefly, then give the player a full stationary tell.
                 if (beat < 30) x = (x+(body.x-x).coerceIn(-3,3)).coerceIn(c.x+48,c.x+592)
                 mark = x
                 if (beat <= 70) warning = 71-beat
+                // Two outward chimes bracket the marked lane. They expire
+                // before the slam, leaving the floor clear for the jump.
+                if (beat == 30 && (secondPhase || pressure >= 3)) {
+                    for (s in -1..1 step 2) emit(x+s*26,y-14,s*420,-940)
+                }
+                if (beat == 71) for (p in petals) p.life = 0
                 bodyAttack = beat in 71..85
                 y = base+166 - (beat-70).coerceIn(0,15)*8 + (beat-115).coerceIn(0,40)*3
                 if (beat == 85) {
-                    emit(x-24,base+26,-630,0)
-                    emit(x+24,base+26,630,0)
+                    for (d in -1..1 step 2) {
+                        emit(x+d*24,base+26,d*630,0)
+                        if (secondPhase || pressure >= 3) emit(x+d*24,base+26,d*445,0)
+                    }
                 }
-                // A high resonance can be ducked after jumping the shockwave.
-                if (secondPhase && turn%2 == 0 && beat == 114) beam(c,false,base+51)
+                // After the wave, duck the high note or leave its column.
+                if (beat == 119) {
+                    val column = secondPhase && turn%2 == 1
+                    beam(c,column,if (column) body.x else base+51)
+                }
             }
             3 -> {
                 x = center + drift(time,8)/18

@@ -23,13 +23,28 @@ class Astralia(
     internal var jumpNotice = 0
         private set
     internal val shots = Array(10) { Bolt() }
+    internal val missiles = MissileRack()
+    internal val missileCount get() = (gear and Gear.MISSILES).countOneBits()
     internal val fight = Patterns()
+    internal val guardianBurst = GuardianBurst()
     internal var here = world.cells[0]
         private set
     // The camera cell and the encounter have different lifetimes.
     internal var target = here
         private set
-    internal val inBattle get() = target.boss
+    internal var inBattle = false
+        private set
+    internal val atAltar get() = !inBattle && target.boss &&
+        body.x in target.x+72..target.x+568 && body.y in target.y+16..target.y+224-Runner.HEIGHT
+    internal var runTicks = 0
+        private set
+    internal var deaths = 0
+        private set
+    internal val sparks = Array(6) { Shards() }
+    private var nextSpark = 0
+    internal val lessons = Lessons()
+    internal var showMoves = false
+        private set
     internal val hydraBattle get() = inBattle && target.zone == 3
     internal val gear get() = body.gear
     internal var ward = 0
@@ -50,7 +65,7 @@ class Astralia(
     private var stickUp = false
     internal val nearDoor get() = here.door >= 0 && body.grounded && body.burst == 0 &&
         body.y == here.y+16 && abs(body.x-here.centerX) <= 32
-    internal fun mapped(c: Chunk) = c.zone >= 0 && (c.seen ||
+    internal fun mapped(c: Chunk) = c.zone >= 0 && (c.seen || !c.secret &&
         (if (c.vault) memories else charts) and (1 shl c.zone) != 0)
     internal var complete = false
     internal var endingTick = 0
@@ -151,6 +166,7 @@ class Astralia(
     // Start is always safe, even if the player is still holding Run.
     // Moving and accepting on the same tick cannot advance two menu states.
     private fun pauseInput(page: PausePage, pressed: Int) {
+        showMoves = page == PausePage.INVENTORY && previous.hit(InputButton.Z)
         val back = pressed.hit(InputButton.B)
         val previousPage = pressed.hit(InputButton.L)
         val nextPage = pressed.hit(InputButton.R)
@@ -170,10 +186,11 @@ class Astralia(
                 if (previousPage != nextPage) pausePage = page.next(previousPage)
                 leaveFocus = false
             }
-            page == PausePage.INVENTORY -> when {
+            page == PausePage.INVENTORY && !showMoves -> when {
                 before || after -> if (before != after) inventory.move(if (before) -1 else 1)
                 pressed.hit(InputButton.A) && inventory.current.beam >= 0 -> selected = inventory.current.beam
             }
+            page == PausePage.INVENTORY -> Unit
             // Keep the original one-tap shortcut between the two maps.
             !confirming && (pressed.hit(InputButton.C_RIGHT) || pressed.hit(InputButton.C_LEFT)) -> {
                 pausePage = if (page == PausePage.SURFACE) PausePage.INTERIOR else PausePage.SURFACE
@@ -213,8 +230,11 @@ class Astralia(
         crossing = 0
         checkpoint = world.start
         tick = 0
+        runTicks = 0
+        deaths = 0
+        lessons.reset()
         spawn()
-        tell("JUMP FOR SPEED BOOSTER    EAST TO FIGHT")
+        tell("SPEED BOOSTER   EAST TO THE TOWER")
     }
 
     private fun spawn() {
@@ -230,7 +250,10 @@ class Astralia(
         haloFlash = 0
         breachTicks = 0
         impactTicks = 0
+        guardianBurst.age = GuardianBurst.END
+        for (s in sparks) s.remaining = 0
         cooldown = 0
+        missiles.clear()
         for (b in shots) b.life = 0
         camera.reset()
         cameraX = c.x + 160
@@ -247,20 +270,37 @@ class Astralia(
         if (!reset && next === target) return
         // A direct relocation (e.g. a diagnostic visit) must not strand a
         // sealed room. Ordinary movement is stopped by the arena terrain.
-        if (!reset && inBattle) world.unlock(owned)
+        if (!reset && inBattle) world.unlock(owned,body.airJumps)
+        inBattle = false
         target = next
-        if (next.boss) {
-            body.clearThreshold(next)
-            world.sealArena(next)
-            fx = fx or 128
-        }
         fight.enter(next,body,owned)
-        if (next.boss) tell(Atlas.guardians[next.zone])
+    }
+
+    internal fun explode(x: Int, y: Int, zone: Int) {
+        sparks[nextSpark].start(x,y,zone)
+        nextSpark = (nextSpark+1)%sparks.size
+    }
+
+    // The two floor crystals share one guardian. A shot from the hallway
+    // must never pull the player across a closing door.
+    internal fun hitAltar(x: Int, y: Int): Boolean {
+        if (!atAltar || abs(x-here.centerX) > 18 || y !in here.y+22..here.y+64) return false
+        inBattle = true
+        guardianBurst.age = GuardianBurst.END
+        explode(here.centerX,here.y+42,here.zone)
+        world.sealArena(target)
+        fight.enter(target,body,owned)
+        fight.update(target,body,owned and Relic.FROST != 0)
+        missiles.clear()
+        for (b in shots) b.life = 0
+        fx = fx or 128
+        timer = 0
+        return true
     }
 
     private fun collect(c: Chunk) {
         val item = c.item
-        if (item == 0 || abs(body.x-c.itemX) > 19 ||
+        if (item == 0 || c.enemy || abs(body.x-c.itemX) > 19 ||
             body.y > c.itemY+12 || body.y+body.height < c.itemY-12) return
         body.gear = gear or item
         inventory.found(gear = item)
@@ -275,6 +315,7 @@ class Astralia(
                 tell("SLIDE   MOVE AND TAP DOWN")
             }
             Gear.JETS, Gear.PINION -> {
+                world.unlock(owned,body.airJumps)
                 jumpPickup = item
                 jumpNotice = 210
                 timer = 0
@@ -286,6 +327,16 @@ class Astralia(
             Gear.RAPID -> tell("FIREFLY   RAPID FIRE")
             Gear.WARD -> tell("SUN WARD   ABSORBS A HIT")
             Gear.COIL -> tell("COIL   LONGER STORED BURST")
+            Gear.RIPPLE -> {
+                selected = Relic.RIPPLE
+                tell("RIPPLE   EXPANDING WAVE BEAM")
+            }
+            Gear.SEEKER, Gear.SALVO, Gear.SWARM, Gear.BARRAGE -> tell(when (missileCount) {
+                1 -> "SEEKER ONLINE   AUTO FIRES WITH BEAM"
+                2 -> "SEEKER UPGRADED   TWO TARGETS"
+                3 -> "SEEKER UPGRADED   THREE TARGETS"
+                else -> "SEEKER COMPLETE   FOUR TARGETS"
+            })
             Gear.ECHO -> {
                 selected = Relic.ECHO
                 tell("ASTRA ONLINE   ECHO BEAM LINKED")
@@ -303,13 +354,15 @@ class Astralia(
         haloFlash = 0
         breachTicks = 0
         cooldown = 0
+        missiles.clear()
         for (b in shots) b.life = 0
         camera.reset()
         cameraX = dest.centerX
         cameraY = dest.y+106
         grace = maxOf(grace,45)
+        val firstVisit = !dest.seen
         enter(dest,true)
-        val needsMap = dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0
+        val needsMap = dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0 && firstVisit
         tell(when {
             !needsMap -> dest.placeName()
             dest.row == Atlas.COURT -> "SEEK THE SIGNAL   ONE LEVEL UP"
@@ -347,6 +400,7 @@ class Astralia(
     internal fun enemyY(c: Chunk) = if (c === target && fight.time > 0) fight.y else fight.enemyY(c,0)
 
     internal fun strike(damage: Int, part: Int = -1, victim: Chunk = target) {
+        if (victim.boss && (!inBattle || victim !== target)) return
         if (!victim.boss && !victim.enemy) return
         val hit = if (victim.boss && hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
         if (hit == 0) return
@@ -361,19 +415,20 @@ class Astralia(
             victim.wounds += hit
         }
         if (victim === target) {
-            fight.health -= hit
+            fight.health = maxOf(0,fight.health-hit)
             fight.flash = 5
             if (fight.health > 0) return
             for (p in fight.petals) p.life = 0
         } else if (victim.wounds < fight.enemyLife(victim,owned)) return
         if (victim.boss) {
             fight.laser.clear()
+            inBattle = false
             victim.boss = false
             checkpoint = victim.id
             health = capacity
             fx = fx or 8
             owned = owned or Atlas.rewards[victim.zone]
-            world.unlock(owned)
+            world.unlock(owned,body.airJumps)
             if (Atlas.rewards[victim.zone] != 0) inventory.found(relic = Atlas.rewards[victim.zone])
             when (victim.zone) {
                 0 -> tell("PLUME   TIDAL AND CINDER OPEN")
@@ -386,19 +441,25 @@ class Astralia(
                     firing = false
                     aim.release()
                     for (b in shots) b.life = 0
+                    missiles.clear()
                     fx = 32
                     // Keep the dying eye in place, even in the eastern half.
                     return
                 }
             }
+            guardianBurst.start(victim.zone,fight)
             if (here !== victim) enter(here,true)
         } else {
+            explode(impactX,impactY,victim.zone)
+            impactTicks = 0
             victim.enemy = false
-            if (health < capacity && (victim.variant % 3 == 0 || owned and Relic.BLOOM != 0)) victim.cache = true
+            if (victim.item != 0) {
+                fx = fx or 256
+            } else if (health < capacity && (victim.variant % 3 == 0 || owned and Relic.BLOOM != 0)) victim.cache = true
         }
     }
 
-    private fun hurt() {
+    private fun hurt(damage: Int = 1) {
         if (grace > 0 || body.burst > 0) return
         if (gear and Gear.WARD != 0 && ward == 0) {
             ward = 480
@@ -408,8 +469,10 @@ class Astralia(
         }
         grace = 90 - fight.pressure*6
         fx = fx or 64
-        if (--health == 0) {
-            if (inBattle) world.unlock(owned)
+        health -= damage
+        if (health <= 0) {
+            deaths++
+            if (inBattle) world.unlock(owned,body.airJumps)
             spawn()
             tell("BREATHE AGAIN   RELICS KEPT")
         }
@@ -452,12 +515,14 @@ class Astralia(
             return
         }
         if (start) {
+            showMoves = false
             pausePage = if (here.interior) PausePage.INTERIOR else PausePage.SURFACE
             inventory.refresh(gear,owned)
             leaveFocus = false
             confirming = false
             return
         }
+        runTicks++
         if (crossing > 0) return doorStep()
         // Require a new upward press at the threshold. A held stick cannot
         // bounce between rooms, or take a door while aiming a shot or burst.
@@ -480,11 +545,19 @@ class Astralia(
         if (haloFlash > 0) haloFlash--
         if (breachTicks > 0) breachTicks--
         if (impactTicks > 0) impactTicks--
+        for (s in sparks) if (s.remaining > 0) s.remaining--
+        if (guardianBurst.age < GuardianBurst.END) {
+            when (++guardianBurst.age) {
+                11, 22 -> fx = fx or 64
+                GuardianBurst.FLASH -> fx = fx or 32
+            }
+        }
         if (cooldown > 0) cooldown--
         if (pressed and InputState.bitFor(InputButton.C_LEFT) != 0) {
-            // Cycle every acquired beam, even when all three are present.
-            val available = owned or (if (gear and Gear.ECHO != 0) Relic.ECHO else 0)
-            val beams = available and (Relic.PRISM or Relic.ORBIT or Relic.ECHO)
+            // Cycle every acquired beam, including the optional ones.
+            val beams = (owned and (Relic.PRISM or Relic.ORBIT)) or
+                (if (gear and Gear.ECHO != 0) Relic.ECHO else 0) or
+                (if (gear and Gear.RIPPLE != 0) Relic.RIPPLE else 0)
             val higher = beams and (selected*2-1).inv()
             selected = (if (higher == 0) beams else higher).takeLowestOneBit()
         }
@@ -525,6 +598,11 @@ class Astralia(
         // Feet can be below a bridge while the head crosses into the next cell.
         val c = world.cell(body.x,body.y)
         if (c !== here) enter(c)
+        if (world.lightSwitch(c,body)) {
+            fx = fx or 256
+            explode(body.x,c.y+32,c.zone)
+            tell("SKY LOCK OPEN")
+        }
         collect(c)
         if (c.chart || c.shard) discover(c)
         val atShrine = abs(body.x - c.pickupX) < 18 && body.y < c.y+47
@@ -557,9 +635,23 @@ class Astralia(
             fx = fx or 2
         }
         if (inBattle || target.enemy) fight.update(target,body,owned and Relic.FROST != 0)
+        if (body.burst > 0) hitAltar(body.x,body.y+19)
         if (fight.laser.remaining == Laser.LIVE) fx = fx or 32
         for (b in shots) b.advance(this)
         if (complete) return
+        if (missileCount > 0) missiles.update(this)
+        if (complete) return
+        for (i in 0..2) if (c.wisps and (1 shl i) != 0) {
+            val x = c.wispX(i,tick)
+            val y = c.wispY(i,tick)
+            if (abs(x-body.x) <= 14 && y in body.y-5..body.y+body.height+5) {
+                if (body.burst > 0 || body.boosted) scatter(c,i)
+                else if (grace == 0) {
+                    hurt()
+                    if (here !== c) return
+                }
+            }
+        }
         if (inBattle || target.enemy) {
             val medium = target.medium
             val rx = if (inBattle) 27 else medium?.rx ?: 12
@@ -575,7 +667,7 @@ class Astralia(
             }
             if (complete || c !== here) return
             if (inBattle && fight.laser.hits(body)) {
-                hurt()
+                hurt(if (target.zone >= 3 && fight.secondPhase) 2 else 1)
                 if (c !== here) return
             }
             val shield = body.spinning && gear and Gear.HALO != 0
@@ -596,6 +688,7 @@ class Astralia(
             hurt()
             if (c !== here) return
         }
+        lessons.update(this)
         camera.follow(this)
     }
 

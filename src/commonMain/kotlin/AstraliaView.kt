@@ -34,7 +34,7 @@ private fun Astralia.scenery(r: RenderContext) {
                     val lift = c.blocks[c.lift]
                     r.drawMesh3D(Art.PRISM,u,lift.top-10,-7,angle,scale=550)
                 }
-                c.kind == Place.CITY -> r.drawMesh3D(WorldArt.CITY,u,c.y,-91,scale=1050+70*(c.col%4))
+                c.kind == Place.CITY && c.zone < 3 -> r.drawMesh3D(WorldArt.CITY,u,c.y,-91,scale=1050+70*(c.col%4))
                 c.kind == Place.CHIMNEY -> r.drawMesh3D(WorldArt.WORKS,u,c.y+12,-38,scale=910)
                 c.eastTower -> {
                     r.drawMesh3D(WorldArt.WORKS,u,c.y,-59,scale=1200)
@@ -120,7 +120,20 @@ private fun Astralia.scenery(r: RenderContext) {
                 }
             }
         }
-        if (c.item != 0) {
+        if (c.wingGate > 0) {
+            val open = c.exits and Way.N != 0 && c.switchX == 0
+            val tint = if (c.switchX != 0) GOLD else if (open) MINT else PINK
+            val x = l+c.centerX
+            val y = floor-c.y-91
+            for (i in 0..c.wingGate) {
+                val v = y-i*14
+                val color = if (open && (tick/10)%(c.wingGate+2) == i) PALE else tint
+                for (d in -1..1 step 2) {
+                    r.drawTriangle(x,v-8,x+12*d,v+2,x,v-2,color)
+                }
+            }
+        }
+        if (c.item != 0 && !c.enemy) {
             val x = c.itemX
             val y = c.itemY + abs((tick and 63)-32)/10
             if (r.supportsWorld3D) {
@@ -148,15 +161,29 @@ private fun Astralia.scenery(r: RenderContext) {
             if (r.supportsWorld3D) r.drawMesh3D(Art.PLUME,c.pickupX,c.y+34,0,(tick*8) and 1023,scale=600)
             else r.fillRect(l+c.pickupX-4,floor-c.y-38,8,8,GOLD)
         }
+        if (c.trail == Trail.VENT) {
+            val u = l+c.centerX
+            val v = floor-c.y-16
+            for (side in -1..1 step 2) {
+                for (j in 0..2) r.fillRect(u+side*(37+j*4),v-22-j*6,2,3,Atlas.colors[c.zone])
+                r.fillRect(u+side*28,v-12,2,8,if (tick and 32 == 0) GOLD else VIOLET)
+            }
+        }
+        if (c.switchX != 0) {
+            val u = l+c.switchX
+            val v = floor-c.y-16
+            val d = if (c.switchX > c.centerX) 1 else -1
+            r.fillRect(u-20,v-5,40,6,GOLD)
+            for (i in 0..2) {
+                val a = u+(i-1)*11*d
+                r.drawTriangle(a,v-19,a+8*d,v-14,a,v-9,if ((tick/10)%3 == i) PALE else GOLD)
+            }
+        }
+        if (c.wisps != 0) drawWisps(r,c)
         if (c.enemy) {
             creature(r,c,c === target && fight.time > 0)
-        } else if (c.boss && c !== target) {
-            // Mark the lair until the real guardian appears.
-            val u = l+c.centerX
-            val v = floor-c.y-98
-            r.drawTriangle(u-10,v,u,v-9,u+10,v,GOLD)
-            r.drawTriangle(u-10,v,u,v+9,u+10,v,GOLD)
-            r.fillRect(u-2,v-5,4,10,INK)
+        } else if (!inBattle && c.lair >= 0 && world.cells[c.lair].boss) {
+            drawAltar(r,c)
         }
     }
     // The boss can be more than a screen away from its anchor cell.
@@ -242,6 +269,7 @@ private fun beamColor(beam: Int) = when (beam) {
     Relic.PRISM -> MINT
     Relic.ORBIT -> PINK
     Relic.ECHO -> 0xffffbd83.toInt()
+    Relic.RIPPLE -> 0xffffad36.toInt()
     else -> GOLD
 }
 
@@ -323,8 +351,10 @@ private fun Astralia.actors(r: RenderContext) {
         r.fillRect(sx+6,sy,2,1,VIOLET)
     }
     val light = beamColor(selected)
+    missiles.draw(r,cameraX,cameraY)
     for (b in shots) if (b.life > 0 && abs(b.x-cameraX) < 165 && abs(b.y-cameraY) < 125) {
         val col = beamColor(b.kind)
+        r.beamTrail(b,l+b.x,f-b.y)
         if (b.charged) {
             for (j in 1..4) {
                 val size = 7-j
@@ -374,10 +404,13 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     if (page != null) return drawPause(r,page)
     if (title) return front(r)
     if (complete && endingTick >= Finale.DAWN) return horizon(r)
+    if (complete && endingTick >= Finale.RECORD) return runRecord(r)
     r.clear(INK)
     scenery(r)
     weather(r)
     window.stone(r,cameraX,cameraY,here.zone,tick)
+    guardianBurst.draw(r,cameraX,cameraY)
+    for (s in sparks) if (s.remaining > 0) s.draw(r,cameraX,cameraY)
     actors(r)
     if (inBattle) fight.laser.draw(r,cameraX,cameraY)
     if (crossing > 0) {
@@ -399,12 +432,10 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     r.fillRect(9,top,116,20,INK)
     val spacing = minOf(10,54/capacity)
     for (i in 0 until capacity) r.fillRect(15+i*spacing,top+5,spacing-2,7,if (i < health) PINK else 0xff60444b.toInt())
-    val weapon = when (selected) { Relic.PRISM -> "PRISM"; Relic.ORBIT -> "ORBIT"; Relic.ECHO -> "ECHO"; else -> "PULSE" }
+    val weapon = when (selected) { Relic.PRISM -> "PRISM"; Relic.ORBIT -> "ORBIT"; Relic.ECHO -> "ECHO"; Relic.RIPPLE -> "RIPPLE"; else -> "PULSE" }
+    for (i in 0 until missileCount) r.fillRect(114-i*6,top+23,4,3,if (i < missiles.active) PINK else GOLD)
     r.drawText(weapon,73,top+5,if (owned and 1 == 0) GOLD else MINT,1)
-    if (body.bank > 0 && !aim.locked) {
-        r.fillRect(131,top,56,16,INK)
-        r.center(if (keyboardHints) "AIM + E" else "AIM + R",top+4,GOLD)
-    } else if (aim.locked && !hydraBattle) {
+    if (aim.locked && !hydraBattle) {
         r.fillRect(131,top,56,16,INK)
         r.center("AIM",top+4,MINT)
     }
@@ -428,50 +459,27 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     }
     if (warning.isNotEmpty()) r.drawText(warning,200,14,if (fight.laser.live || fight.bodyAttack) PINK else GOLD,1)
     else r.drawText(here.placeName(),200,14,Atlas.colors[here.zone],1)
+    if (inBattle && fight.laser.remaining > 0 && target.zone >= 3 && fight.secondPhase)
+        r.drawText("X2",284,14,PINK,1)
     if (jumpNotice > 0 && !inBattle) jumpBanner(r)
     val text = when {
         hydraBattle && fight.hydra.exposed -> "IRIS   EYE EXPOSED"
         inBattle -> Atlas.guardians[target.zone]
         jumpNotice > 0 -> ""
         nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
-        body.bank > 0 && aim.locked -> if (keyboardHints) "RELEASE E TO AIM YOUR BURST" else "RELEASE R TO AIM YOUR BURST"
-        body.bank > 0 -> if (keyboardHints) "BURST READY   DIRECTION + E" else "BURST READY   DIRECTION + R"
-        body.boosted && here.cracks != 0 && body.hasBreaker -> "BOOST THROUGH THE GOLD CRACK"
-        body.boosted -> "FULL SPEED   TAP DOWN TO STORE A BURST"
-        here.room == 0 && owned and Relic.PLUME == 0 && here.id != world.start -> when {
-            here.id == world.start+3 -> "LANTERN   CLIMB THE EAST TOWER"
-            here.id == world.start+3+Atlas.COLS -> "LANTERN   WEST TO THE STEPS"
-            here.id == world.start+2+Atlas.COLS -> "LANTERN   CLIMB TO THE ROOFTOPS"
-            here.row == world.cells[world.lairs[0]].row -> "LANTERN   EAST ACROSS THE ROOFTOPS"
-            else -> "LANTERN   EAST TO THE TOWER"
-        }
-        here.underpass && !body.hasSlide -> "FIND SLIDE   WEST OF START WITH Z"
-        here.underpass && !body.boosted -> "SLIDE   MOVE AND TAP DOWN"
-        timer > 90 && body.hasSlide && here.interior -> notice
-        here.kind == Place.CHIMNEY -> "WALL JUMP   PRESS AWAY + A"
         timer > 0 -> notice
-        here.id == world.start && gear and Gear.ECHO == 0 && body.hasBooster -> "A SIGNAL ABOVE   CLIMB THE SHAFT"
-        here.id == world.start && gear and Gear.ECHO != 0 && !body.hasBreaker -> "BREAKER   WEST TO THE MOON ARCHIVE"
-        here.item == Gear.JETS -> "JET WINGS   TOUCH THE CRYSTAL"
-        here.item == Gear.BREAKER -> "BREAKER   TOUCH THE CRYSTAL"
-        here.item == Gear.SLIDE -> "SLIDE   TOUCH THE GOLD CRYSTAL"
-        here.chart -> "STEP INTO THE SIGNAL   AREA MAP"
-        here.shard -> "MEMORY   GAIN ONE HEART"
-        here.door >= 0 -> doorHint(here)
-        here.shrine -> "HEART SHRINE   TOUCH THE MINT GEM"
-        here.item == Gear.BOOSTER -> "JUMP FOR SPEED BOOSTER"
+        here.switchX != 0 -> "SKY LOCK   BOOST OVER THE GOLD PLATE"
+        here.wingGate > body.airJumps -> if (here.wingGate == 1)
+            "NEED DOUBLE JUMP   JET WINGS OR PINION" else "NEED TRIPLE JUMP   JET WINGS AND PINION"
+        here.underpass && !body.hasSlide -> "SEALED   NEED SLIDE"
         here.links != here.exits -> when (here.zone) {
             0 -> "SEALED   SEEK THE LANTERN"
             1 -> "SEALED   SEEK TIDEMOTHER"
             2 -> "SEALED   SEEK ASH STAG"
             else -> "SEALED   NEED BLOOM AND FROST"
         }
-        here.row == Atlas.COURT+1 && world.cells[here.id+Atlas.COLS].item == Gear.JETS ->
-            "JET WINGS   ONE FLOOR UP"
-        here.cracks != 0 && !body.hasBreaker -> "BREAKER   SEEK THE MOON ARCHIVE"
-        here.cracks != 0 -> "GOLD CRACK   HOLD Z TO BREAK"
-        here.exits and Way.S != 0 -> "DOWN + A   DROP"
-        here.exits and Way.N != 0 -> "CLIMB   JUMP THROUGH THE STEPS"
+        lessons.text.isNotEmpty() -> lessons.text
+        here.cracks != 0 && !body.hasBreaker -> "SEALED   NEED BREAKER"
         else -> ""
     }
     if (inBattle) {

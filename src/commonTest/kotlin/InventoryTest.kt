@@ -50,7 +50,7 @@ class InventoryTest {
         assertTrue("EQUIPPED BEAM" in labels)
         assertTrue(Item.entries.drop(1).none { it.label in labels })
         g.tap(B)
-        val booster = g.here
+        val booster = g.world.cells.single { it.item == Gear.BOOSTER }
         g.body.reset(booster.itemX,booster.y+96)
         g.update(idle)
         g.tap(START)
@@ -106,6 +106,22 @@ class InventoryTest {
             assertTrue(g.shots.all { it.life == 0 })
             assertEquals(0,g.selected)
             assertFalse(g.confirming || g.leaveFocus)
+        }
+    }
+
+    @Test fun holdingRunInInventoryShowsTheMoveListWithoutChangingTheSelection() {
+        for (keys in listOf(true,false)) {
+            val g = Astralia(keyboardHints=keys)
+            g.begin(1)
+            g.body.gear = Gear.BOOSTER
+            g.tap(START)
+            g.tap(L)
+            g.update(InputState().apply { set(Z); set(DOWN) })
+            assertTrue("MOVEMENT" in g.labels())
+            assertTrue((if (keys) "DOWN + SPACE TO DROP" else "DOWN + A TO DROP") in g.labels())
+            g.update(idle)
+            assertTrue("ITEM" in g.labels())
+            assertEquals(Item.PULSE,g.inventory.current)
         }
     }
 

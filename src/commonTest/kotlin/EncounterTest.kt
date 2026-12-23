@@ -8,6 +8,11 @@ import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 import kotlin.test.*
 
+// Isolated encounter tests skip the approach but still break the seal.
+internal fun Astralia.summon() {
+    check(hitAltar(here.centerX,here.y+40))
+}
+
 class EncounterTest {
     private val idle = InputState()
 
@@ -39,8 +44,8 @@ class EncounterTest {
         val a = Atlas().apply { generate(1) }
         val b = Runner(a)
         val f = Patterns()
-        val early = intArrayOf(36,52,56,96,76,80)
-        val later = intArrayOf(36,60,64,96,84,88)
+        val early = intArrayOf(36,64,68,150,106,110)
+        val later = intArrayOf(36,80,84,150,126,130)
         for (z in 0..5) {
             val c = a.cells[a.lairs[z]]
             f.enter(c,b)
@@ -92,6 +97,7 @@ class EncounterTest {
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
+        g.summon()
         g.grace = 0
         repeat(30) {
             // Keep overlapping the moving eye before its first projectile.
@@ -139,6 +145,7 @@ class EncounterTest {
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
+        g.summon()
         val r = RenderContext(512)
         for (hp in listOf(36,35,9,1)) {
             if (hp < g.fight.health) g.strike(g.fight.health-hp)
@@ -214,6 +221,7 @@ class EncounterTest {
         west.enemy = true
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
+        g.summon()
         val shot = Bolt()
         shot.fire(c.x+2,g.enemyY(west),-256,0,0,charged=true)
         repeat(35) { shot.advance(g) }
@@ -229,6 +237,7 @@ class EncounterTest {
         val c = g.world.cells[g.world.lairs[1]]
         g.body.reset(c.centerX,c.y+16)
         g.update(idle)
+        g.summon()
         g.grace = 0
         val beam = g.fight.laser
         repeat(12) { g.update(idle) }
@@ -294,7 +303,7 @@ class EncounterTest {
             assertTrue(peak in 1..6,"zone $z late $late peak $peak")
             assertTrue(quiet >= 60,"zone $z late $late quiet $quiet")
             assertEquals(z == 2 || z == 5,attacks > 0)
-            assertEquals(z == 0 || z == 1 || z == 3 || late && z in 4..5,casts > 0)
+            assertTrue(casts >= if (z == 0 || z == 2 || z == 3) 2 else 4,"zone $z casts $casts")
         }
     }
 
@@ -305,12 +314,54 @@ class EncounterTest {
             g.body.reset(c.x+80,c.y+16)
             // Isolate the low beam from the opening aimed shot.
             g.grace = 210
-            repeat(202) { g.update(idle) }
+            g.update(idle)
+            g.summon()
+            repeat(201) { g.update(idle) }
             assertEquals(Laser.LIVE+20,g.fight.laser.remaining)
             val pad = InputState().apply { set(InputButton.A,jump) }
             repeat(35) { g.update(pad) }
             assertFalse(g.fight.laser.live)
             assertEquals(if (jump) g.capacity else g.capacity-1,g.health)
+        }
+    }
+
+    @Test fun guardianBurstsStayAtTheLastHitAndLeaveTheGatesOpen() {
+        val g = Astralia()
+        val r = RenderContext(512)
+        val pause = InputState().apply { set(InputButton.START) }
+        val colors = mutableSetOf<Int>()
+        for (z in listOf(0,1,2,4,5)) {
+            g.begin(1)
+            val c = g.world.cells[g.world.lairs[z]]
+            g.body.reset(c.x+420,c.y+16)
+            g.cameraX = c.x+360
+            g.cameraY = c.y+109
+            g.update(idle)
+            g.summon()
+            val x = g.fight.x
+            val y = g.fight.y
+            g.strike(g.fight.maximum)
+            assertFalse(g.inBattle || g.complete)
+            assertEquals(0,c.gates)
+            val burst = g.guardianBurst
+            assertTrue(colors.add(Atlas.colors[burst.zone]))
+            g.update(pause)
+            g.update(idle)
+            g.update(pause)
+            repeat(GuardianBurst.END) { t ->
+                assertEquals(t,burst.age)
+                assertEquals(x,burst.x)
+                assertEquals(y,burst.y)
+                for (mesh in listOf(false,true)) {
+                    r.beginFrame(320,240,mesh)
+                    g.draw(r)
+                    assertEquals(0,r.droppedCommandCount)
+                }
+                g.update(idle)
+            }
+            r.beginFrame(320,240,true)
+            burst.draw(r,g.cameraX,g.cameraY)
+            assertEquals(0,r.commandCount)
         }
     }
 
@@ -322,6 +373,7 @@ class EncounterTest {
         g.cameraX = g.body.x
         g.cameraY = c.y+106
         g.update(idle)
+        g.summon()
         for (i in 0..2) g.strike(99,i)
         val x = g.fight.x
         g.strike(99,Hydra.CORE)
@@ -349,18 +401,24 @@ class EncounterTest {
         assertEquals(0,g.endingTick)
     }
 
-    @Test fun eachGuardianHasItsOwnMusicAndKeepsItsDistrictVoice() {
+    @Test fun eachSurfaceCourtVaultAndGuardianHasItsOwnMusicAndDistrictVoice() {
         val g = Astralia().apply { begin(1) }
         val audio = AudioContext()
         val scores = mutableSetOf<List<Int>>()
-        for (z in 0..5) for (battle in listOf(false,true)) {
-            val c = if (battle) g.world.cells[g.world.lairs[z]]
-                else g.world.cells.first { it.zone == z && !it.interior && it.lair < 0 && !it.enemy }
+        for (z in 0..5) for (location in 0..3) {
+            val battle = location == 3
+            val c = when (location) {
+                0 -> g.world.cells[g.world.entrances[z]]
+                1 -> g.world.cells[g.world.cells[g.world.entrances[z]].door]
+                2 -> g.world.cells[g.world.cells[g.world.backDoors[z]].door]
+                else -> g.world.cells[g.world.lairs[z]]
+            }
             g.body.reset(c.x+80,c.y+16)
             g.update(idle)
+            if (battle) g.summon()
             assertEquals(battle,g.inBattle)
             val notes = mutableListOf<Int>()
-            repeat(3200) {
+            repeat(5000) {
                 audio.beginFrame()
                 g.audio(audio)
                 for (i in 0 until audio.commandCount) {

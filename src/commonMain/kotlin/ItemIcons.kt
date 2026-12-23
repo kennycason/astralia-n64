@@ -9,6 +9,18 @@ internal fun RenderContext.itemIcon(item: Item, x: Int, y: Int, tint: Int) {
     star(x-44,y,3,tint)
     star(x+44,y,3,tint)
     when (item) {
+        Item.RIPPLE -> for (i in 0..2) for (s in -1..1 step 2) {
+            val u = x+20-16*i
+            drawTriangle(u,y,u-8,y,u-14,y+s*18,if (i%2 == 0) PINK else MINT)
+            fillRect(u-4,y-1,4,3,PALE)
+        }
+        Item.SEEKER, Item.SALVO, Item.SWARM, Item.BARRAGE -> {
+            for (d in -1..1 step 2) {
+                drawTriangle(x-19,y+d*4,x+3,y+d*7,x+22,y,if (d == 1) tint else PALE)
+                drawTriangle(x-20,y+d*13,x-16,y,x-2,y,PINK)
+            }
+            star(x-23,y,9,GOLD)
+        }
         Item.PULSE -> {
             for (i in 0..2) fillRect(x-21+i*4,y-5+i*5,19,2,tint)
             star(x+8,y,11,PALE)
