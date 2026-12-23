@@ -99,7 +99,7 @@ class ExpeditionTest {
             g.update(fire)
             assertTrue(g.shots.any { it.life > 0 })
             assertEquals(n,g.missiles.active)
-            repeat(58) {
+            repeat(MissileRack.FLIGHT) {
                 g.update(idle)
                 assertTrue(g.missiles.active <= n)
             }
@@ -181,6 +181,7 @@ class ExpeditionTest {
         g.grace = 0
         repeat(400) { if (g.deaths == 0) g.update(idle) }
         assertEquals(1,g.deaths)
+        repeat(DEATH_DURATION-1) { g.update(idle) }
         assertFalse(g.inBattle)
         visit()
         assertEquals("",g.lessons.text)

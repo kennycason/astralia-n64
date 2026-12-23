@@ -24,6 +24,7 @@ class Astralia(
         private set
     internal val shots = Array(10) { Bolt() }
     internal val missiles = MissileRack()
+    internal val counterfire = Counterfire()
     internal val missileCount get() = (gear and Gear.MISSILES).countOneBits()
     internal val fight = Patterns()
     internal val guardianBurst = GuardianBurst()
@@ -39,6 +40,14 @@ class Astralia(
     internal var runTicks = 0
         private set
     internal var deaths = 0
+        private set
+    internal var deathTicks = 0
+        private set
+    internal var reviveTicks = 0
+        private set
+    internal var hitTicks = 0
+        private set
+    internal var lostHearts = 0
         private set
     internal val sparks = Array(6) { Shards() }
     private var nextSpark = 0
@@ -241,6 +250,10 @@ class Astralia(
         val c = world.cells[checkpoint]
         body.reset(c.x + 80, c.y + 16)
         health = capacity
+        deathTicks = 0
+        reviveTicks = 0
+        hitTicks = 0
+        lostHearts = 0
         grace = 90
         firing = false
         aim.release()
@@ -254,6 +267,7 @@ class Astralia(
         for (s in sparks) s.remaining = 0
         cooldown = 0
         missiles.clear()
+        counterfire.clear()
         for (b in shots) b.life = 0
         camera.reset()
         cameraX = c.x + 160
@@ -292,6 +306,7 @@ class Astralia(
         fight.enter(target,body,owned)
         fight.update(target,body,owned and Relic.FROST != 0)
         missiles.clear()
+        counterfire.clear()
         for (b in shots) b.life = 0
         fx = fx or 128
         timer = 0
@@ -332,7 +347,8 @@ class Astralia(
                 tell("RIPPLE   EXPANDING WAVE BEAM")
             }
             Gear.SEEKER, Gear.SALVO, Gear.SWARM, Gear.BARRAGE -> tell(when (missileCount) {
-                1 -> "SEEKER ONLINE   AUTO FIRES WITH BEAM"
+                1 -> if (keyboardHints) "SEEKER ONLINE   HOLD K FOR MISSILES"
+                    else "SEEKER ONLINE   HOLD B FOR MISSILES"
                 2 -> "SEEKER UPGRADED   TWO TARGETS"
                 3 -> "SEEKER UPGRADED   THREE TARGETS"
                 else -> "SEEKER COMPLETE   FOUR TARGETS"
@@ -355,6 +371,7 @@ class Astralia(
         breachTicks = 0
         cooldown = 0
         missiles.clear()
+        counterfire.clear()
         for (b in shots) b.life = 0
         camera.reset()
         cameraX = dest.centerX
@@ -395,7 +412,7 @@ class Astralia(
         timer = 150
     }
 
-    // A neighboring hunter is visible at its resting pose until its hunt starts.
+    // A hunter can fire back from its resting pose across an open seam.
     internal fun enemyX(c: Chunk) = if (c === target && fight.time > 0) fight.x else fight.enemyX(c,0)
     internal fun enemyY(c: Chunk) = if (c === target && fight.time > 0) fight.y else fight.enemyY(c,0)
 
@@ -413,6 +430,7 @@ class Astralia(
             impactY = enemyY(victim)
             impactTicks = 9
             victim.wounds += hit
+            if (victim.wounds < fight.enemyLife(victim,owned)) counterfire.alert(victim)
         }
         if (victim === target) {
             fight.health = maxOf(0,fight.health-hit)
@@ -453,6 +471,7 @@ class Astralia(
             explode(impactX,impactY,victim.zone)
             impactTicks = 0
             victim.enemy = false
+            counterfire.forget(victim)
             if (victim.item != 0) {
                 fx = fx or 256
             } else if (health < capacity && (victim.variant % 3 == 0 || owned and Relic.BLOOM != 0)) victim.cache = true
@@ -460,22 +479,59 @@ class Astralia(
     }
 
     private fun hurt(damage: Int = 1) {
-        if (grace > 0 || body.burst > 0) return
+        if (deathTicks != 0 || grace > 0 || body.burst > 0) return
+        hitTicks = 36
         if (gear and Gear.WARD != 0 && ward == 0) {
             ward = 480
+            lostHearts = 0
             grace = 45
             fx = fx or 4
             return
         }
         grace = 90 - fight.pressure*6
         fx = fx or 64
-        health -= damage
-        if (health <= 0) {
+        lostHearts = minOf(health,damage)
+        health -= lostHearts
+        if (health == 0) {
             deaths++
-            if (inBattle) world.unlock(owned,body.airJumps)
-            spawn()
-            tell("BREATHE AGAIN   RELICS KEPT")
+            deathTicks = 1
+            firing = false
+            aim.release()
+            missiles.clear()
+            counterfire.clear()
+            for (b in shots) b.life = 0
+            for (p in fight.petals) p.life = 0
+            fight.laser.clear()
         }
+    }
+
+    // Freeze the camera and the encounter until the last spark goes out.
+    // Respawning here preserves the last guardian checkpoint and all gear.
+    private fun deathStep() {
+        when (++deathTicks) {
+            10 -> fx = 32
+            28 -> fx = 64
+            82 -> fx = 128
+            DEATH_DURATION -> {
+                if (inBattle) world.unlock(owned,body.airJumps)
+                spawn()
+                reviveTicks = 24
+                fx = 4
+                tell("BREATHE AGAIN   RELICS KEPT")
+            }
+        }
+    }
+
+    internal fun hostileHit(x: Int, y: Int): Boolean {
+        val dx = x-body.x
+        val dy = y-body.y-body.height/2
+        if (body.spinning && gear and Gear.HALO != 0 && dx*dx+dy*dy <= 26*26) {
+            haloFlash = 9
+            return true
+        }
+        if (abs(dx) >= 8 || y !in body.y+1..body.y+body.height-1) return false
+        hurt()
+        return true
     }
 
     private fun launch(dx: Int, dy: Int, charged: Boolean = false): Boolean {
@@ -514,6 +570,11 @@ class Astralia(
             }
             return
         }
+        if (deathTicks > 0) {
+            runTicks++
+            deathStep()
+            return
+        }
         if (start) {
             showMoves = false
             pausePage = if (here.interior) PausePage.INTERIOR else PausePage.SURFACE
@@ -541,6 +602,8 @@ class Astralia(
         if (timer > 0) timer--
         if (jumpNotice > 0) jumpNotice--
         if (grace > 0) grace--
+        if (hitTicks > 0) hitTicks--
+        if (reviveTicks > 0) reviveTicks--
         if (ward > 0) ward--
         if (haloFlash > 0) haloFlash--
         if (breachTicks > 0) breachTicks--
@@ -641,6 +704,8 @@ class Astralia(
         if (complete) return
         if (missileCount > 0) missiles.update(this)
         if (complete) return
+        if (!inBattle) counterfire.update(this)
+        if (deathTicks > 0) return
         for (i in 0..2) if (c.wisps and (1 shl i) != 0) {
             val x = c.wispX(i,tick)
             val y = c.wispY(i,tick)
@@ -648,7 +713,7 @@ class Astralia(
                 if (body.burst > 0 || body.boosted) scatter(c,i)
                 else if (grace == 0) {
                     hurt()
-                    if (here !== c) return
+                    if (deathTicks > 0) return
                 }
             }
         }
@@ -665,28 +730,19 @@ class Astralia(
                     if (fight.flash == 0) strike(if (gear and Gear.KINETIC != 0) 8 else 5,part)
                 } else if (fight.bodyAttack || !inBattle && medium == null) hurt()
             }
-            if (complete || c !== here) return
+            if (complete || deathTicks > 0) return
             if (inBattle && fight.laser.hits(body)) {
                 hurt(if (target.zone >= 3 && fight.secondPhase) 2 else 1)
-                if (c !== here) return
+                if (deathTicks > 0) return
             }
-            val shield = body.spinning && gear and Gear.HALO != 0
-            for (p in fight.petals) if (p.life > 0) {
-                val dx = p.x-body.x
-                val dy = p.y-body.y-body.height/2
-                if (shield && dx*dx+dy*dy <= 26*26) {
-                    p.life = 0
-                    haloFlash = 9
-                } else if (abs(dx) < 8 && p.y in body.y+1..body.y+body.height-1) {
-                    p.life = 0
-                    hurt()
-                    if (c !== here) return
-                }
+            for (p in fight.petals) if (p.life > 0 && hostileHit(p.x,p.y)) {
+                p.life = 0
+                if (deathTicks > 0) return
             }
         }
         if (!inBattle && c.feature && c.hazardHits(body,tick)) {
             hurt()
-            if (c !== here) return
+            if (deathTicks > 0) return
         }
         lessons.update(this)
         camera.follow(this)

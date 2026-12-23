@@ -165,10 +165,10 @@ internal class Score {
         val duration = song.ticks
         // Reusing the same ID changes the volume without restarting the pad.
         val edge = minOf(column*duration+age,((beat-column)*duration-age-4).coerceAtLeast(0))
-        val volume = if (g.paused) 32 else if (g.here.vault) 62 else 82
+        val volume = if (g.deathTicks > 0) 18 else if (g.paused) 32 else if (g.here.vault) 62 else 82
         val gain = volume * minOf(12,edge/3*3) / 12
         sustain(audio,chord,gain)
-        if (age == 0 && !g.paused) {
+        if (age == 0 && !g.paused && g.deathTicks == 0) {
             val note = song.bars[bar][column]
             val quiet = g.here.interior && !g.inBattle
             if (note != '-') {

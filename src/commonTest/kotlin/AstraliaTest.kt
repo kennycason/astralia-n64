@@ -249,6 +249,8 @@ class AstraliaTest {
         g.health = 1
         g.fight.emit(g.body.x,g.body.y+10,0,0)
         g.update(p)
+        assertEquals(1,g.deathTicks)
+        repeat(DEATH_DURATION-1) { g.update(p) }
         assertEquals(g.world.start,g.here.id)
         assertEquals(0,c.gates)
         assertEquals(exits,c.exits)
@@ -297,6 +299,9 @@ class AstraliaTest {
         repeat(8) { g.update(fire) }
         assertEquals(2,g.shots.count { it.life > 0 })
 
+        // The two test shots alert the mantis across the seam. Save the
+        // ward for the controlled hits below while measuring run speed.
+        g.grace = 100
         val sprint = press(InputButton.RIGHT,InputButton.Z)
         repeat(95) { g.update(sprint) }
         assertTrue(g.body.boosted)

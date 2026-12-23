@@ -41,6 +41,45 @@ internal class MissileRack {
         val bolt = Bolt()
         var cell: Chunk? = null
         var part = -1
+        val trailX = IntArray(9)
+        val trailY = IntArray(9)
+        var impact = 0
+        var hitX = 0
+        var hitY = 0
+
+        fun launch(g: Astralia, slot: Int, side: Int) {
+            val y = if (g.body.crouched) g.palm else g.palm+7
+            // Lift clear of the main shot, fanning outward from the shoulder.
+            val vx = if (side == 0) g.aim.x/2 else side*(52+slot*22)
+            val vy = when {
+                side == 0 -> g.aim.y/2
+                g.body.crouched -> 0
+                else -> 130-slot*41
+            }
+            bolt.fire(g.body.x,y,vx,vy,SEEKING)
+            bolt.life = FLIGHT
+            trailX.fill(bolt.x)
+            trailY.fill(bolt.y)
+        }
+
+        fun step(g: Astralia) {
+            if (impact > 0) impact--
+            if (bolt.life == 0) return
+            val c = cell
+            if (c != null && bolt.life <= FLIGHT-5) bolt.steer(x(g,c),y(g,c))
+            val index = (FLIGHT-bolt.life)%trailX.size
+            trailX[index] = bolt.x
+            trailY[index] = bolt.y
+            bolt.advance(g)
+            if (bolt.life == 0 && !g.complete) {
+                hitX = bolt.x
+                hitY = bolt.y
+                impact = 13
+            }
+            if (cell == null && (abs(bolt.x-g.cameraX) > 206 || abs(bolt.y-g.cameraY) > 166))
+                bolt.life = 0
+        }
+
         fun x(g: Astralia, c: Chunk) = when {
             part < 0 -> g.enemyX(c)
             c.boss -> g.fight.hydra.x[part]
@@ -58,77 +97,111 @@ internal class MissileRack {
         }
     }
 
+    companion object { const val FLIGHT = 78 }
     private val locks = Array(4) { Lock() }
     private var cooldown = 0
     val active get() = locks.count { it.bolt.life > 0 }
     fun clear() {
         cooldown = 0
-        for (lock in locks) lock.bolt.life = 0
+        for (lock in locks) {
+            lock.bolt.life = 0
+            lock.cell = null
+            lock.impact = 0
+        }
     }
 
-    private fun acquire(g: Astralia, c: Chunk, part: Int) {
-        val n = g.missileCount
+    private fun acquire(g: Astralia, c: Chunk, part: Int, launch: Boolean) {
         var slot = -1
-        for (i in 0 until n) {
+        for (i in 0 until g.missileCount) {
             val lock = locks[i]
             if (lock.bolt.life == 0) {
-                if (slot == -1) slot = i
+                if (slot < 0 && launch) slot = i
             } else if (lock.cell === c && lock.part == part) return
+            else if (lock.cell == null) slot = i
         }
         if (slot < 0) return
         val lock = locks[slot]
-        lock.cell = c
         lock.part = part
         val x = lock.x(g,c)
         val y = lock.y(g,c)
         if (abs(x-g.cameraX) > 163 || abs(y-g.cameraY) > 122) return
-        val side = if (x >= g.body.x) 1 else -1
-        lock.bolt.fire(g.body.x,g.palm,side*(100+slot*18),145-slot*72,SEEKING)
-        lock.bolt.life = 58
-        cooldown = 46
+        lock.cell = c
+        if (lock.bolt.life == 0) {
+            lock.launch(g,slot,if (x >= g.body.x) 1 else -1)
+            cooldown = 38
+        }
     }
 
     fun update(g: Astralia) {
         if (cooldown > 0) cooldown--
-        if (g.firing && cooldown == 0) {
+        val launch = g.firing && cooldown == 0
+        var searching = false
+        for (lock in locks) if (lock.bolt.life > 0) {
+            val c = lock.cell
+            if (c == null || !lock.valid(g,c)) {
+                // The beam can beat a rocket to its target. Keep flying and
+                // pick up the next visible enemy, even after B is released.
+                lock.cell = null
+                searching = true
+            }
+        }
+        if (launch || searching) {
             val h = g.fight.hydra
             if (g.inBattle) {
                 if (g.hydraBattle && !h.exposed) {
-                    for (i in 0..2) if (h.hp[i] > 0) acquire(g,g.target,i)
-                } else acquire(g,g.target,-1)
+                    for (i in 0..2) if (h.hp[i] > 0) acquire(g,g.target,i,launch)
+                } else acquire(g,g.target,-1,launch)
             } else {
                 g.window.update(g.world,g.here,g.cameraX,g.cameraY)
                 g.world.visit(g.cameraX-160,g.cameraY-120,g.cameraX+159,g.cameraY+119) { c ->
                     if (!g.window.shows(c)) return@visit
-                    if (c.enemy) acquire(g,c,-1)
-                    for (i in 0..2) if (c.wisps and (1 shl i) != 0) acquire(g,c,i)
+                    if (c.enemy) acquire(g,c,-1,launch)
+                    for (i in 0..2) if (c.wisps and (1 shl i) != 0) acquire(g,c,i,launch)
                 }
             }
-        }
-        for (lock in locks) {
-            val b = lock.bolt
-            if (b.life <= 0) continue
-            val c = lock.cell ?: continue
-            if (!lock.valid(g,c)) {
-                b.life = 0
-                continue
+            // Show the attachment even on the first test shot in an empty
+            // reward room. Only one rocket scouts ahead without a lock.
+            if (launch && active == 0) {
+                locks[0].cell = null
+                locks[0].launch(g,0,0)
+                cooldown = 38
             }
-            b.steer(lock.x(g,c),lock.y(g,c))
-            b.advance(g)
         }
+        for (lock in locks) lock.step(g)
     }
 
     fun draw(r: RenderContext, cx: Int, cy: Int) {
         for (lock in locks) {
+            if (lock.impact > 0) {
+                val x = 160+lock.hitX-cx
+                val y = cy+120-lock.hitY
+                val d = 4+(13-lock.impact)*2
+                if (lock.impact > 6) r.star(x,y,lock.impact+3,PALE)
+                for (i in 0..31 step 4) r.fillRect(x+wave[i]*d/256-1,y+wave[(i+8) and 31]*d/256-1,3,3,MINT)
+            }
             val b = lock.bolt
             if (b.life == 0) continue
             val x = 160+b.x-cx
             val y = cy+120-b.y
-            val dx = b.dx/24
-            val dy = -b.dy/24
-            r.drawTriangle(x-dy/2,y+dx/2,x+dy/2,y-dx/2,x-2*dx,y-2*dy,PINK)
-            r.drawTriangle(x-dy/2,y+dx/2,x+dy/2,y-dx/2,x+dx,y+dy,PALE)
-            r.fillRect(x-1,y-1,3,3,GOLD)
+            if (x !in -52..372 || y !in -52..292) continue
+            val age = FLIGHT-b.life
+            for (i in minOf(8,age) downTo 1) {
+                val index = (age-i)%lock.trailX.size
+                val size = 5-i/2
+                val tint = if (i > 5) VIOLET else if (i > 2) MINT else GOLD
+                r.fillRect(160+lock.trailX[index]-cx-size/2,cy+120-lock.trailY[index]-size/2,size,size,tint)
+            }
+            val length = maxOf(1,abs(b.dx),abs(b.dy))
+            val u = b.dx*10/length
+            val v = -b.dy*10/length
+            // A dark outline, two fins, a white fuselage and a gold nose
+            // stay legible against the rainbow and the wider Ripple arc.
+            r.drawTriangle(x+u,y+v,x-u-v/2,y-v+u/2,x-u+v/2,y-v-u/2,INK)
+            for (d in -1..1 step 2) {
+                r.drawTriangle(x,y,x-u-v*d*3/4,y-v+u*d*3/4,x-u/2,y-v/2,MINT)
+            }
+            r.drawTriangle(x+u,y+v,x-u/2-v/3,y-v/2+u/3,x-u/2+v/3,y-v/2-u/3,PALE)
+            r.fillRect(x+u/2-2,y+v/2-2,4,4,GOLD)
         }
     }
 }

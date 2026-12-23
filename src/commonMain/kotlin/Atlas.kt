@@ -474,7 +474,8 @@ internal class Atlas {
         val first = cells[start+1]
         first.enemy = true
         first.medium = MediumEnemy.PETAL_MANTIS
-        for (pass in 0..4) for (z in 0 until ZONES) {
+        for (pass in 0..6) for (z in 0 until ZONES) {
+            if (z == 0 && pass >= 5) continue
             var best: Chunk? = null
             var bestScore = Int.MIN_VALUE
             for (c in cells) {
@@ -509,16 +510,25 @@ internal class Atlas {
             if (c.zone < 0 || c.site != Site.OPEN || c.enemy || c.lair >= 0 ||
                 c.room == cells[lairs[c.zone]].room || c.kind == Place.CHIMNEY ||
                 c.kind == Place.WORKS || c.feature || c.wingGate > 0 || c.underpass ||
-                c.zone == 0 && c.interior && !c.vault || !c.hasPatrolSpace()) continue
+                c.zone == 0 && c.interior && !c.vault || !c.clearLane()) continue
             val horizontal = c.links and (Way.W or Way.E) != 0
-            if ((c.id*7+c.variant*3+seed)%10 < if (horizontal) 6 else 3) c.enemy = true
+            if ((c.id*7+c.variant*3+seed)%10 < if (horizontal) 8 else 5) c.enemy = true
         }
         for (c in cells) {
-            if (c.zone <= 0 || !c.enemy || c.medium != null || c.sentry || c.feature ||
-                c.underpass || c.kind == Place.WORKS || !c.hasPatrolSpace()) continue
+            if (c.zone < 0 || c.medium != null || c.sentry || c.feature || c.secret ||
+                c.lair >= 0 || c.room == cells[lairs[c.zone]].room || c.underpass ||
+                c.kind == Place.WORKS || c.kind == Place.CHIMNEY || c.wingGate != 0 ||
+                c.zone == 0 && c.interior && !c.vault || !c.clearLane()) continue
+            // A pair of scouts can guard an otherwise quiet stretch without
+            // adding a bullet pattern. Leave rest stops and landmarks alone.
+            if (!c.enemy) {
+                if (c.site == Site.OPEN && (c.id*11+c.variant+seed)%4 != 0) c.wisps = 5
+                continue
+            }
             val deep = c.zone >= 3
-            if (c.trail == Trail.SPUR || (c.id+c.variant+seed)%5 < if (deep) 4 else 2)
-                c.wisps = if (deep) 7 else 3
+            val chance = if (deep) 9 else if (c.zone == 0) 3 else 6
+            if (c.trail == Trail.SPUR || (c.id+c.variant+seed)%10 < chance)
+                c.wisps = if (deep) 7 else if (c.zone == 0) 1 else 3
         }
     }
 
@@ -527,6 +537,10 @@ internal class Atlas {
         if (col > 0 && cells[id-1].medium != null || col < COLS-1 && cells[id+1].medium != null ||
             links and Way.N != 0 && cells[id+COLS].medium != null ||
             links and Way.S != 0 && cells[id-COLS].medium != null) return false
+        return clearLane()
+    }
+
+    private fun Chunk.clearLane(): Boolean {
         for (i in 0 until count) {
             val b = blocks[i]
             if (!b.oneWay && b.left < x+304 && b.right > x+16 && b.top > y+16 && b.bottom < y+224)

@@ -140,7 +140,7 @@ class EncounterTest {
         assertTrue(shafts and Way.N != 0 && shafts and Way.S != 0)
     }
 
-    @Test fun theLanternShowsRemainingAndMaximumLife() {
+    @Test fun theLanternShowsNameAndProportionalMeterWithoutNumbers() {
         val g = Astralia().apply { begin(1) }
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
@@ -152,7 +152,12 @@ class EncounterTest {
             r.beginFrame(320,240,true)
             g.draw(r)
             val text = (0 until r.commandCount).joinToString("") { r.commandText(it) }
-            assertTrue("THE LANTERN$hp/36" in text)
+            assertTrue("THE LANTERN" in text)
+            assertFalse("/" in text)
+            assertTrue((0 until r.commandCount).any {
+                r.commandField(it,1) == 77 && r.commandField(it,2) == 224 &&
+                    r.commandField(it,3) == 166*hp/36 && r.commandField(it,5) == if (hp <= 18) PINK else GOLD
+            })
         }
     }
 

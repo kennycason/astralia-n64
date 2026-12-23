@@ -284,7 +284,7 @@ private fun Astralia.actors(r: RenderContext) {
     val overlap = target.enemy && target.medium != null && abs(body.x-fight.x) < 48 &&
         body.y < fight.y+32 && body.y+body.height > fight.y-36
     if (r.supportsWorld3D && !overlap) {
-        if (grace == 0 || grace and 4 == 0 || grace > 65) {
+        if (hitTicks > 0 || grace == 0 || grace and 4 == 0 || grace > 65) {
             val pitch = when {
                 body.burst > 0 -> tick * 76 and 1023
                 body.spinning -> body.spin
@@ -351,7 +351,6 @@ private fun Astralia.actors(r: RenderContext) {
         r.fillRect(sx+6,sy,2,1,VIOLET)
     }
     val light = beamColor(selected)
-    missiles.draw(r,cameraX,cameraY)
     for (b in shots) if (b.life > 0 && abs(b.x-cameraX) < 165 && abs(b.y-cameraY) < 125) {
         val col = beamColor(b.kind)
         r.beamTrail(b,l+b.x,f-b.y)
@@ -384,6 +383,8 @@ private fun Astralia.actors(r: RenderContext) {
         r.fillRect(tx,ty-5,1,3,PALE)
         r.fillRect(tx,ty+3,1,3,PALE)
     }
+    missiles.draw(r,cameraX,cameraY)
+    counterfire.draw(this,r)
     for (p in fight.petals) if (p.life > 0) {
         val cx = l+p.x
         val cy = f-p.y
@@ -409,10 +410,12 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     scenery(r)
     weather(r)
     window.stone(r,cameraX,cameraY,here.zone,tick)
+    if (deathTicks > 0) return drawDeath(r)
     guardianBurst.draw(r,cameraX,cameraY)
     for (s in sparks) if (s.remaining > 0) s.draw(r,cameraX,cameraY)
     actors(r)
     if (inBattle) fight.laser.draw(r,cameraX,cameraY)
+    if (hitTicks > 0) hitFeedback(r)
     if (crossing > 0) {
         // The actual room swap happens behind a closed pair of shutters.
         val half = Doors.DURATION/2
@@ -431,7 +434,17 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     val top = if (stats) 27 else 9
     r.fillRect(9,top,116,20,INK)
     val spacing = minOf(10,54/capacity)
-    for (i in 0 until capacity) r.fillRect(15+i*spacing,top+5,spacing-2,7,if (i < health) PINK else 0xff60444b.toInt())
+    for (i in 0 until capacity) {
+        val color = when {
+            i < health -> if (hitTicks > 30 && lostHearts != 0) PALE else PINK
+            hitTicks > 0 && i < health+lostHearts -> if (hitTicks > 24) PALE else GOLD
+            else -> 0xff60444b.toInt()
+        }
+        val x = 15+i*spacing
+        r.fillRect(x,top+5,spacing-2,7,color)
+        if (hitTicks > 0 && i >= health && i < health+lostHearts)
+            r.fillRect(x,top+5,spacing-2,7-hitTicks/5,0xff60444b.toInt())
+    }
     val weapon = when (selected) { Relic.PRISM -> "PRISM"; Relic.ORBIT -> "ORBIT"; Relic.ECHO -> "ECHO"; Relic.RIPPLE -> "RIPPLE"; else -> "PULSE" }
     for (i in 0 until missileCount) r.fillRect(114-i*6,top+23,4,3,if (i < missiles.active) PINK else GOLD)
     r.drawText(weapon,73,top+5,if (owned and 1 == 0) GOLD else MINT,1)
@@ -484,14 +497,12 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     }
     if (inBattle) {
         r.fillRect(73,211,174,20,INK)
-        r.drawText(text,78,214,GOLD,1)
-        val slash = if (fight.maximum >= 100) 220 else 226
-        r.healthNumber(fight.health,slash,214,PALE)
-        r.drawText("/",slash,214,VIOLET,1)
-        r.healthNumber(fight.maximum,244,214,GOLD)
+        r.center(text,214,GOLD)
+        r.fillRect(77,224,166,4,RULE)
         r.fillRect(77,224,maxOf(1,166*fight.health/fight.maximum),4,if (fight.secondPhase) PINK else GOLD)
     } else if (text.isNotEmpty()) {
         r.fillRect(152-text.length*3,214,16+text.length*6,15,INK)
         r.center(text,218,if (body.bank > 0) GOLD else PALE)
     }
+    if (reviveTicks > 0) drawReturn(r)
 }

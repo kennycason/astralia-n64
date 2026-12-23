@@ -165,6 +165,11 @@ class AtlasTest {
             check(atlas.cells.count { it.trail == Trail.SPUR } >= 48)
             patrols.fill(0)
             for (c in atlas.cells) {
+                if (c.wisps != 0) {
+                    check(c.zone >= 0 && !c.secret && !c.feature && !c.underpass)
+                    check(c.medium == null && c.lair < 0 && c.door < 0 && c.wingGate == 0)
+                    check(!c.shrine && !c.chart && !c.shard && c.item == 0)
+                }
                 val kind = c.medium
                 if (kind != null) {
                     check(kind.ordinal == c.zone && c.enemy && !c.sentry && !c.mutation)
@@ -192,7 +197,7 @@ class AtlasTest {
                     check(east.cracks and Way.W != 0 && c.links and Way.E == 0)
                 }
             }
-            check(patrols.all { it in 3..6 }) { "Patrols in seed $seed ${patrols.toList()}" }
+            check(patrols.all { it in 3..7 }) { "Patrols in seed $seed ${patrols.toList()}" }
             for (z in 0 until Atlas.ZONES) check(atlas.cells.count { it.zone == z && it.shrine && !it.enemy && !it.boss } == 1)
             for (id in atlas.lairs) {
                 val c = atlas.cells[id]

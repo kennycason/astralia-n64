@@ -116,8 +116,8 @@ internal class Bolt {
 
     fun steer(u: Int, v: Int) {
         val dist = maxOf(1,abs(u-x),abs(v-y))
-        dx += ((u-x)*176/dist-dx).coerceIn(-58,58)
-        dy += ((v-y)*176/dist-dy).coerceIn(-58,58)
+        dx += ((u-x)*132/dist-dx).coerceIn(-34,34)
+        dy += ((v-y)*132/dist-dy).coerceIn(-34,34)
     }
 
     fun fire(x: Int, y: Int, vx: Int, vy: Int, item: Int, charged: Boolean = false) {
@@ -181,6 +181,10 @@ internal class Bolt {
                 life = 0
                 return
             }
+        }
+        if (kind == RETURN_SHOT) {
+            if (w.hostileHit(x,y)) life = 0
+            return
         }
         val target = w.fight
         if (kind != SEEKING && w.hitAltar(x,y)) {

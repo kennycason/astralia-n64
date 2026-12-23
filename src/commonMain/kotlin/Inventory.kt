@@ -170,7 +170,8 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
         Item.RIPPLE -> r.lines("EXPANDS AS IT TRAVELS.",
             "PIERCES SWARMS OF WISPS.", "SOLID WALLS STOP THE WAVE.")
         Item.SEEKER, Item.SALVO, Item.SWARM, Item.BARRAGE -> r.lines(
-            "AUTO FIRES WITH YOUR BEAM.", "ONE MISSILE PER TARGET.",
+            if (keys) "HOLD K TO FIRE MISSILES." else "HOLD B TO FIRE MISSILES.",
+            "SEEKS A NEW TARGET ON KILL.",
             "EACH POD ADDS ONE LOCK.", when (missileCount) {
                 1 -> "CAPACITY   1 OF 4"
                 2 -> "CAPACITY   2 OF 4"

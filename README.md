@@ -86,7 +86,7 @@ and press A again to discard the run. B backs out and Start resumes play.
    again, then head right across the rooftops. The lights in **Lantern Walk**
    lead to **The Lantern**. You can take this route with ordinary jumps
    straight from the start. Walk well into the room and shoot the floating
-   gold seal to summon the guardian. Look for **36/36** beside its name.
+   gold seal to summon the guardian. Its name and life meter appear below.
    Face the eye and hold **R + B** to shoot diagonally up. Jump over the
    floor sweep. When the Lantern dips, release R and keep firing straight
    ahead. Step out of the marked column before the lines meet.
@@ -139,8 +139,11 @@ between volleys.
 
 You can hit regular enemies in adjoining rooms through open passages and
 one-way ledges. Look for a burst of sparks on impact. Wounds carry over
-when you climb into the room. Defeated enemies burst into colored shards.
-Look out for small diving wisps in pairs and trios. Each takes one hit.
+when you climb into the room. Surviving enemies can shoot back through
+that same passage. Watch for an exclamation mark and a dotted sightline.
+When the dots turn pink, move out of the way. Solid walls stop the shot.
+Defeated enemies burst into colored shards.
+Look out for diving wisps alone or in groups of up to three. Each takes one hit.
 You can also scatter them with a boosted run. A gold eye marks a sleeping
 guardian's lair.
 
@@ -208,7 +211,7 @@ active simulation ticks, including retries and door transitions. Pausing and
 the ending stop the clock. Start skips ahead to the closing scene. Press
 Start there to return to the title.
 
-The numbers beside the guardian's name show current and maximum HP.
+The guardian's gold life meter turns pink at half health.
 Walk in and look around or turn back freely. Break either gold seal with a
 shot or burst from inside to call the guardian and lock the exits. Both halves of
 the 640 × 240 arena stay connected, so you can run the full width without
@@ -216,6 +219,10 @@ resetting the fight. Each of the first five guardians bursts into its district
 color. Victory immediately reopens the doors and refills your health.
 If you die, the approach reopens and the guardian is at full health on your
 next visit.
+
+Red sparks and a flash in the heart meter signal damage. A mint ring means
+Sun Ward blocked the hit. At zero hearts, the pilgrim bursts into shards and
+a blue spark rises from the spot. The return takes about two and a half seconds.
 
 **Progress lasts for this run.** Death returns you to the last defeated guardian
 or the start. You keep equipped weapons, relics, gear, extra hearts, cleared
@@ -265,8 +272,9 @@ same layout with fresh encounters. Powering off clears progress.
 - **Digital aim** uses the eight D-pad directions while planted. R alone
   starts diagonally up and L points diagonally down. A shot, a shoulder
   button or looking vertically breaks a spin.
-- **Wall jump** by touching a wall in the air, releasing A, then pressing away
-  and jumping again within 12 ticks. A wall kick preserves any spare jumps.
+- **Wall jump** is available from the start. Touch a wall in the air,
+  release A, then press away and jump again within 12 ticks. A wall kick
+  preserves any spare jumps.
 - **Air jump** by releasing A and pressing it again. You start with one
   jump and can wall kick immediately. Jet Wings and Pinion each give one
   extra jump in either order. A winged banner announces double or triple
@@ -315,6 +323,9 @@ the bridge in Spore and Rime. Defeat the guard for the weapon, then drop
 through the bridge. You can collect the four pods in any order. Hold fire
 with any beam to send missiles after distinct visible targets. Each pip
 under the weapon name represents one pod. Pink means its missile is flying.
+With no target in sight, one missile flies ahead in your aim direction.
+Watch its mint trail curve toward a target as it appears. If the beam
+destroys the target first, the missile searches for another.
 
 ### Speed Booster
 
@@ -382,8 +393,8 @@ with dead ends or breakable shortcuts branching off the shafts. Each frontier
 has a single crossing. Breaking a wall never bypasses a relic gate.
 `growBranches` adds the hidden routes first, then adds bends and loops
 inside district boundaries. On seed `1AF142` there are 355 surface screens
-and 145 interior screens. The 201 encounters include 41 medium enemies.
-Another 175 wisps accompany patrols outside the starting district.
+and 145 interior screens. There are 177 regular enemies, 51 medium enemies
+and 266 wisps.
 
 Two more bands hold the courts (up to 5 × 3 screens plus a guarded room
 above) and vaults (up to 5 × 2). Empty rows and columns keep their edges out of the surface
@@ -439,6 +450,8 @@ across rooms, guardian timing, laser collisions, music and the ending.
 [ExpeditionTest.kt](src/commonTest/kotlin/ExpeditionTest.kt) checks the
 hidden routes with controller inputs, homing capacity, Ripple, dormant
 arenas, one-time tips and the run clock.
+[RebirthTest.kt](src/commonTest/kotlin/RebirthTest.kt) covers damage,
+checkpoint returns, attacks across passages and missile targeting.
 
 [Features.kt](src/commonMain/kotlin/Features.kt) shares hazard positions
 between the renderer and damage checks. [Hunters.kt](src/commonMain/kotlin/Hunters.kt)
