@@ -1,0 +1,126 @@
+package game.astralia
+
+import com.kengine.render.RenderContext
+
+internal object Finale {
+    const val DAWN = 150
+    const val REST = DAWN+480
+}
+
+private val flare = intArrayOf(PINK,MINT,GOLD)
+
+// Break the shell at six points, then send the last pulse up the shaft.
+internal fun Astralia.shatter(r: RenderContext) {
+    val t = endingTick
+    val x = fight.x-cameraX+160
+    val y = 120+cameraY-fight.y
+    if (t < 108) {
+        val shake = wave[(t*5) and 31]/95
+        if (r.supportsWorld3D) r.drawMesh3D(WorldArt.SCALE,fight.x+shake,fight.y,-3,scale=2300-10*t)
+        else r.fillRect(x-29+shake+t/9,y-29+t/9,58-t*2/9,58-t*2/9,0xff793851.toInt())
+        val h = 12-t/10
+        r.drawTriangle(x-19,y,x,y-h,x+19,y,PALE)
+        r.drawTriangle(x-19,y,x,y+h,x+19,y,PINK)
+        r.fillRect(x-3,y-h,6,h*2,INK)
+    }
+    for (i in 0..6) {
+        val age = t-i*18
+        if (age !in 0..35) continue
+        val a = i*13 and 31
+        val u = if (i == 6) x else x+wave[a]/12
+        val v = if (i == 6) y else y+wave[(a+8) and 31]/12
+        val d = if (i == 6) age*4 else age*2
+        val color = flare[i%3]
+        if (age < 15) r.star(u,v,22-age,if (age < 8) PALE else color)
+        for (j in 0..31 step 4) {
+            val dx = wave[(j+i) and 31]
+            val dy = wave[(j+i+8) and 31]
+            val endX = u+dx*d/256
+            val endY = v+dy*d/256
+            r.drawTriangle(endX-dy/75,endY+dx/75,endX+dy/75,endY-dx/75,
+                u+dx*d/390,v+dy*d/390,if (age < 10) PALE else color)
+        }
+    }
+    if (t >= 108) {
+        val width = (t-107)*(t-107)/5
+        r.fillRect(x-width-4,0,width*2+8,240,MINT)
+        r.fillRect(x-width,0,width*2+1,240,PALE)
+    }
+}
+
+// The title's eclipse rises above the machine. Each recovered memory lights
+// its own beacon. The two travelers watch from the foreground ridge.
+internal fun Astralia.horizon(r: RenderContext) {
+    val t = endingTick-Finale.DAWN
+    val linked = gear and Gear.ECHO != 0
+    val sun = 164-minOf(79,t/3)
+    r.clear(INK)
+    r.verticalGradient(0xff42201c.toInt(),0xff7864ff.toInt())
+    for (i in 0..45) {
+        val x = (i*137+5)%320
+        val y = (i*i*7+i*19)%88
+        if (y >= 56 || x < 32 || x > 288)
+            r.fillRect(x,y,1,1,if ((t/3+i*13) and 31 < 5) PALE else 0xffdc99c2.toInt())
+    }
+    for (i in 0..31) {
+        r.drawTriangle(193,sun,193+wave[(i+8) and 31]/7,sun+wave[i]/7,
+            193+wave[(i+9) and 31]/7,sun+wave[(i+1) and 31]/7,if (i < 16) GOLD else 0xffadeaff.toInt())
+    }
+    // Orbiting fragments move away from the sunrise.
+    for (i in 0..31 step 2) {
+        val a = (i+t/9) and 31
+        r.fillRect(193+wave[a]/4,sun+wave[(a+8) and 31]/20-wave[a]/11,3,2,if (i < 16) PINK else MINT)
+    }
+    for (i in 0..12) {
+        val x = i*28-8
+        val y = 148-(i*43)%27
+        r.drawTriangle(x-48,165,x,y,x+48,165,0xff754f84.toInt())
+    }
+    for (i in 0..5) {
+        val x = if (i < 3) 18+i*40 else 232+(i-3)*38
+        val y = 84+minOf(i,5-i)*19
+        r.fillRect(x-6,y+12,13,160-y,0xff50325c.toInt())
+        r.fillRect(x-1,y,3,16,INK)
+        val light = if (memories and (1 shl i) == 0) GOLD else Atlas.colors[i]
+        if (t >= i*24) r.star(x,y,3+wave[(t/4+i) and 31]/148,light)
+    }
+    r.fillRect(0,152,320,62,0xff694763.toInt())
+    for (i in 0..13) {
+        val x = 193+wave[(i*5+t/5) and 31]/24
+        r.fillRect(x-28+i,153+i*4,56-i*2,2,if (i < 6) GOLD else PINK)
+    }
+    for (i in 0..20) {
+        val x = (i*91+t/3)%360-22
+        r.fillRect(x,160+(i*29)%48,14,1,0xffb482ca.toInt())
+    }
+    r.drawTriangle(-80,225,64,167,214,225,INK)
+    r.drawTriangle(182,225,335,161,335,225,INK)
+    r.fillRect(0,208,320,32,INK)
+    r.fillRect(48,170,66,22,INK)
+    r.fillRect(48,169,66,1,PINK)
+    r.pilgrim(85,169,1,Runner.HEIGHT,t,0,false)
+    if (linked) {
+        val x = 105+minOf(42,t/5)
+        val y = 128-minOf(34,t/7)+wave[(t/5) and 31]/55
+        r.star(x,y,9,MINT)
+        r.fillRect(x-5,y-4,11,9,INK)
+        r.fillRect(x-4,y-3,9,7,MINT)
+        r.fillRect(x+1,y-1,3,3,PALE)
+    }
+    when {
+        t >= 480 -> {
+            r.center("THE EYE OPENS",16,PALE,2)
+            r.center(if (linked) "TWO MINDS   ONE HORIZON" else "SIX GUARDIANS AT REST",39,MINT)
+            r.center("START   RETURN TO TITLE",220,GOLD)
+        }
+        t >= 274 -> {
+            r.center(if (linked) "ASTRA" else "THE SIGNAL",21,MINT)
+            r.center(if (linked) "HOW FAR DOES THE BLUE GO?" else "A LIGHT ANSWERS FROM BELOW",37,PALE)
+        }
+        t >= 78 -> r.center("THE MACHINE FALLS SILENT",30,PALE)
+    }
+    if (t < 32) {
+        r.fillRect(0,0,160-t*5,240,PALE)
+        r.fillRect(160+t*5,0,160-t*5,240,PALE)
+    }
+}

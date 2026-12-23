@@ -10,6 +10,7 @@ import kotlin.test.*
 class AstraliaTest {
     private fun press(vararg keys: InputButton) = InputState().apply { for (k in keys) set(k) }
     private fun atlas() = Atlas().apply { generate(1) }
+    private fun launch(vararg keys: InputButton) = Aim().apply { pointBurst(press(*keys),true) }
 
     @Test fun chargeStoreBurstAndTimeout() {
         val a = atlas()
@@ -23,7 +24,7 @@ class AstraliaTest {
             assertTrue(b.bank == 210 && !b.boosted && b.vx == 0)
             val x = b.x
             if (lap == 0) {
-                b.step(1,false,false,true,true,false)
+                b.step(1,false,false,false,false,false,launch=launch(InputButton.RIGHT))
                 repeat(25) { b.step(0,false,false,false,false,false) }
                 assertEquals(x+260,b.x)
                 assertEquals(0,b.bank)
@@ -31,7 +32,7 @@ class AstraliaTest {
             } else {
                 repeat(210) { b.step(0,false,false,false,false,false) }
                 assertEquals(0,b.bank)
-                b.step(0,false,false,true,true,true,up=true)
+                b.step(0,false,false,true,true,true,launch=launch(InputButton.UP))
                 assertEquals(0,b.burst)
                 assertTrue(b.jumped)
             }
@@ -47,7 +48,7 @@ class AstraliaTest {
         b.step(0,false,true,false,false,true)
         val d = a.cells[a.start+1]
         d.block(WorldArt.WALL,208,16,16,224)
-        b.step(1,false,false,true,true,false)
+        b.step(1,false,false,false,false,false,launch=launch(InputButton.RIGHT))
         repeat(32) { b.step(0,false,false,false,false,false) }
         assertEquals(d.x+208-Runner.RADIUS,b.x)
         assertEquals(0,b.burst)
@@ -72,22 +73,29 @@ class AstraliaTest {
     }
 
     @Test fun climbAndDropAcrossEveryTemplate() {
-        val a = atlas()
-        a.unlock(31)
+        val a = Atlas()
+        for (seed in listOf(1,0x1af142,0x154fed,0,Atlas.MAX_SEED)) {
+            a.generate(seed)
+            a.unlock(31)
+            checkClimbs(a)
+        }
+    }
+
+    private fun checkClimbs(a: Atlas) {
         val types = mutableSetOf<Int>()
+        val b = Runner(a)
         for (c in a.cells) if (c.exits and Way.N != 0 && c.kind != Place.CHIMNEY) {
             types.add(c.variant)
-            val b = Runner(a).apply { gear = Gear.BOOSTER }
             b.reset(c.x+160,c.y+16)
             val heights = listOf(c.y+16, c.blocks[c.count-2].top, c.blocks[c.count-1].top, c.y+256)
             for (level in 1..3) {
                 repeat(95) { b.step(0,false,false,it==0,true,false) }
-                assertEquals(heights[level],b.y,"cell ${c.id} at level $level")
+                assertEquals(heights[level],b.y,"seed ${a.seed} cell ${c.id} at level $level")
                 assertTrue(b.grounded)
             }
             for (level in 2 downTo 0) {
                 repeat(80) { b.step(0,false,it==0,it==0,it==0,true) }
-                assertEquals(heights[level],b.y,"cell ${c.id} at level $level")
+                assertEquals(heights[level],b.y,"seed ${a.seed} cell ${c.id} at level $level")
             }
         }
         assertEquals(12,types.size)
@@ -137,7 +145,8 @@ class AstraliaTest {
             b.step(0,false,true,false,false,true)
             val x = b.x
             val y = b.y
-            b.step(dir,false,false,true,true,false,up=true)
+            val aim = if (dir == 0) launch(InputButton.UP) else launch(InputButton.UP,InputButton.RIGHT)
+            b.step(dir,false,false,false,false,false,launch=aim)
             assertEquals(25,b.burst)
             assertEquals(x + dir*7,b.x)
             assertEquals(y + if (dir == 0) 10 else 7,b.y)
@@ -182,50 +191,65 @@ class AstraliaTest {
         assertEquals(-181,g.aim.y)
     }
 
-    @Test fun guardianTracksTwoScreensAndTheExitMargin() {
+    @Test fun runningAcrossBothArenaScreensCannotLeaveOrResetTheGuardian() {
         val g = Astralia()
         g.begin(1)
         val c = g.world.cells[g.world.lairs[0]]
-        val p = InputState()
-        g.body.reset(c.x+313,c.y+16)
-        g.update(p)
+        val east = g.world.cells[c.id+1]
+        val westDoor = g.world.cells[c.id-1]
+        val right = press(InputButton.RIGHT,InputButton.Z)
+        val left = press(InputButton.LEFT,InputButton.Z)
+        g.body.gear = Gear.BOOSTER or Gear.BREAKER
+        g.body.reset(c.x-26,c.y+16)
+        repeat(20) { g.update(right) }
+        assertTrue(g.inBattle)
+        assertTrue(c.gates and Way.W != 0)
+        assertEquals(0,westDoor.exits and Way.E)
         g.strike(3)
         val wounded = g.fight.health
         val t = g.fight.time
-        repeat(15) {
-            g.body.reset(c.x+if (it%2 == 0) 331 else 313,c.y+16)
-            g.update(p)
-            assertEquals(wounded,g.fight.health)
-        }
-        g.body.reset(c.x-40,c.y+16)
-        g.update(p)
-        assertEquals(t+16,g.fight.time)
+        repeat(160) { g.update(right) }
+        assertSame(east,g.here)
+        assertEquals(c.x+617,g.body.x)
+        repeat(100) { g.update(left) }
+        g.update(press(InputButton.DOWN))
+        g.update(press(InputButton.LEFT,InputButton.R))
+        assertTrue(g.body.burst > 0)
+        repeat(58) { g.update(left) }
+        assertEquals(c.x+23,g.body.x)
+        assertEquals(0,g.body.burst)
+        assertEquals(0,g.breachTicks)
+        assertEquals(t+320,g.fight.time)
         assertTrue(g.inBattle)
         assertEquals(wounded,g.fight.health)
-        g.body.reset(c.x-190,c.y+16)
-        g.update(p)
+        g.strike(wounded)
         assertFalse(g.inBattle)
-        assertTrue(g.fight.petals.none { it.life > 0 })
+        assertTrue(westDoor.exits and Way.E != 0)
+        repeat(20) { g.update(left) }
+        assertSame(westDoor,g.here)
     }
 
-    @Test fun backingAcrossABiomeEdgeDoesNotResetTheGuardian() {
+    @Test fun respawnReopensTheApproachForAnotherTry() {
         val g = Astralia()
         val p = InputState()
         g.begin(1)
         val c = g.world.cells[g.world.lairs[0]]
-        val west = g.world.cells[c.id-1]
-        // Generated bosses now live inside large halls. Simulate a border
-        // on the west door to keep exercising the cross-biome retreat rule.
-        west.zone = 1
-        g.world.unlock(31)
+        val exits = c.exits
+        g.body.reset(c.x+1,c.y+16)
+        g.update(p)
+        assertEquals(c.x+23,g.body.x)
+        g.strike(2)
+        g.grace = 0
+        g.health = 1
+        g.fight.emit(g.body.x,g.body.y+10,0,0)
+        g.update(p)
+        assertEquals(g.world.start,g.here.id)
+        assertEquals(0,c.gates)
+        assertEquals(exits,c.exits)
         g.body.reset(c.x+40,c.y+16)
         g.update(p)
-        g.strike(2)
-        g.body.reset(c.x-40,c.y+16)
-        g.update(p)
-        assertSame(west,g.here)
-        assertSame(c,g.target)
-        assertEquals(g.fight.maximum-2,g.fight.health)
+        assertTrue(g.inBattle)
+        assertEquals(g.fight.maximum,g.fight.health)
     }
 
     @Test fun equipmentIsPhysicalAndOneUsePerRun() {
@@ -291,12 +315,10 @@ class AstraliaTest {
         assertEquals(480,g.ward)
         hit()
         assertEquals(g.capacity-1,g.health)
-        // Retreat, let the ward recharge and return to the arena.
-        g.body.reset(start.x+80,start.y+16)
-        repeat(479) { g.update(idle) }
+        // Isolate the ward timer from the next round of attacks.
+        g.grace = 480
+        repeat(480) { g.update(idle) }
         assertEquals(0,g.ward)
-        g.body.reset(arena.x+30,arena.y+16)
-        g.update(idle)
         hit()
         assertEquals(g.capacity-1,g.health)
         assertEquals(480,g.ward)
@@ -364,17 +386,17 @@ class AstraliaTest {
         tap(InputButton.Z,InputButton.START)
         val t = g.tick
         repeat(20) { g.update(press(InputButton.Z,InputButton.RIGHT)) }
-        assertTrue(g.map && g.leaveFocus)
+        assertTrue(g.paused && g.leaveFocus)
         assertEquals(t,g.tick)
         tap(InputButton.Z,InputButton.START)
-        assertFalse(g.title || g.map)
+        assertFalse(g.title || g.paused)
         tap(InputButton.START)
         assertFalse(g.leaveFocus)
         tap(InputButton.RIGHT)
         tap(InputButton.A)
         assertTrue(g.confirming && !g.leaveFocus)
         tap(InputButton.A)
-        assertTrue(g.map && !g.confirming && !g.title)
+        assertTrue(g.paused && !g.confirming && !g.title)
         tap(InputButton.DOWN)
         tap(InputButton.A)
         tap(InputButton.RIGHT)
@@ -384,7 +406,7 @@ class AstraliaTest {
         tap(InputButton.A)
         tap(InputButton.RIGHT)
         tap(InputButton.A)
-        assertTrue(g.title && !g.map && !g.seedFocus)
+        assertTrue(g.title && !g.paused && !g.seedFocus)
         assertNotEquals(0x1af142,g.seed)
     }
 
@@ -404,7 +426,7 @@ class AstraliaTest {
                     max = maxOf(max,g.fight.petals.count { it.life > 0 })
                     assertEquals(0,render.render.droppedCommandCount)
                 }
-                assertTrue(max >= 4,"zone $z max $max")
+                assertTrue(max in 1..4,"zone $z max $max")
                 g.strike(g.fight.maximum)
                 assertFalse(c.boss)
                 assertTrue(g.fight.petals.none { it.life > 0 })

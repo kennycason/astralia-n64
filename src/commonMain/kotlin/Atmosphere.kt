@@ -145,6 +145,26 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
     val start = c.x+160-cameraX
     val deck = cameraY+104-c.y
     val t = tick+c.id*37
+    if (c.room == 0 && c.kind == Place.CITY) {
+        // Hang the bells from the side shelves, outside the climbing lane.
+        for (i in 0 until c.count) {
+            val b = c.blocks[i]
+            if (b.shape != WorldArt.SHELF || b.bottom == c.y) continue
+            val x = b.left+b.width/2-cameraX+160
+            val y = cameraY+120-b.bottom
+            if (x !in -15..334 || y !in -38..239) continue
+            val swing = wave[(t/5+i*11) and 31]/55
+            r.fillRect(x-1,y,3,9,AMBER)
+            r.fillRect(x-4,y+7,9,5,INK)
+            r.drawTriangle(x,y+5,x-13,y+26,x+13,y+26,INK)
+            r.drawTriangle(x,y+7,x-10,y+24,x+10,y+24,0xff3358af.toInt())
+            r.fillRect(x-5,y+13,11,9,AMBER)
+            r.fillRect(x-4,y+14,2,6,PALE)
+            r.fillRect(x-12,y+23,25,2,GOLD)
+            r.fillRect(x+swing-2,y+26,5,4,AMBER)
+            r.fillRect(x+swing,y+30,1,7,PINK)
+        }
+    }
     if (c.kind == Place.PASSAGE || c.kind == Place.CHIMNEY) {
         // Small deposits embedded along the wall, with a bead of water
         // traveling down to the nearest solid floor in the wetter caves.

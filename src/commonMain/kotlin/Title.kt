@@ -9,11 +9,18 @@ internal fun RenderContext.hexSeed(seed: Int, x: Int, y: Int, color: Int) {
     for (i in 0..5) drawText(hex[(seed ushr (20-i*4)) and 15],x+i*7,y,color,1)
 }
 
+// Reuse the atlas glyphs. Never format a fresh string in the frame loop.
+internal fun RenderContext.healthNumber(value: Int, right: Int, y: Int, tint: Int) {
+    if (value >= 100) drawText(hex[value/100],right-18,y,tint,1)
+    if (value >= 10) drawText(hex[value/10%10],right-12,y,tint,1)
+    drawText(hex[value%10],right-6,y,tint,1)
+}
+
 private const val INDIGO = 0xff311316.toInt()
 private const val NIGHT = 0xff1e0b0c.toInt()
 private const val LILAC = 0xfff4c7d9.toInt()
 private val wordmark = arrayOf("A","S","T","R","A","L","I","A")
-private fun RenderContext.star(x: Int,y: Int,r: Int,color: Int) {
+internal fun RenderContext.star(x: Int,y: Int,r: Int,color: Int) {
     drawTriangle(x,y-r,x-2,y,x+2,y,color)
     drawTriangle(x-2,y,x+2,y,x,y+r,color)
     fillRect(x-r,y,r*2+1,1,color)

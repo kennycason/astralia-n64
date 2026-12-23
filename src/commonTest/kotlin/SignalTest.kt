@@ -116,7 +116,7 @@ class SignalTest {
         assertEquals("ASTRALIABEGINSEED"+g.seed.toString(16).uppercase().padStart(6,'0'),text)
         assertEquals(0,r.droppedCommandCount)
         g.begin(0x1af142)
-        g.map = true
+        g.pausePage = PausePage.SURFACE
         g.world.unlock(31)
         for (c in g.world.cells) c.seen = true
         for (confirm in listOf(false,true)) {

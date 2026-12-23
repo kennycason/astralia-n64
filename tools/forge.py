@@ -41,27 +41,46 @@ def hull(joint, width, color, edge, *profile):
         face(edge, joint, (left[i-1], right[i-1], right[i], left[i]))
 
 
-ink, hair, shade, skin, sun = 0x191334, 0x42235d, 0xb24b51, 0xf49965, 0xffde95
-rose, violet, glow = 0xff3a80, 0x832978, 0xfaffc8
-# An adult pilgrim in profile, with a topknot and a trail of light at the hips.
-# Bare feet and simple faceted anatomy. No anatomical detail at the pelvis.
+def plate(joint, width, color, *profile):
+    # Flat inlays and flared lames on both sides of the armor. Keep the
+    # silhouette symmetric when the pilot turns toward the other camera side.
+    for sign in (-1, 1):
+        x = origins[joint][0] + sign*width
+        face(color, joint, [(x, y, z) for y, z in profile])
+
+
+ink, mail, indigo, steel = 0x100e29, 0x242044, 0x393778, 0x777bdb
+gold, pearl, arc, red, silk = 0xffbe45, 0xffed99, 0x56ffe1, 0xce1951, 0xff4943
 root = bone("Hips", None, 0, 0, 0)
 torso = bone("Spine", root, 0, 0, 0)
 head = bone("Head", torso, 0, 9, 0)
-scarf = bone("Aura", root, 0, 0, 0)
-hull(root, 4, shade, shade, (-3,-3), (2,-3), (2,3), (-3,3))
-hull(torso, 4, skin, shade, (0,-2), (9,-4), (10,2), (7,4), (2,2))
-hull(torso, 4.5, sun, skin, (5,-1), (9,-3), (10,1), (8,3), (6,3))
-hull(head, 3, skin, shade, (8,-2), (12,-2), (12,2), (9,2))
-hull(head, 4, skin, shade, (10,-2), (15,-4), (18,1), (16,4), (12,5), (10,3))
-hull(head, 4.5, ink, hair, (10,-4), (14,-6), (18,-4), (19,1), (17,5), (15,1), (12,-1))
-hull(head, 3, hair, ink, (17,-4), (21,-6), (23,-3), (22,0), (18,0))
-hull(head, 5, glow, sun, (13,1), (15,2), (15,5), (14,4))
-hull(head, 5, sun, sun, (18,-5), (20,-5), (20,0), (19,0))
-hull(root, 6, rose, violet, (-4,-5), (2,-5), (2,5), (-4,4))
-hull(root, 6.5, sun, rose, (0,-5), (2,-4), (2,5), (1,4))
-hull(scarf, 2, rose, violet, (-3,-3), (1,-4), (5,-19), (0,-14))
-hull(scarf, 2, violet, rose, (0,-3), (-2,-16), (-6,-21), (-4,-7))
+scarf = bone("Streamers", torso, 0, 9, -4)
+# A lacquered cuirass, split hip guards and the scabbard under the sash.
+hull(root, 4, ink, mail, (-4,-4), (2,-4), (2,4), (-4,4))
+hull(torso, 4, indigo, ink, (0,-3), (8,-5), (10,2), (7,5), (1,3))
+plate(torso, 5, arc, (6,1), (9,2), (7,5), (5,4))
+hull(root, 5, mail, ink, (0,-3), (0,1), (7,-17), (7,-23))
+plate(root, 6, arc, (1,-4), (2,-4), (7,-23), (6,-18))
+plate(root, 6, gold, (5,-3), (4,-5), (-2,-2), (-2,0))
+plate(root, 6, ink, (1,-4), (3,-4), (6,7), (4,7))
+plate(root, 6.7, gold, (4,6), (6,6), (6,8), (4,8))
+hull(root, 6, red, silk, (-1,-5), (2,-5), (2,4), (0,5))
+plate(root, 7, gold, (0,-2), (2,-2), (2,1), (0,1))
+# Kabuto with a swept brim, two gold prongs and a continuous light slit.
+hull(head, 5, ink, mail, (9,-5), (15,-6), (19,-3), (19,2), (16,6), (11,5), (9,3))
+plate(head, 6, indigo, (10,-8), (16,-5), (19,-3), (20,1), (17,5), (15,1), (10,-2))
+plate(head, 7, steel, (14,-5), (19,-3), (20,1), (18,-1))
+plate(head, 7, mail, (15,-6), (17,5), (16,9), (14,0))
+plate(head, 7, arc, (14,0), (15,7), (13,6), (12,2))
+plate(head, 7, gold, (17,3), (19,3), (25,9), (20,7))
+plate(head, 7, pearl, (17,3), (19,3), (24,-3), (19,0))
+plate(head, 7, gold, (14,-5), (15,-2), (12,-2), (12,-5))
+# Forked vermilion scarf. Its pivot sits under the neck guard.
+hull(head, 6, silk, red, (8,-5), (11,-6), (10,5), (8,4))
+plate(scarf, 2, red, (8,-3), (10,-5), (7,-17), (3,-25), (3,-17))
+plate(scarf, 3, silk, (9,-3), (12,-5), (14,-14), (10,-16))
+plate(scarf, 3, silk, (10,-16), (14,-14), (13,-21), (9,-28))
+plate(scarf, 4, gold, (10,-23), (12,-20), (11,-23))
 legs, arms = [], []
 for s in (-1,1):
     name = "L" if s < 0 else "R"
@@ -69,15 +88,24 @@ for s in (-1,1):
     shin = bone(name+" Calf", thigh, s*2.5, -9, 0)
     foot = bone(name+" Foot", shin, s*2.5, -16, 0)
     legs.append((thigh, shin, foot))
-    hull(thigh, 2, skin, shade, (-1,-3), (0,3), (-10,2), (-10,-2))
-    hull(shin, 1.7, skin, shade, (-8,-2), (-8,2), (-16,1), (-17,-1), (-11,-3))
-    hull(foot, 2, skin, shade, (-15,-1), (-16,1), (-18,5), (-19,5), (-19,-2))
+    hull(thigh, 2, mail, ink, (-1,-3), (0,3), (-10,2), (-10,-2))
+    plate(thigh, 3, indigo, (0,-4), (-1,3), (-6,3), (-7,-5))
+    plate(thigh, 4, steel, (-4,-4), (-3,3), (-4,3), (-5,-4))
+    hull(shin, 2, ink, mail, (-8,-2), (-8,3), (-16,2), (-17,-1), (-11,-3))
+    plate(shin, 3, steel, (-9,0), (-8,3), (-15,2), (-14,1))
+    plate(shin, 3, arc, (-11,-2), (-10,0), (-14,0))
+    hull(foot, 2, mail, ink, (-15,-2), (-16,1), (-18,5), (-19,5), (-19,-2))
+    plate(foot, 3, gold, (-18,0), (-18,5), (-19,5), (-19,-2))
     arm = bone(name+" Shoulder", torso, s*5, 7, 0)
     hand = bone(name+" Elbow", arm, s*5, 1, 0)
     arms.append((arm,hand))
-    hull(arm, 1.6, skin, shade, (8,-2), (9,2), (0,2), (0,-1))
-    hull(hand, 1.5, skin, shade, (3,-1), (2,5), (0,7), (0,0))
-    hull(hand, 2, glow, sun, (3,5), (3,7), (0,8), (-1,5))
+    hull(arm, 2, ink, mail, (8,-2), (9,2), (0,2), (0,-1))
+    plate(arm, 3, indigo, (4,-5), (9,-3), (9,2), (5,3))
+    plate(arm, 4, steel, (7,-4), (9,-3), (9,2), (8,2))
+    plate(arm, 4, gold, (4,-5), (5,-5), (6,3), (5,3))
+    hull(hand, 2, mail, ink, (3,-1), (3,5), (0,7), (-1,0))
+    plate(hand, 3, steel, (3,-1), (4,4), (1,5), (1,2))
+    hull(hand, 2.5, arc, pearl, (3,5), (3,7), (0,8), (-1,5))
 
 blob, views, accessors = bytearray(), [], []
 
@@ -113,7 +141,7 @@ animations = []
 
 def pose(drop, lean, front, rear, reach=0, swing=-25, trail=0, tilt=0):
     # Upper-leg angles are relative to the pelvis. Lower-leg angles are relative to the knee.
-    angles = {torso:lean, head:-lean+tilt, scarf:trail}
+    angles = {torso:lean, head:-lean+tilt, scarf:trail-lean}
     for (hip,knee,ankle), (a,b) in zip(legs,(front,rear)):
         angles.update({hip:a, knee:b, ankle:-a-b})
     for (shoulder, elbow), angle in zip(arms,(reach,swing)):
@@ -139,14 +167,14 @@ def clip(name, frames, step=False):
 
 
 clip("Stances", [
-    pose(1,4,(-18,12),(10,12),-24,14,12),
+    pose(1,4,(-27,20),(14,13),-24,14,-9),
     pose(0,6,(-68,86),(16,38),-28,34,-28,-8),
     pose(0,-6,(-25,38),(16,48),-20,43,42,7),
     pose(3,32,(-105,140),(-70,130),-18,-40,45,28),
     pose(13,14,(-83,120),(-33,128),-24,5,0),
     pose(4,-18,(-44,24),(2,36),-35,40,2),
     pose(6,22,(-62,85),(-10,68),-16,45,-5,16),
-    pose(1,5,(-22,16),(8,18),-54,-44,5)
+    pose(1,5,(-34,24),(14,15),-54,-44,5)
 ], True)
 clip("Glide", [pose(14,-35,(-78,10),(-87,119),-34,25,3,12),
                pose(14,-35,(-78,10),(-87,119),-34,25,3,12)], True)

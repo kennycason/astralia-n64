@@ -1,0 +1,192 @@
+package game.astralia
+
+import com.kengine.render.RenderContext
+
+// Acquisition and firing use different flags. Echo is found as gear but
+// selected as a beam. Passive relics should never enter the firing cycle.
+internal enum class Item(val label: String, val gear: Int = 0, val relic: Int = 0, val beam: Int = -1) {
+    PULSE("PULSE",beam=0),
+    ECHO("ECHO",gear=Gear.ECHO,beam=Relic.ECHO),
+    PRISM("PRISM",relic=Relic.PRISM,beam=Relic.PRISM),
+    ORBIT("ORBIT",relic=Relic.ORBIT,beam=Relic.ORBIT),
+    BOOSTER("SPEED BOOSTER",gear=Gear.BOOSTER),
+    SLIDE("SLIDE",gear=Gear.SLIDE),
+    JETS("JET WINGS",gear=Gear.JETS),
+    PINION("PINION",gear=Gear.PINION),
+    BREAKER("BREAKER",gear=Gear.BREAKER),
+    COIL("COIL",gear=Gear.COIL),
+    KINETIC("KINETIC",gear=Gear.KINETIC),
+    RAPID("FIREFLY",gear=Gear.RAPID),
+    WARD("SUN WARD",gear=Gear.WARD),
+    HALO("HALO",gear=Gear.HALO),
+    LANCE("LANCE",gear=Gear.LANCE),
+    PLUME("PLUME",relic=Relic.PLUME),
+    BLOOM("BLOOM",relic=Relic.BLOOM),
+    FROST("FROST",relic=Relic.FROST)
+}
+
+internal class Inventory {
+    private val items = Array(Item.entries.size) { Item.PULSE }
+    private var focus = Item.PULSE
+    var count = 1
+        private set
+    var cursor = 0
+        private set
+    val current get() = items[cursor]
+    operator fun get(index: Int) = items[index]
+
+    fun reset() {
+        count = 1
+        cursor = 0
+        focus = Item.PULSE
+    }
+
+    fun found(gear: Int = 0, relic: Int = 0) {
+        for (i in Item.entries.indices) {
+            val item = Item.entries[i]
+            if (item.gear == gear && item.relic == relic) {
+                focus = item
+                return
+            }
+        }
+    }
+
+    // Rebuild only on pause. Store the item itself across pauses so adding
+    // an earlier row never changes what the player was reading.
+    fun refresh(gear: Int, owned: Int) {
+        count = 0
+        cursor = 0
+        for (i in Item.entries.indices) {
+            val item = Item.entries[i]
+            if (gear and item.gear != item.gear || owned and item.relic != item.relic) continue
+            if (item == focus) cursor = count
+            items[count++] = item
+        }
+    }
+
+    fun move(step: Int) {
+        cursor = (cursor+step+count)%count
+        focus = current
+    }
+}
+
+private const val ROWS = 8
+private const val DETAIL = 219
+
+internal fun Astralia.drawInventory(r: RenderContext) {
+    val inv = inventory
+    val item = inv.current
+    val first = (inv.cursor-3).coerceIn(0,maxOf(0,inv.count-ROWS))
+    val last = minOf(first+ROWS,inv.count)
+    r.fillRect(131,36,1,166,RULE)
+    r.drawText("ITEM",19,37,VIOLET,1)
+    r.healthNumber(inv.cursor+1,99,37,PALE)
+    r.drawText("/",99,37,VIOLET,1)
+    r.healthNumber(inv.count,if (inv.count >= 10) 117 else 111,37,VIOLET)
+    for (i in first until last) {
+        val row = inv[i]
+        val y = 56+19*(i-first)
+        val active = i == inv.cursor
+        if (active) {
+            r.fillRect(16,y-4,107,15,PANEL)
+            r.fillRect(16,y-4,2,15,MINT)
+        }
+        when {
+            row.beam == selected -> r.star(26,y+3,4,GOLD)
+            row.gear != 0 -> r.drawText(Gear.letter(row.gear),24,y,if (active) MINT else VIOLET,1)
+            else -> r.fillRect(25,y+2,3,3,if (row.beam >= 0) GOLD else PINK)
+        }
+        r.drawText(row.label,36,y,if (active) MINT else PALE,1)
+    }
+    if (first > 0) r.drawTriangle(64,49,68,46,72,49,VIOLET)
+    if (last < inv.count) r.drawTriangle(64,201,68,204,72,201,VIOLET)
+    if (inv.count == 1) {
+        r.drawText("NEW GEAR WILL",21,83,VIOLET,1)
+        r.drawText("APPEAR HERE.",21,96,VIOLET,1)
+    }
+
+    val tint = when {
+        item.beam >= 0 -> GOLD
+        item.relic != 0 -> PINK
+        else -> MINT
+    }
+    r.itemIcon(item,DETAIL,64,tint)
+    r.drawText(item.label,DETAIL-item.label.length*6,94,PALE,2)
+    val kind = when {
+        item.beam == selected -> "EQUIPPED BEAM"
+        item.beam >= 0 -> "BEAM"
+        item.relic != 0 -> "PASSIVE RELIC"
+        item == Item.WARD && ward > 0 -> "RECHARGING"
+        item == Item.WARD -> "SHIELD READY"
+        item == Item.KINETIC || item == Item.RAPID || item == Item.COIL || item == Item.HALO -> "PASSIVE GEAR"
+        else -> "GEAR"
+    }
+    r.drawText(kind,DETAIL-kind.length*3,118,tint,1)
+    describe(r,item)
+    if (inv.count > 1) {
+        r.drawTriangle(19,221,23,217,27,221,VIOLET)
+        r.drawTriangle(19,223,23,227,27,223,VIOLET)
+        r.drawText("BROWSE",33,218,PALE,1)
+    }
+    if (item.beam >= 0 && item.beam != selected) {
+        r.key(if (keyboardHints) "SPACE" else "A",if (keyboardHints) 101 else 125,218,GOLD)
+        r.drawText("EQUIP",142,218,GOLD,1)
+    }
+    r.key(if (keyboardHints) "ENTER" else "START",221,218,VIOLET)
+    r.drawText("RESUME",264,218,PALE,1)
+}
+
+// The console font is six pixels wide. Each line has room for 27 letters.
+// Keep the instructions as literals, including alternative keyboard bindings.
+private fun RenderContext.lines(a: String, b: String, c: String = "", d: String = "") {
+    drawText(a,DETAIL-a.length*3,139,PALE,1)
+    drawText(b,DETAIL-b.length*3,154,PALE,1)
+    if (c.isNotEmpty()) drawText(c,DETAIL-c.length*3,169,PALE,1)
+    if (d.isNotEmpty()) drawText(d,DETAIL-d.length*3,184,PALE,1)
+}
+
+private fun Astralia.describe(r: RenderContext, item: Item) {
+    val keys = keyboardHints
+    when (item) {
+        Item.PULSE -> r.lines("YOUR STARTING BEAM.",
+            if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
+            if (keys) "HOLD E TO AIM IN PLACE." else "HOLD R TO AIM IN PLACE.",
+            if (keys) "PRESS I FOR PULSE." else "C-DOWN RETURNS TO PULSE.")
+        Item.ECHO -> r.lines("BOUNCES OFF A WALL ONCE.",
+            "A BOUNCE TRIPLES DAMAGE.", "OPENS THE MOON ARCHIVE.")
+        Item.PRISM -> r.lines("SHOTS DEAL DOUBLE DAMAGE.",
+            if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
+            "OPENS SPORE HOLLOW.")
+        Item.ORBIT -> r.lines("FIRES THREE SHOTS AT ONCE.",
+            if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
+            "OPENS RIME CHOIR.")
+        Item.BOOSTER -> r.lines(if (keys) "HOLD SHIFT WHILE MOVING." else "HOLD Z WHILE MOVING.",
+            "TAP DOWN AT FULL SPEED.",
+            "JUMP OR MOVE WHILE GOLD.",
+            if (keys) "AIM AND TAP E TO BURST." else "AIM AND TAP R TO BURST.")
+        Item.SLIDE -> r.lines("MOVE AND TAP DOWN TO", "SLIDE UNDER LOW GATES.",
+            "KEEP MOVING TO CRAWL OUT.", "FULL BOOST STORES A BURST.")
+        Item.JETS, Item.PINION -> r.lines("ADDS ONE MIDAIR JUMP.",
+            if (keys) "RELEASE SPACE AND PRESS" else "RELEASE A AND PRESS",
+            "IT AGAIN IN THE AIR.",
+            if (body.airJumps == 2) "YOU CAN NOW TRIPLE JUMP." else "LAND TO RESET YOUR JUMP.")
+        Item.BREAKER -> r.lines("SHATTERS GOLD CRACKS.",
+            "HIT THE WALL AT FULL", "BOOST OR LAUNCH A BURST", "STRAIGHT INTO IT.")
+        Item.COIL -> r.lines("STORED BURSTS LAST", "6 SECONDS INSTEAD OF 3.5.",
+            "TAP DOWN AT FULL SPEED", "TO STORE ONE.")
+        Item.KINETIC -> r.lines("BOOST CHARGES TWICE AS", "FAST. BOOST AND BURST",
+            "HITS DEAL 8 DAMAGE", "INSTEAD OF 5.")
+        Item.RAPID -> r.lines("ALL BEAMS FIRE FASTER.",
+            if (keys) "HOLD K TO KEEP FIRING." else "HOLD B TO KEEP FIRING.")
+        Item.WARD -> r.lines("BLOCKS ONE HIT, THEN", "RECHARGES IN 8 SECONDS.",
+            "THE MINT BAR BY YOUR", "BEAM MEANS IT IS READY.")
+        Item.HALO -> r.lines("JUMP WHILE MOVING TO", "SPIN AWAY ENEMY SHOTS.",
+            "AIMING OR FIRING ENDS", "THE SPIN.")
+        Item.LANCE -> r.lines(if (keys) "HOLD E UNTIL THE RETICLE" else "HOLD R UNTIL THE RETICLE",
+            if (keys) "TURNS GOLD. PRESS K" else "TURNS GOLD. PRESS B",
+            "TO ADD 5 DAMAGE TO", "THE CENTER SHOT.")
+        Item.PLUME -> r.lines("OPENS THE PATHS INTO", "TIDAL VAULT AND", "CINDER WOOD.")
+        Item.BLOOM -> r.lines("WHILE YOU ARE HURT,", "EVERY ENEMY YOU DEFEAT", "DROPS A HEART.")
+        Item.FROST -> r.lines("ENEMY SHOTS MOVE", "A QUARTER SLOWER.", "ALWAYS ACTIVE.")
+    }
+}

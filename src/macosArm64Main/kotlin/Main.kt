@@ -29,7 +29,7 @@ fun main(args: Array<String>) {
     val smoke = "--smoke" in args
     val garden = "--garden" in args
     val title = if (garden) "Astralia • Garden" else "Astralia"
-    fun game() = MacControls(if (garden) MainGame() else Astralia())
+    fun game() = MacControls(if (garden) MainGame() else Astralia(keyboardHints = true))
     createGameContext(title = title, width = 320, height = 240) {
         if (smoke) {
             // Drive the adapter directly so failures propagate to the test process.

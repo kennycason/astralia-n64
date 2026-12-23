@@ -42,9 +42,13 @@ internal fun Astralia.doorHint(c: Chunk): String {
     }
 }
 
+internal val Chunk.eastTower get() = room == 0 && kind == Place.GROVE && exits and Way.E == 0
+
 internal fun Chunk.placeName() = when {
     vault -> Doors.vaults[zone]
     interior -> Doors.courts[zone]
+    room == 0 && kind == Place.CITY -> "BELL COURT"
+    eastTower -> "EAST TOWER"
     feature -> when (zone) {
         0 -> "LANTERN WALK"
         1 -> "TIDE STAIRS"

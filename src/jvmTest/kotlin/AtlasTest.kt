@@ -1,5 +1,7 @@
 package game.astralia
 
+import com.kengine.input.InputButton
+import com.kengine.input.InputState
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -7,6 +9,8 @@ class AtlasTest {
     @Test fun movementCannotCrossSealedEdgesOrTheRim() {
         val a = Atlas()
         val body = Runner(a).apply { gear = Gear.BOOSTER }
+        val aim = Aim()
+        val pad = InputState()
         val random = kotlin.random.Random(180)
         for (seed in listOf(1, 43, 873, 4019, 9999)) {
             a.generate(seed)
@@ -20,8 +24,13 @@ class AtlasTest {
                         val jump = random.nextBoolean()
                         val down = random.nextInt(4) == 0
                         val up = !down && random.nextBoolean()
+                        pad.set(InputButton.UP,up)
+                        pad.set(InputButton.LEFT,dir < 0)
+                        pad.set(InputButton.RIGHT,dir > 0)
+                        aim.pointBurst(pad,body.grounded)
                         repeat(random.nextInt(5,60)) { tick ->
-                            body.step(dir,true,down,jump && tick == 0,jump,down,keys != 0,up=up)
+                            body.step(dir,true,down,jump && tick == 0,jump,down,
+                                launch=if (tick == 0 && !jump && body.bank > 0) aim else null)
                             val here = a.cell(body.x,body.y)
                             if (old !== here) {
                                 val side = when (here.id-old.id) {
@@ -50,32 +59,76 @@ class AtlasTest {
 
     @Test fun enterFromBothSidesAndPassEveryObstacle() {
         val a = Atlas()
-        val player = Runner(a).apply { gear = gear or Gear.SLIDE }
+        val player = Runner(a)
         val used = BooleanArray(12*2)
+        var plinths = 0
+        var spires = 0
         for (seed in 1..16) {
             a.generate(seed)
             a.unlock(31)
             for (c in a.cells) {
-                if (c.zone < 0 || c.lair >= 0 || c.exits and Way.N != 0 || c.room >= 0) continue
+                if (c.zone < 0 || c.lair >= 0 || c.exits and Way.N != 0) continue
+                val rocks = c.blocks.take(c.count).filter { it.shape == WorldArt.ROCK }
+                if (c.room >= 0 && rocks.isEmpty()) continue
+                if (rocks.size == 2) {
+                    if (rocks[0].left == rocks[1].left) spires++ else plinths++
+                }
+                val tunnel = (0 until c.count).any { c.blocks[it].shape == WorldArt.TUNNEL }
+                player.gear = if (tunnel) Gear.SLIDE else 0
                 for (sign in intArrayOf(1,-1)) {
                     val entrance = if (sign > 0) Way.W else Way.E
                     if (c.exits and entrance == 0) continue
                     used[c.variant*2 + if (sign > 0) 0 else 1] = true
-                    val rock = (0 until c.count).any { c.blocks[it].shape == WorldArt.ROCK }
-                    val tunnel = (0 until c.count).any { c.blocks[it].shape == WorldArt.TUNNEL }
                     val x = c.x + if (sign > 0) 8 else 312
                     player.reset(x,c.y+16)
-                    for (t in 0..155) {
-                        player.step(sign,false,tunnel && t==47,rock && t==39,rock,false)
-                        if ((player.x-x)*sign >= 201) break
+                    val distance = if (rocks.size == 2) 270 else 201
+                    for (t in 0..220) {
+                        val jump = player.grounded && rocks.any {
+                            val gap = if (sign > 0) it.left-player.x else player.x-it.right
+                            it.top > player.y && gap in 0..30
+                        }
+                        player.step(sign,false,tunnel && t==47,jump,true,false)
+                        if ((player.x-x)*sign >= distance) break
                     }
-                    check((player.x-x)*sign >= 201 && player.y >= c.y+16) {
+                    check((player.x-x)*sign >= distance && player.y >= c.y+16) {
                         "seed $seed, variant ${c.variant}, side $sign, cell ${c.id}, local ${player.x-c.x} ${player.y-c.y}"
                     }
                 }
             }
         }
         assertTrue(used.all { it })
+        assertTrue(spires > 0 && plinths > 0)
+    }
+
+    @Test fun roomShapesStayVariedAndStableAfterClearingTheMap() {
+        val a = Atlas()
+        fun interior(c: Chunk) = c.blocks.take(c.count)
+            .filter { it.shape != WorldArt.WALL && it.bottom-c.y in 1..223 }
+            .sortedWith(compareBy({ it.bottom }, { it.left }))
+            .map { listOf(it.left-c.x,it.bottom-c.y,it.width,it.height) }
+        for (seed in listOf(0,1,0x1af142,0x154fed,Atlas.MAX_SEED)) {
+            a.generate(seed)
+            a.unlock(31)
+            val rooms = a.cells.filter { it.zone >= 0 && it.lair < 0 }
+            val before = rooms.map(::interior)
+            // Count only distinct collision layouts, ignoring scenery, exits
+            // and enemies. The original halls produced about 50 per world.
+            val count = before.distinct().size
+            check(count >= 80) { "Only $count layouts in seed $seed" }
+            println("Seed $seed, $count distinct layouts in ${rooms.size} non-boss screens")
+            for (c in rooms) {
+                c.enemy = false
+                c.shrine = false
+                c.item = 0
+                c.cache = false
+                c.chart = false
+                c.shard = false
+            }
+            a.unlock(31)
+            for ((i,c) in rooms.withIndex()) {
+                check(before[i] == interior(c)) { "Terrain shifted in seed $seed, cell ${c.id}" }
+            }
+        }
     }
 
     @Test fun sampledSeedsHaveReciprocalLinksAndBothProgressionOrders() {
@@ -83,6 +136,7 @@ class AtlasTest {
         val steps = intArrayOf(-1, 1, -Atlas.COLS, Atlas.COLS)
         val queue = IntArray(atlas.cells.size)
         val seen = BooleanArray(queue.size)
+        val patrols = IntArray(Atlas.ZONES)
         var small = queue.size
         var large = 0
         for (i in 0..10_000) {
@@ -92,13 +146,44 @@ class AtlasTest {
                 else -> i * 0x61c887 and Atlas.MAX_SEED
             }
             atlas.generate(seed)
+            val lantern = atlas.cells[atlas.lairs[0]]
+            check(lantern.row == atlas.cells[atlas.start].row+2)
+            var approach = atlas.start
+            for (step in intArrayOf(1,1,1,Atlas.COLS,-1,Atlas.COLS)) {
+                val c = atlas.cells[approach]
+                check(c.lair < 0 && !c.underpass && (!c.enemy || !c.sentry))
+                val side = when (step) { 1 -> Way.E; -1 -> Way.W; else -> Way.N }
+                check(c.exits and side != 0)
+                approach += step
+            }
+            check(approach < lantern.id && atlas.cells[lantern.id-1].feature)
+            for (id in approach until lantern.id) check(atlas.cells[id].exits and Way.E != 0)
+            patrols.fill(0)
             for (c in atlas.cells) {
+                val kind = c.medium
+                if (kind != null) {
+                    check(kind.ordinal == c.zone && c.enemy && !c.sentry && !c.mutation)
+                    check(c.room != atlas.cells[atlas.lairs[c.zone]].room && c.lair < 0)
+                    check(!c.feature && !c.underpass && c.kind != Place.CHIMNEY && c.kind != Place.WORKS)
+                    check(c.zone != 0 || !c.interior || c.vault)
+                    check(c.door < 0 && !c.chart && !c.shard && !c.cache && !c.shrine && c.item == 0)
+                    check(c.links and (Way.W or Way.E) != 0)
+                    if (c.col > 0) check(atlas.cells[c.id-1].medium == null)
+                    if (c.links and Way.N != 0) check(atlas.cells[c.id+Atlas.COLS].medium == null)
+                    for (j in 0 until c.count) {
+                        val b = c.blocks[j]
+                        check(b.oneWay || b.left >= c.x+304 || b.right <= c.x+16 ||
+                            b.top <= c.y+16 || b.bottom >= c.y+224)
+                    }
+                    patrols[c.zone]++
+                }
                 if (c.cracks and Way.E != 0) {
                     val east = atlas.cells[c.id+1]
                     check(c.zone == east.zone && c.zone >= 0 && !c.boss && !east.boss)
                     check(east.cracks and Way.W != 0 && c.links and Way.E == 0)
                 }
             }
+            check(patrols.all { it in 1..3 }) { "Missing patrol in seed $seed" }
             for (z in 0 until Atlas.ZONES) check(atlas.cells.count { it.zone == z && it.shrine && !it.enemy && !it.boss } == 1)
             for (id in atlas.lairs) {
                 val c = atlas.cells[id]

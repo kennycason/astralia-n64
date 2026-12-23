@@ -35,7 +35,7 @@ internal class CavernCamera {
         }
         // Allow enough of the adjacent stone to frame the cavern. Ease toward
         // the column center *before* reaching the narrow part of a vertical exit.
-        val x = frameX(c,wantedX)
+        val x = if (g.inBattle) wantedX.coerceIn(g.target.x+160,g.target.x+480) else frameX(c,wantedX)
         val above = p.y-c.y > 144 && c.exits and Way.N != 0
         val below = p.y-c.y < 96 && c.exits and Way.S != 0
         val tx = if (above || below) {

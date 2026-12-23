@@ -26,22 +26,26 @@ internal fun drawShapes(world: Atlas, file: File) {
     g.fillRect(0,0,image.width,image.height)
     label("Astralia   /   Passage study",42,53,29,bright)
     label("SEED  ${world.seed.toString(16).uppercase().padStart(6,'0')}",970,51,16,mint)
-    val names = arrayOf("Signal Shaft","Dynamo lift","Slide tunnel","Ghost City","Hive galleries","Rock shelf")
+    val names = arrayOf("Bell Court","Hourglass shaft","Twin plinths","Ghost City","Hive galleries","Dynamo lift")
     val used = mutableSetOf<Int>()
     for (i in names.indices) {
         val c = world.cells.filter { cell ->
             cell.zone >= 0 && cell.lair < 0 && cell.col in 1 until Atlas.COLS-1 &&
             cell.row in 1 until Atlas.ROWS-1 && when(i) {
-                0 -> cell.kind == Place.CHIMNEY
-                1 -> cell.kind == Place.WORKS && cell.room >= 0 && cell.lift >= 0
-                2 -> (0 until cell.count).any { cell.blocks[it].shape == WorldArt.TUNNEL }
-                3 -> cell.kind == Place.CITY
-                4 -> cell.kind == Place.HIVE
-                else -> (0 until cell.count).any { cell.blocks[it].shape == WorldArt.ROCK }
+                0 -> cell.room == 0 && cell.kind == Place.CITY && cell.exits and Way.N != 0
+                1 -> cell.exits and Way.N != 0 && cell.kind == Place.PASSAGE &&
+                    (0 until cell.count).any { cell.blocks[it].shape == WorldArt.CRAG }
+                2 -> (0 until cell.count).count {
+                    cell.blocks[it].shape == WorldArt.ROCK && cell.blocks[it].bottom == cell.y+16
+                } == 2
+                3 -> cell.kind == Place.CITY && cell.zone == 3 && !cell.interior
+                4 -> cell.kind == Place.HIVE && !cell.interior
+                else -> cell.kind == Place.WORKS && cell.room >= 0 && cell.lift >= 0
             }
         }.maxByOrNull { cell ->
             (if (cell.zone in used) 0 else 10) + (if (cell.zone == i) 2 else 0) +
-                (if (cell.exits.countOneBits() > 1) 1 else 0)
+                (if (cell.exits.countOneBits() > 1) 1 else 0) +
+                (if (cell.exits and Way.N != 0 && cell.exits and Way.S != 0) 2 else 0)
         }
         val caption = if (c != null) names[i] else "Passage"
         val focus = c ?: world.cells.first { it.zone == i && it.lair < 0 }

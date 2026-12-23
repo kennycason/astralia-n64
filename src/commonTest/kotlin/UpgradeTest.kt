@@ -65,11 +65,99 @@ class UpgradeTest {
         }
     }
 
+    @Test fun airPickupsAnnounceTheMoveAndHowToUseIt() {
+        val r = RenderContext(512)
+        for (keys in listOf(false,true)) {
+            val g = Astralia(keyboardHints=keys).apply { begin(1) }
+            assertEquals(0,g.body.airJumps)
+            for (item in listOf(Gear.JETS,Gear.PINION)) {
+                g.take(item)
+                r.beginFrame(320,240,!keys)
+                g.draw(r)
+                val labels = (0 until r.commandCount).map { r.commandText(it) }
+                assertTrue((if (item == Gear.JETS) "JET WINGS ACQUIRED" else "PINION ACQUIRED") in labels)
+                assertTrue((if (item == Gear.JETS) "DOUBLE JUMP" else "TRIPLE JUMP") in labels)
+                assertTrue((if (keys) "PRESS SPACE AGAIN IN THE AIR" else "PRESS A AGAIN IN THE AIR") in labels)
+                assertEquals(0,r.droppedCommandCount)
+                repeat(210) { g.update(idle) }
+                assertEquals(0,g.jumpNotice)
+            }
+        }
+    }
+
+    private fun storedBurst(): Astralia {
+        val g = Astralia().apply { begin(1) }
+        g.body.gear = Gear.BOOSTER
+        val run = InputState().apply { set(InputButton.RIGHT); set(InputButton.Z) }
+        repeat(95) { g.update(run) }
+        g.update(InputState().apply { set(InputButton.DOWN) })
+        assertEquals(210,g.body.bank)
+        return g
+    }
+
+    @Test fun jumpAndSteerWithAStoredBurstThenLaunchAlongTheStick() {
+        val g = storedBurst()
+        val pad = InputState().apply { set(InputButton.A); set(InputButton.LEFT) }
+        g.update(pad)
+        assertTrue(g.body.jumped)
+        repeat(10) { g.update(pad) }
+        assertFalse(g.body.grounded)
+        assertEquals(0,g.body.burst)
+        assertEquals(199,g.body.bank)
+        pad.reset()
+        pad.setLeftStick(800,600)
+        g.update(pad)
+        assertEquals(204,g.burstAim.x)
+        assertEquals(153,g.burstAim.y)
+        pad.set(InputButton.R)
+        g.update(pad)
+        assertEquals(0,g.body.bank)
+        assertEquals(25,g.body.burst)
+        assertEquals(2040,g.body.vx)
+        assertEquals(1530,g.body.vy)
+        assertFalse(g.aim.planted)
+    }
+
+    @Test fun neutralShoulderStillAimsAndDownwardBurstsNeedAir() {
+        val g = storedBurst()
+        g.body.gear = g.gear or Gear.LANCE
+        val pad = InputState().apply { set(InputButton.R); setLeftStick(50,-60) }
+        g.update(pad)
+        pad.setLeftStick(-1000,0)
+        repeat(Bolt.CHARGE) { g.update(pad) }
+        assertTrue(g.aim.planted && g.body.bank > 0)
+        assertEquals(-256,g.aim.x)
+        assertEquals(Bolt.CHARGE,g.chargeTicks)
+        pad.reset()
+        pad.set(InputButton.DOWN)
+        g.update(pad)
+        pad.set(InputButton.R)
+        g.update(pad)
+        assertTrue(g.body.bank > 0)
+        repeat(15) { g.update(jump) }
+        g.update(pad)
+        assertEquals(-2560,g.body.vy)
+        assertEquals(0,g.body.vx)
+        assertEquals(0,g.body.bank)
+    }
+
+    @Test fun storingAgainRefreshesTheWholeCoilCharge() {
+        val g = Astralia().apply { begin(1) }
+        g.body.gear = Gear.BOOSTER or Gear.COIL
+        val run = InputState().apply { set(InputButton.RIGHT); set(InputButton.Z) }
+        val down = InputState().apply { set(InputButton.DOWN) }
+        repeat(2) {
+            repeat(82) { g.update(run) }
+            g.update(down)
+            assertEquals(360,g.body.bank)
+        }
+    }
+
     @Test fun neitherBoostNorStoredBurstBreaksAGoldWallWithoutBreaker() {
         val g = Astralia()
         val run = InputState().apply { set(InputButton.RIGHT); set(InputButton.Z) }
         val down = InputState().apply { set(InputButton.DOWN) }
-        val launch = InputState().apply { set(InputButton.RIGHT); set(InputButton.A) }
+        val launch = InputState().apply { set(InputButton.RIGHT); set(InputButton.R) }
         for (burst in listOf(false,true)) for (learned in listOf(false,true)) {
             g.begin(0x1af142)
             g.take(Gear.BOOSTER)

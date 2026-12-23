@@ -15,10 +15,10 @@ class AstraliaReplay : PortableGame {
         private const val SIGNAL = 940
         private const val FORGE = 204
         private const val VISIT = 150
-        private const val TOUR = VISIT*Atlas.ZONES
-        private const val INTRO = 820
-        private const val BATTLE = 545
-        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE
+        private const val TOUR = VISIT*Atlas.ZONES*2
+        private const val INTRO = 2220
+        private const val BATTLE = 850
+        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + Finale.REST + 90
     }
     internal val game = Astralia(true)
     private val order = intArrayOf(1,4,2,5,3)
@@ -30,6 +30,14 @@ class AstraliaReplay : PortableGame {
     private fun fire() {
         if (!game.inBattle) return
         val p = game.fight
+        val z = game.target.zone
+        val beat = (p.time-1)%180
+        // Walk out of a locked column, alternating between two firing spots.
+        if ((z == 0 || z == 1 || z == 4) && p.laser.vertical && p.laser.remaining > Laser.LIVE+17) {
+            val right = (p.time-1)/180%2 == 0
+            pad.set(if (right) InputButton.RIGHT else InputButton.LEFT)
+            return
+        }
         val part = if (game.hydraBattle) p.hydra.firstLiving() else Hydra.CORE
         val x = (if (part == Hydra.CORE) p.x else p.hydra.x[part]) - game.body.x
         val y = (if (part == Hydra.CORE) p.y else p.hydra.y[part]) - game.palm
@@ -37,6 +45,9 @@ class AstraliaReplay : PortableGame {
         pad.setLeftStick(1000*x/length,1000*y/length)
         pad.set(InputButton.B)
         pad.set(InputButton.R)
+        // Clear low attacks without dropping aim.
+        if (z == 0 && !p.laser.vertical && p.laser.remaining in 1..Laser.LIVE+20 ||
+            z == 2 && beat in 40..88) pad.set(InputButton.A)
     }
 
     private var side = -1
@@ -82,7 +93,7 @@ class AstraliaReplay : PortableGame {
         if (t == 155 && game.world.seed != 0x1af142 ||
             t == 661 && game.selected != Relic.ECHO ||
             t == 850 && (!game.confirming || game.leaveFocus) ||
-            t == 933 && (game.map || game.title || game.selected != Relic.ECHO)) failed = true
+            t == 933 && (game.paused || game.title || game.selected != Relic.ECHO)) failed = true
     }
 
     // From a fresh start, collect the booster, run west, enter the
@@ -116,7 +127,7 @@ class AstraliaReplay : PortableGame {
         game.update(pad)
         if (t == COURT-1 && game.body.airJumps != 1) failed = true
         if (t == 395 && !game.nearDoor || t == 499 && !game.here.interior ||
-            t == 1005 && (game.charts != 1 || !game.body.hasSlide) || t == 1080 && (!game.map || game.interiorMap)) failed = true
+            t == 1005 && (game.charts != 1 || !game.body.hasSlide) || t == 1080 && game.pausePage != PausePage.SURFACE) failed = true
     }
 
     // Keep the learned move, skip travel to a solid gate, then use real
@@ -165,13 +176,27 @@ class AstraliaReplay : PortableGame {
     }
 
     private fun tour(t: Int) {
-        val zone = t/VISIT
+        val stop = t/VISIT
+        val zone = stop%Atlas.ZONES
+        val medium = stop >= Atlas.ZONES
         val elapsed = t%VISIT
         if (elapsed == 0) {
-            val c = game.world.cells.first { it.zone == zone && it.mutation && it.enemy }
-            place(c,c.x+80,c.y+16)
+            val c = game.world.cells.first { it.zone == zone && it.enemy &&
+                (if (medium) it.medium != null else it.mutation) }
+            val right = medium && (zone == 0 || zone == 5)
+            place(c,c.x+if (right) 220 else 90,c.y+16)
+        }
+        if (medium) {
+            when (game.here.medium) {
+                MediumEnemy.PETAL_MANTIS, MediumEnemy.KILN_CRAB ->
+                    pad.set(InputButton.A,elapsed in 68..112)
+                MediumEnemy.CHAIN_REAPER, MediumEnemy.BRIAR_MAW, MediumEnemy.FROST_OWL ->
+                    pad.set(if (zone == 5) InputButton.LEFT else InputButton.RIGHT,elapsed in 56..84)
+                else -> Unit
+            }
         }
         game.update(pad)
+        if (medium && (game.here.medium == null || game.here.zone != zone)) failed = true
     }
 
     override fun update(input: InputState) {
@@ -197,17 +222,24 @@ class AstraliaReplay : PortableGame {
         if (t == 0) game.begin(1)
         if (t < INTRO) {
             pad.set(InputButton.RIGHT,t in 20..76 || t in 150..239 || t in 258..283)
-            pad.set(InputButton.A,t in 30..104 || t == 115 || t in 258..283)
+            pad.set(InputButton.A,t in 30..104 || t == 115 || t in 248..257)
+            pad.set(InputButton.R,t == 258)
             pad.set(InputButton.DOWN,t == 115 || t == 240)
             pad.set(InputButton.Z,t in 150..239)
-            if (t in 296..624) fire()
-            pad.set(InputButton.START,t == 630 || t == 760)
+            if (t in 284..2019 && game.owned == 0) {
+                if (game.inBattle) fire() else game.followLanternRoute(pad,t)
+            }
+            pad.set(InputButton.START,t == 2030 || t == 2160)
+            if (t == 2060) pad.set(InputButton.L)
+            if (t == 2110) pad.set(InputButton.UP)
             game.update(pad)
             if (t == 108 && !game.body.hasBooster || t == 238 && !game.body.boosted ||
-                t == 247 && game.body.bank == 0 || t == 264 && game.body.burst == 0 ||
-                t == 288 && !game.inBattle || t == 628 && game.owned != Relic.PLUME ||
-                t == 700 && !game.map) failed = true
-        } else {
+                t == 253 && (game.body.bank == 0 || game.body.grounded) || t == 264 && game.body.burst == 0 ||
+                t == 288 && game.inBattle || t == 1400 && !game.inBattle ||
+                t == 2028 && game.owned != Relic.PLUME ||
+                t == 2100 && (game.pausePage != PausePage.INVENTORY || game.inventory.current != Item.PLUME) ||
+                t == 2140 && game.inventory.current != Item.BOOSTER) failed = true
+        } else if (t < INTRO+5*BATTLE) {
             val z = order[(t-INTRO)/BATTLE]
             val elapsed = (t-INTRO)%BATTLE
             val lair = game.world.cells[game.world.lairs[z]]
@@ -218,9 +250,12 @@ class AstraliaReplay : PortableGame {
                 game.cameraY = lair.y+102
             }
             if (elapsed == 1 && game.selected == Relic.ORBIT) pad.set(InputButton.C_LEFT)
-            if (elapsed >= 100) fire()
+            if (elapsed >= 2) fire()
             game.update(pad)
-            if (elapsed == BATTLE-1 && lair.boss || frame == LENGTH-1 && !game.complete) failed = true
+            if (elapsed == BATTLE-1 && lair.boss) failed = true
+        } else {
+            game.update(pad)
+            if (!game.complete || frame == LENGTH-1 && game.endingTick < Finale.REST) failed = true
         }
         frame = (frame+1)%LENGTH
     }
@@ -228,8 +263,22 @@ class AstraliaReplay : PortableGame {
     override fun draw(render: RenderContext) {
         game.draw(render)
         if (render.droppedCommandCount != 0) failed = true
-        if (!game.map || failed) render.drawText(if (failed) "FAIL" else "TRACE",12,52,PALE,1)
+        if (!game.paused || failed) render.drawText(if (failed) "FAIL" else "TRACE",12,52,PALE,1)
     }
     override fun audio(audio: AudioContext) = game.audio(audio)
     override fun cleanup() = game.cleanup()
+}
+
+// The same controller route works without the booster or an extra jump.
+internal fun Astralia.followLanternRoute(pad: InputState, t: Int) {
+    val start = world.cells[world.start]
+    val level = (body.y-start.y)/240
+    val goal = start.centerX+if (level == 0) 3*320 else 2*320
+    if (body.grounded && (level >= 2 || abs(body.x-goal) > 5)) {
+        pad.set(if (level >= 2 || body.x < goal) InputButton.RIGHT else InputButton.LEFT)
+        pad.set(InputButton.Z)
+    } else {
+        pad.set(InputButton.R)
+        pad.set(InputButton.A,t%95 < 87)
+    }
 }

@@ -33,39 +33,62 @@ internal class Patterns {
     var pressure = 0
         private set
     private var center = 0
-    private var rush = 0
+    private var flank = 1
+    var bodyAttack = false
+        private set
+    val laser = Laser()
+    var windup = 0
     var warning = 0
         private set
     var mark = 0
         private set
+    var markY = 0
+        private set
 
-    fun enter(c: Chunk, body: Runner, relics: Int = 0) {
-        for (p in petals) p.life = 0
-        time = 0
+    private fun pressureFor(c: Chunk, relics: Int): Int {
         // Don't punish exploration or heart collection. The later fork
         // learns from victories regardless of which route was taken first.
         val cleared = (relics and 31).countOneBits()
         val depth = when (c.zone) { 0 -> 0; 1,2 -> 1; 4,5 -> 2; else -> 5 }
-        pressure = if (depth == 0) 0 else maxOf(depth,cleared)
-        maximum = if (c.boss) when (c.zone) {
-            0 -> 12
-            1 -> 25+pressure*3
-            2 -> 27+pressure*3
-            4 -> 37+pressure*3
-            5 -> 40+pressure*3
-            else -> Hydra.LIFE
-        } else when {
-            c.sentry -> 4+pressure/2
-            c.mutation -> 2+(pressure+1)/2
-            else -> 1+(pressure+1)/2
+        return if (depth == 0) 0 else maxOf(depth,cleared)
+    }
+
+    fun enemyLife(c: Chunk, relics: Int): Int {
+        val level = pressureFor(c,relics)
+        val medium = c.medium
+        if (medium != null) return medium.life + level
+        return when {
+            c.sentry -> 4+level/2
+            c.mutation -> 2+(level+1)/2
+            else -> 1+(level+1)/2
         }
+    }
+
+    fun enter(c: Chunk, body: Runner, relics: Int = 0) {
+        for (p in petals) p.life = 0
+        time = 0
+        pressure = pressureFor(c,relics)
+        maximum = if (c.boss) when (c.zone) {
+            0 -> 36
+            1 -> 48+pressure*4
+            2 -> 52+pressure*4
+            4 -> 68+pressure*4
+            5 -> 72+pressure*4
+            else -> Hydra.LIFE
+        } else enemyLife(c,relics)
         if (c.boss && c.zone == 3) hydra.reset()
-        center = (body.x+if (body.x < c.x+320) 116 else -116).coerceIn(c.x+156,c.x+484)
+        bodyAttack = false
+        flank = if (body.x < c.x+320) 1 else -1
+        center = if (c.boss && c.zone == 0) body.x+flank*102
+            else (body.x+flank*116).coerceIn(c.x+156,c.x+484)
         x = center
         y = c.y+98
+        mark = 0
+        markY = 0
         warning = 0
-        rush = 0
-        health = maximum
+        laser.clear()
+        windup = 0
+        health = if (c.enemy) maximum-c.wounds else maximum
         flash = 0
     }
 
@@ -101,141 +124,143 @@ internal class Patterns {
         return start + (wave[(i+1) and 31]-start)*(t % ticks)/ticks
     }
 
+    // A beam gets its own dodge window, including when a previous volley is
+    // still in flight on the far side of the hall.
+    fun beam(c: Chunk, vertical: Boolean, at: Int) {
+        for (p in petals) p.life = 0
+        laser.lock(c,vertical,at)
+    }
+
+    private fun lantern(c: Chunk, body: Runner) {
+        // Start in reach of a planted diagonal. After the second volley,
+        // glide down into the path of ordinary horizontal shots.
+        val beat = (time-1)%540
+        val low = minOf(beat-314,490-beat).coerceIn(0,38)
+        if (body.x < c.x+100) flank = 1
+        else if (body.x > c.x+540) flank = -1
+        else if ((body.x-center)*flank > 16) flank = -flank
+        val perch = (body.x+flank*(102+low/2)).coerceIn(c.x+64,c.x+576)
+        center += (perch-center).coerceIn(-2,2)
+        x = center+drift(time,7)/12
+        y = c.y+134-low*2+drift(time,5)/(12+low)
+        // Single shot, low sweep, another volley, then a fixed column.
+        // The two different pauses leave time to land and reorient.
+        when (beat) {
+            in 22..51 -> windup = beat-21
+            52 -> fan(body,0)
+            176 -> beam(c,false,c.y+31)
+            in 266..295 -> windup = beat-265
+            296 -> fan(body,if (secondPhase) 1 else 0)
+            412 -> beam(c,true,body.x)
+        }
+    }
+
     private fun guardian(c: Chunk, body: Runner) {
+        warning = 0
+        windup = 0
+        bodyAttack = false
+        if (c.zone == 0) return lantern(c,body)
         // Track the player across both screens without jumping at the seam.
         val base = c.y
         val advance = (body.x-center).coerceIn(-2,2)
         if (abs(body.x-center) > 110) center = (center+advance).coerceIn(c.x+112,c.x+528)
-        val delay = (if (secondPhase) 44 else 64) - 3*pressure
-        warning = 0
+        val turn = (time-1)/180
+        val beat = (time-1)%180
         when (c.zone) {
-            0 -> {
-                x = center + drift(time,5)/4
-                y = base+98 + drift(time,4)/7
-                if (time > 75 && time%delay == 0) {
-                    val turn = time/delay
-                    for (i in 0..31 step 4) spoke(if (turn%3 == 0) i-turn else i+turn,315)
-                    if (secondPhase) fan(body,0)
-                }
-            }
             1 -> {
-                // The jellyfish rises with its curtain, then sinks to fire.
-                x = center + drift(time,6)/4
-                y = base+112 + drift(time+24,6)/5
-                if (time > 60 && time%delay == 0) fan(body,if (secondPhase) 3 else 2)
-                // Curtains alternate direction. Follow the empty column.
-                if (time%78 == 0) {
-                    val turn = time/78
-                    val gap = turn%5-2
-                    for (i in -4..4) if (i != gap) {
-                        val u = body.x+i*38
-                        if (u in c.x+8..c.x+632) emit(u,base+216,if (turn%2 == 0) 86 else -86,-270-pressure*20)
-                    }
-                    if (secondPhase) for (i in -1..1) emit(body.x+i*46,base+18,0,390)
-                }
+                // Surface, light a fixed geyser lane, then dive away from it.
+                if (beat == 12+24*(turn%2)) beam(c,true,body.x)
+                val side = if (turn%2 == 0) 1 else -1
+                // Exactly half a sine in 180 ticks, so alternating sides meet.
+                x = center + side*drift(beat*4,45)/4
+                y = base+136 - (beat-68).coerceIn(0,36)*2 + (beat-144).coerceAtLeast(0)*2
+                if (beat in 98..127) windup = beat-97
+                if (beat == 128) fan(body,1)
+                if (secondPhase && beat == 148) fan(body,0)
             }
             2 -> {
-                // Telegraph a ground charge, race through the player and leap.
-                val beat = (time-1)%150
+                // Commit to the marked end of the run before lowering the antlers.
                 if (beat == 0) {
-                    rush = if (x >= body.x) -1 else 1
-                    mark = (body.x+rush*92).coerceIn(c.x+50,c.x+590)
+                    val direction = if (x >= body.x) -1 else 1
+                    mark = (body.x+direction*92).coerceIn(c.x+42,c.x+598).coerceIn(x-348,x+348)
                 }
-                if (beat < 38) {
-                    warning = 38-beat
-                    y = base+54
-                } else if (beat < 92) {
-                    x += (mark-x).coerceIn(-6,6)
-                    if (beat%12 == 0) spoke(8,300)
-                    if (secondPhase && beat == 70) {
-                        emit(x,base+25,-670,0)
-                        emit(x,base+25,670,0)
+                y = base+49
+                when {
+                    beat < 46 -> warning = 46-beat
+                    beat < 104 -> {
+                        bodyAttack = x != mark
+                        x += (mark-x).coerceIn(-6,6)
                     }
-                } else {
-                    val u = beat-92
-                    y = base+54 + u*(58-u)/8
-                    x += (center-x).coerceIn(-3,3)
-                    if (beat == 118) {
-                        if (time/150%2 == 0) fan(body,if (secondPhase) 3 else 2)
-                        else for (i in 17..31 step 2) spoke(i,490)
+                    beat < 168 -> {
+                        val u = beat-104
+                        y += u*(64-u)/9
+                        x += (center-x).coerceIn(-3,3)
+                        if (u in 4..33) windup = u-3
+                        if (u == 34) fan(body,if (secondPhase) 1 else 0)
                     }
                 }
             }
             4 -> {
-                // The rooted colony spits arcing spores, then burrows and
-                // emerges near the player. Spores accelerate under gravity.
-                val beat = (time-1)%144
-                if (beat == 0) mark = (body.x+if (body.x < center) 84 else -84).coerceIn(c.x+60,c.x+580)
-                if (beat < 36) {
-                    warning = 36-beat
-                    x += (mark-x).coerceIn(-6,6)
-                    y = base+34
-                } else {
-                    y = base+44+minOf(40,beat-36,144-beat)
-                    if (secondPhase && beat == 80) {
-                        // A quicker aimed follow-up fills the gap below the arches.
-                        fan(body,1)
-                    }
-                    if (beat == 58 || beat == 104) {
-                        for (i in -3..3) emit(x,y,125*i + (body.x-x).coerceIn(-110,110),-abs(i)*24+if (beat == 58) 610 else 455,-15)
-                    }
+                // Drift to a new root and throw one arch. Leave room beneath it.
+                if (beat == 0) mark = (body.x+if (body.x < center) 92 else -92).coerceIn(c.x+60,c.x+580)
+                if (beat < 46) {
+                    warning = 46-beat
+                    x += (mark-x).coerceIn(-4,4)
                 }
+                y = base+83 + drift(time,6)/12
+                if (beat in 43..72) windup = beat-42
+                if (beat == 73) {
+                    val bias = (body.x-x).coerceIn(-145,145)
+                    for (i in -1..1) emit(x,y,bias+176*i,435-abs(i)*45,-13)
+                }
+                if (secondPhase && turn%2 == 0 && beat == 112) beam(c,true,body.x)
             }
             5 -> {
-                // A suspended bell marks a landing, slams and emits ground waves.
-                val beat = (time-1)%148
-                if (beat < 52) {
-                    x += (body.x-x).coerceIn(-3,3)
-                    x = x.coerceIn(c.x+48,c.x+592)
-                    mark = x
-                    y = base+166
-                    warning = 52-beat
-                } else if (beat < 68) y = base+166-(beat-52)*8
-                else {
-                    y = base+46+((beat-96)*3).coerceIn(0,120)
-                    if (beat == 116 && secondPhase) fan(body,2)
-                    if (beat == 68 || secondPhase && beat == 87) {
-                        // Spawn on the rim of the bell. A direct hit on the
-                        // player must not swallow the entire expanding ring.
-                        for (i in (if (beat == 68) 0 else 1)..16 step 2) {
-                            val u = wave[(i+8) and 31]
-                            val v = wave[i]
-                            emit(x+u/10,y+v/10,u*395/256,v*395/256)
-                        }
-                        emit(x+18,base+26,690,0)
-                        emit(x-18,base+26,-690,0)
-                    }
+                // Track briefly, then give the player a full stationary tell.
+                if (beat < 30) x = (x+(body.x-x).coerceIn(-3,3)).coerceIn(c.x+48,c.x+592)
+                mark = x
+                if (beat <= 70) warning = 71-beat
+                bodyAttack = beat in 71..85
+                y = base+166 - (beat-70).coerceIn(0,15)*8 + (beat-115).coerceIn(0,40)*3
+                if (beat == 85) {
+                    emit(x-24,base+26,-630,0)
+                    emit(x+24,base+26,630,0)
                 }
+                // A high resonance can be ducked after jumping the shockwave.
+                if (secondPhase && turn%2 == 0 && beat == 114) beam(c,false,base+51)
             }
             3 -> {
                 x = center + drift(time,8)/18
                 y = base + if (hydra.exposed) 92 + drift(time,5)/7 else 58 + drift(time,7)/35
-                hydra.update(this,body)
+                hydra.update(this,c,body)
             }
         }
     }
 
     fun update(c: Chunk, body: Runner, frost: Boolean) {
         time++
+        laser.step()
         if (flash > 0) flash--
         if (c.boss) {
             guardian(c,body)
         } else if (c.enemy) {
             hunt(c,body)
         }
-        val left = if (c.boss) c.x-160 else c.x+14
-        val right = if (c.boss) c.x+800 else c.x+306
+        val left = c.x+14
+        val right = c.x+if (c.boss) 626 else 306
         for (p in petals) if (p.life > 0) {
             if (frost && time%4 == 0) continue
             p.px += p.dx
             p.py += p.dy
             p.dy += p.gravity
             p.life--
-            if (p.x !in left..right || p.y !in c.y+16..c.y+237) p.life = 0
+            if (p.x !in left..right || p.y !in c.y+16..c.y+(if (c.boss) 224 else 237)) p.life = 0
         }
     }
 
     private fun hunt(c: Chunk, body: Runner) {
+        val medium = c.medium
+        if (medium != null) return patrol(medium,c,body)
         val period = 144-pressure*6 + c.variant%3*6
         val cycle = (time-1)/period
         val beat = (time-1)%period
@@ -306,6 +331,70 @@ internal class Patterns {
         }
     }
 
+    // Medium enemies commit to a single move before they attack.
+    private fun patrol(kind: MediumEnemy, c: Chunk, b: Runner) {
+        val t = (time-1)%kind.cycle
+        val side = if ((time-1)/kind.cycle%2 == 0) 1 else -1
+        val release = kind.cueAt+MediumEnemy.WARNING
+        warning = if (t in kind.cueAt until release) release-t else 0
+        bodyAttack = false
+        x = c.centerX+kind.offset
+        y = c.y+kind.height
+        when (kind) {
+            MediumEnemy.PETAL_MANTIS -> {
+                // The scythes fold back before a single dash across the floor.
+                mark = c.centerX+side*80
+                x = c.centerX+side*((t-release+1).coerceIn(0,32)*5-80)
+                bodyAttack = t in release until release+32
+            }
+            MediumEnemy.BELL_JELLY -> {
+                x += drift(t,6)/5
+                y += drift(t,3)/14
+                if (t == release) for (d in -1..1 step 2)
+                    emit(x+d*18,y-16,d*256,-360,4)
+            }
+            MediumEnemy.KILN_CRAB -> {
+                // Lock both the barrel and the firing lane before the shot.
+                if (t == kind.cueAt) mark = c.x+if (b.x < x) 16 else 304
+                markY = c.y+if (side > 0) 28 else 48
+                if (t == release) {
+                    val d = (mark-x).compareTo(0)
+                    emit(x+26*d,markY,760*d,0)
+                }
+            }
+            MediumEnemy.CHAIN_REAPER -> {
+                // Reel sideways, hold the column still, drop, then winch back.
+                if (t == 0) mark = (b.x-c.centerX).coerceIn(-84,84)+c.centerX
+                x += (mark-c.centerX)*minOf(t,kind.cycle-t,kind.cueAt)/kind.cueAt
+                val drop = minOf((t-release+1)*8,(138-t)*3).coerceIn(0,112)
+                y -= drop
+                bodyAttack = t in release until release+14
+            }
+            MediumEnemy.BRIAR_MAW -> {
+                if (t == kind.cueAt) mark = b.x.coerceIn(c.x+30,c.x+290)
+                // Two thorns spring from the marked roots, with a gap above.
+                if (t == release) for (d in -1..1 step 2)
+                    emit(mark+d*5,c.y+18,d*76,674)
+            }
+            MediumEnemy.FROST_OWL -> {
+                // Perch, sight a single feather, then glide to the other side.
+                val flight = (t+64-kind.cycle).coerceIn(0,64)
+                x = c.centerX+side*(flight*144/64-72)
+                y -= flight*(64-flight)/17
+                if (t == kind.cueAt) {
+                    mark = b.x
+                    markY = b.y+b.height/2
+                }
+                if (t == release) {
+                    val dx = mark-x
+                    val dy = if (dx == 0 && markY == y) -1 else markY-y
+                    val length = maxOf(abs(dx),abs(dy),1)
+                    emit(x,y,830*dx/length,830*dy/length)
+                }
+            }
+        }
+    }
+
     // The crested species have their own silhouettes, patrols and attacks.
     // Each volley evolves on subsequent passes, with no per-tick RNG.
     private fun alternate(c: Chunk, b: Runner, beat: Int, cycle: Int) {
@@ -358,13 +447,13 @@ internal class Patterns {
         }
     }
 
-    fun enemyX(c: Chunk, t: Int) = c.centerX + when {
+    fun enemyX(c: Chunk, t: Int) = c.centerX + (c.medium?.offset ?: when {
         c.mutation -> drift(t+c.variant*9,4)/3
         c.sentry -> drift(t,6)/6
         else -> drift(t,if (c.zone == 2) 3 else 6)/3
-    }
+    })
 
-    fun enemyY(c: Chunk, t: Int) = c.y + if (c.mutation) when (c.zone) {
+    fun enemyY(c: Chunk, t: Int) = c.y + (c.medium?.height ?: if (c.mutation) when (c.zone) {
         0 -> 106+drift(t,6)/10
         2 -> 33+abs(drift(t,3))/4
         4 -> 79+drift(t,4)/5
@@ -377,5 +466,5 @@ internal class Patterns {
         5 -> 138 + drift(t,8)/4
         2 -> 31 + maxOf(0, drift(t,4) / 7)
         else -> 92 + drift(t,5) / 5
-    }
+    })
 }

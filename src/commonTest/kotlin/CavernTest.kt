@@ -211,7 +211,8 @@ class CavernTest {
         val f = Patterns()
         val b = Runner(world)
         for (z in 0..6) {
-            val c = world.cells.first { it.enemy && (if (z == 6) it.sentry else it.zone == z && !it.sentry && !it.mutation) }
+            val c = world.cells.first { it.enemy && it.medium == null &&
+                (if (z == 6) it.sentry else it.zone == z && !it.sentry && !it.mutation) }
             b.reset(c.centerX-48,c.y+16)
             f.enter(c,b)
             var warned = false

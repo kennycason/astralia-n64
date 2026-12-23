@@ -33,6 +33,7 @@ kengineN64 {
         for (i in 0..6) music("pad$i") { source.set(project.file("assets/score/pad$i.wav")) }
         for (i in 0..11) sound("key$i") { source.set(project.file("assets/score/key$i.wav")) }
         for (i in 0..2) sound("drum$i") { source.set(project.file("assets/score/drum$i.wav")) }
+        for (i in 0..5) sound("accent$i") { source.set(project.file("assets/score/accent$i.wav")) }
         spriteSheet("petals") {
             source.set(layout.buildDirectory.file("generated/n64/astralia/petals.png"))
             tileWidth.set(8)

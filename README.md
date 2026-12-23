@@ -22,7 +22,8 @@ To edit the seed, move Down to **Seed**.
 The [N64 entry point](src/n64Main/kotlin/Cartridge.kt) seeds the title rolls
 with libdragon entropy and the cartridge clock when available. On emulators
 without a clock, a cold boot can repeat the first roll. Entering the same
-six digits always recreates the same world, regardless of the clock.
+six digits recreates the same world within a build. Changes to the room
+generator can give that seed a different map in a later build.
 
 | On the Seed row | N64 | Mac keyboard |
 |---|---|---|
@@ -35,10 +36,22 @@ six digits always recreates the same world, regardless of the clock.
 Hold a C-button for repeat. For the map below, use Right to select each digit
 and the shoulders to dial in **1AF142**. Values wrap from FFFFFF to 000000.
 
-**Start pauses or resumes, even while holding Z.** To leave an active run,
-press Start, choose **Return to Title** with Right or Down, and press A.
-The confirmation opens on **Cancel**. Choose **End Run** and press A again
-to discard the run. B backs out and Start resumes play.
+### Pause and inventory
+
+**Start** pauses or resumes, even while holding Z. Pause opens the map
+for your current location. Use **L / R** to move between **Surface**,
+**Interior** and **Inventory**. From the surface, press L once for Inventory.
+On Mac, use **Enter** to pause and **Q / E** to change pages.
+
+Inventory starts with Pulse and shows only what you have collected. It
+highlights your latest pickup. Move up or down to read what each item
+does and how to use it. The gold star marks the equipped beam. Press
+**A** (Space on Mac) on another beam to equip it. Browsing keeps your
+current weapon, and passive effects work automatically.
+
+To leave a run, choose **Return to Title** with Right or Down on either
+map and press A. The confirmation opens on **Cancel**. Choose **End Run**
+and press A again to discard the run. B backs out and Start resumes play.
 
 ## First steps
 
@@ -62,8 +75,14 @@ to discard the run. B backs out and Start resumes play.
    Climb the first shaft inside, then move right for **B**, the Breaker.
    You can now smash gold cracks with a charged run or burst. Find Astra’s
    memory there, or cross the vault to another way outside.
-6. To pursue the guardians, walk east from the start into **The Lantern**.
-   Hold R to stand still, aim at its eye and press B. Release R to dodge.
+6. Head east from the start. Pass the patrol and climb **East Tower** at
+   the big bronze wheel. Double back left through **Bell Court**, climb
+   again, then head right across the rooftops. The lights in **Lantern Walk**
+   lead to **The Lantern**. You can take this route with ordinary jumps
+   straight from the start. Look for **36/36** beside the guardian's name.
+   Face the eye and hold **R + B** to shoot diagonally up. Jump over the
+   floor sweep. When the Lantern dips, release R and keep firing straight
+   ahead. Step out of the marked column before the lines meet.
    Win **Plume** to open both frontiers. The air jumps come from gear.
 7. Explore **Tidal Vault → Spore Hollow** and **Cinder Wood → Rime Choir**
    in either order. Look for **Pinion** inside Undertow and **Kinetic**
@@ -108,11 +127,31 @@ Rays fire from alternating wings. Young hydras track you with a series of shots.
 The sentries with four orbiting blades fire two rings. Move into a new gap
 between volleys.
 
+You can hit regular enemies in adjoining rooms through open passages and
+one-way ledges. Look for a burst of sparks on impact. Wounds carry over
+when you climb into the room. A gold eye marks a sleeping guardian's lair.
+
+### Medium enemies
+
+Each district has one medium species. Look for them in open stretches
+away from the starting climb, shrines and boss rooms. Their health bar
+appears after the first hit. You can always move past them and come back
+to finish the fight. Only the mantis dash and reaper drop hurt on contact.
+
+| District | Enemy | How to dodge |
+|---|---|---|
+| Lotus Dusk | Petal Mantis | Watch the arrows along the floor. Jump when it opens its blades and dashes. |
+| Tidal Vault | Bell Jelly | Two bubbles dip and rise as they drift apart. Stay in the gap or jump over one. |
+| Cinder Wood | Kiln Crab | Watch the raised claw and dotted line. Jump the low shot and duck the high one. |
+| Spore Hollow | Briar Maw | Step off the marked roots before the thorns shoot up. |
+| Rime Choir | Frost Owl | Wait for the dotted sightline, then move away from the crosshair. |
+| Violet Deep | Chain Reaper | Step outside the marked column. Shoot as it reels itself back up. |
+
 ### The six districts
 
 Each district has a second family of enemies. Aim for the golden eye in the
-middle. Area music follows the district, thins out indoors and speeds up
-during a guardian fight. The atlas softens it. Drift returns at the ending.
+middle. Each district has its own instrument and battle theme. The music
+thins out indoors and softens on the atlas. Drift returns at the ending.
 
 | District | Landmark | Hunter |
 |---|---|---|
@@ -127,26 +166,35 @@ during a guardian fight. The atlas softens it. Drift returns at the ending.
 
 | Biome | Guardian | What to watch for | Reward |
 |---|---|---|---|
-| Lotus Dusk | The Lantern | Rotating rings, then aimed shots | Plume opens Tidal Vault and Cinder Wood |
-| Tidal Vault | Tidemother | Falling curtains and fans | Prism doubles shot damage |
-| Spore Hollow | The Mycelium | A moving colony and arcing spores | Bloom makes every defeated enemy drop health while you’re hurt |
-| Cinder Wood | Ash Stag | A marked charge followed by a leap | Orbit fires three shots |
-| Rime Choir | Bell Warden | A tracking slam and floor waves | Frost slows hostile bullets by 25% |
+| Lotus Dusk | The Lantern | Dodge the aimed shots, jump the low sweep and step out of the column | Plume opens Tidal Vault and Cinder Wood |
+| Tidal Vault | Tidemother | Leave the marked column, then watch for the diving fan | Prism doubles shot damage |
+| Spore Hollow | The Mycelium | Slip under the spore arch and out of the marked column | Bloom makes every defeated enemy drop health while you’re hurt |
+| Cinder Wood | Ash Stag | Jump the charge, then dodge the shot at the top of the leap | Orbit fires three shots |
+| Rime Choir | Bell Warden | Evade the slam, jump the shockwave and duck the high beam | Frost slows hostile bullets by 25% |
 | Violet Deep | Iris, Night Hydra | Three independent heads guarding a central eye | The ending |
 
 Victories outside the starting district raise the pressure on the
 remaining routes. Later enemies fire earlier, aimed shots move faster and
 the grace period after a hit falls from 90 ticks to 60. Gear and extra
 hearts never raise the difficulty. The first five guardians change attacks
-at half health. Iris has three
-crowns. Pink fires a fan, mint releases a spiral and gold rains arcing
-shots. Each crown has its own health bar and flashes before its volley.
-Destroy a crown to stop its attack. The last one exposes the eye.
+at half health. The laser's dotted center stays fixed. Its two warning lines
+close in for three quarters of a second before the beam fires for a quarter
+second. You can cross the lines safely while they close. The upper right
+shows which way to dodge. Stray bullets clear when a beam is marked.
+You can pass through a moving guardian safely except during the Ash Stag's
+marked charge and the Bell Warden's downward slam.
 
-Both halves of a 640 × 240
-arena share the same boss, health bar, projectiles and attack timing. You can
-retreat 160 pixels past the ends or 128 pixels above or below the arena.
-A deeper retreat, entering another guardian's arena or dying resets the fight.
+Iris's three crowns take turns. Pink fires a fan, mint marks a laser column
+and gold lobs three arcing shots. Each has a separate health bar. Destroy
+a crown to silence it. The last one exposes the eye. After the final hit,
+Start skips to the closing scene. Press Start there to return to the title.
+
+The numbers beside the guardian's name show current and maximum HP.
+Pink locks seal the outer doors and shafts when you enter. Both halves of
+the 640 × 240 arena stay connected, so you can run the full width without
+resetting the fight. Victory reopens the doors and refills your health.
+If you die, the approach reopens and the guardian is at full health on your
+next visit.
 
 **Progress lasts for this run.** Death returns you to the last defeated guardian
 or the start. You keep equipped weapons, relics, gear, extra hearts, cleared
@@ -156,7 +204,7 @@ same layout with fresh encounters. Powering off clears progress.
 <details>
 <summary>Full map for seed 1AF142 (spoilers)</summary>
 
-<img src="docs/astralia-1AF142.png" width="100%" alt="Seed 1AF142 has 428 screens and 18 shortcuts across the surface, six courts and their vaults."/>
+<img src="docs/astralia-1AF142.png" width="100%" alt="Seed 1AF142 has 411 screens and 15 shortcuts across the surface, six courts and their vaults."/>
 
 </details>
 
@@ -166,6 +214,8 @@ same layout with fresh encounters. Powering off clears progress.
 |---|---|---|
 | Move | D-pad or stick | Arrows or WASD |
 | Run | Hold Z while moving | Shift |
+| Store a Speed Booster burst | Tap Down at full speed | Tap Down or S at full speed |
+| Launch a stored burst | Aim with the stick or D-pad, then tap R | Hold a direction and tap E |
 | Jump, hold for height | A | Space or J |
 | Fire continuously | Hold B | K or B |
 | Plant feet and aim | Hold R, aim with stick or D-pad | Hold E and use arrows |
@@ -176,14 +226,18 @@ same layout with fresh encounters. Powering off clears progress.
 | Crouch | Down while still | Down or S |
 | Drop through a mint platform | Down + A | Down + Space |
 | Enter a door while grounded, with B and R released | Tap Up or flick the stick up | Up or W |
-| Map or resume | Start | Return |
-| Switch atlas pages while paused | C-left or C-right | C or V |
+| Pause or resume | Start | Enter |
+| Change pause page | L / R | Q / E |
+| Swap the two maps directly | C-left or C-right | C or V |
+| Browse inventory | Stick or D-pad up / down | Up / Down |
+| Equip a highlighted beam | A | Space |
 | Choose / back out of a pause menu | A / B | Space / K |
 
 ### Aim and movement
 
 - **Free aim** with B and the stick. Horizontal input also steers the pilgrim.
-- **Plant** by holding R. Aim before shooting and center the stick to keep
+- **Plant** by holding R. With a burst stored, press R with the stick
+  centered and the D-pad released, then aim. Center the stick to keep
   the reticle steady. B fires. Even with Z held, you stay put until you
   release R. In the air you keep your momentum.
 - **Digital aim** uses the eight D-pad directions while planted. R alone
@@ -191,9 +245,11 @@ same layout with fresh encounters. Powering off clears progress.
   button or looking vertically breaks a spin.
 - **Wall jump** by touching a wall in the air, releasing A, then pressing away
   and jumping again within 12 ticks. A wall kick preserves any spare jumps.
-- **Air jump** by releasing A and pressing it again. Jet Wings and Pinion
-  each give one extra jump in either order. Mint chevrons below the health
-  bar count the jumps left. Touch the ground to refill them.
+- **Air jump** by releasing A and pressing it again. You start with one
+  jump and can wall kick immediately. Jet Wings and Pinion each give one
+  extra jump in either order. A winged banner announces double or triple
+  jump. Mint chevrons below the health bar count the jumps left. Touch the
+  ground to refill them.
 - **Slide** after learning it in Star Observatory. Tap Down while walking
   or press toward a low gate and tap Down against it. Hold the direction
   to crawl out. A full speed charge takes priority and stores a burst.
@@ -215,8 +271,16 @@ same layout with fresh encounters. Powering off clears progress.
 | F | Firefly | Tidal Vault | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | Cinder Wood | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
 
-With a gold charge, press **A** with Left, Right, Up or an upward diagonal
-to launch. Both the booster and burst can damage enemies. Gold cracks require
+### Speed Booster
+
+Hold **Z** and run until the mint bar fills and mint streaks appear. Tap
+**Down** on the ground to store the burst. Gold sparks orbit you while the
+gold bar counts down. You can turn, move and jump with **A** while charged.
+Point the stick or D-pad to preview the direction with a gold arrow, then
+tap **R** to launch. The stick follows your exact angle. In the air you
+can also launch downward. On Mac, use **Shift**, **Down**, **Space** and **E**.
+
+Both the booster and burst can damage enemies. Gold cracks require
 Breaker even with Echo or Kinetic. For a running start, back up to the far
 end of the room and hold Z toward the crack. Every mandatory route can be reached without breaking a shortcut.
 
@@ -241,17 +305,19 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   `-Pastralia.stats=true` to show performance counters. The game and replay
   use Kotlin/Native optimization by default. Pass `-Pastralia.optimize=false`
   to compare an unoptimized build.
-- `build/n64/astralia-replay.z64` loops a 7,224-tick diagnostic. It takes
+- `build/n64/astralia-replay.z64` loops an 11,769-tick diagnostic. It takes
   the Speed Booster west to Star Observatory, enters the gatehouse, finds
   Slide and the map, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate
   and slides under it. It then edits the seed, climbs Signal Shaft, picks
   up Echo, opens the confirmation and cancels. It skips travel to collect
-  Breaker, sprints through a gold wall and visits each new hunter.
-  A fresh run collects the
-  booster, stores and launches a burst, fights The Lantern and opens the
-  atlas. It skips travel between the later lairs and fights each guardian
-  with controller inputs, targeting each hydra head before the eye.
+  Breaker, sprints through a gold wall and visits each district's
+  crested hunter and medium enemy.
+  A fresh run collects the booster, stores a burst, jumps, launches with R, climbs
+  East Tower and Bell Court, fights The Lantern and checks the new relic
+  in Inventory. It skips travel between the later lairs and fights each guardian
+  with controller inputs, targeting each hydra head before the eye. It
+  plays through the collapse and sunrise before starting the next lap.
   **FAIL** stays visible if a checkpoint or render budget check fails.
 - `dreamAtlas` exports `docs/astralia-<seed>.png` with every gate open and
   `docs/caves-<seed>.png` with six examples from the same collision data.
@@ -261,8 +327,11 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
 ## Extending the world
 
 [Atlas.kt](src/commonMain/kotlin/Atlas.kt) uses a 39 × 24 surface grid of
-320 × 240 cells. The origin is at the lower left. Each of the six districts places four
-chambers up to four screens wide. Ledges separate the decks in tall chambers.
+320 × 240 cells. The origin is at the lower left. Each district has four
+chambers. The opening chamber spans ten or eleven screens across three
+levels, including the two-screen arena. The others span up to four screens
+across. Each level has a mask of occupied cells. The masks can form stepped
+terraces, twin towers, recessed upper floors or a skybridge over a gap.
 The Hive and Ghost City can rise three levels. Bent tunnels connect them,
 with dead ends or breakable shortcuts branching off the shafts. Each frontier
 has a single crossing. Breaking a wall never bypasses a relic gate.
@@ -274,6 +343,12 @@ door pairs. [Doors.kt](src/commonMain/kotlin/Doors.kt) defines the locks
 and names. [ExplorationTest.kt](src/commonTest/kotlin/ExplorationTest.kt)
 checks both directions, held inputs, map visibility and the render budget.
 
+[Pause.kt](src/commonMain/kotlin/Pause.kt) draws the maps and exit prompt.
+[Inventory.kt](src/commonMain/kotlin/Inventory.kt) builds a list from the
+current gear and relics when play pauses. Its [icons](src/commonMain/kotlin/ItemIcons.kt)
+use screen-space shapes. [InventoryTest.kt](src/commonTest/kotlin/InventoryTest.kt)
+checks navigation, beam selection and text bounds for both control schemes.
+
 The machine halls use two counter-rotating gears and a moving lift with the
 same period. The platform carries the player until a jump or drop.
 
@@ -284,9 +359,13 @@ cell and fill disconnected corners with faceted stone. That keeps the
 cavern visible on the way into a shaft. [Atmosphere.kt](src/commonMain/kotlin/Atmosphere.kt)
 anchors glints, cave drips, swarms and vents to the terrain.
 
-<img src="docs/caves-1AF142.png" width="100%" alt="Six examples from Astralia’s collision data including Signal Shaft, a Dynamo lift, the Hive and Ghost City."/>
+<img src="docs/caves-1AF142.png" width="100%" alt="Six examples from Astralia’s collision data including Bell Court, an hourglass shaft, twin plinths and a Dynamo lift."/>
 
-To add room shapes, extend the variant selection and `terrain` together.
+[RoomShapes.kt](src/commonMain/kotlin/RoomShapes.kt) lays out the ledges
+and rock formations inside each screen. The generator reserves space for
+enemies and pickups before building terrain so that unlocking a frontier
+after clearing a room preserves the layout. To add room shapes, extend the
+variant selection and `terrain` together.
 Budget nine collision blocks per cell. Leave x = 160 clear for normal upward
 routes and keep rises below the 111-pixel single-jump peak. The optional
 Signal Shaft specifically requires wall kicks. Every south exit needs a
@@ -295,7 +374,9 @@ to [AstraliaTest.kt](src/commonTest/kotlin/AstraliaTest.kt) or
 [SignalTest.kt](src/commonTest/kotlin/SignalTest.kt). The JVM
 [atlas tests](src/jvmTest/kotlin/AtlasTest.kt) check reciprocal links,
 both progression orders and pickup landings across 10,001 sampled seeds.
-They sample movement and obstacle traversal separately.
+They sample movement and obstacle traversal separately. On seed `1AF142`
+there are 100 distinct interior layouts in 399 non-boss screens, comparing
+platform and obstacle bounds without the floor, ceiling, walls or scenery.
 
 [Runner.kt](src/commonMain/kotlin/Runner.kt) uses fixed-point motion at 60
 simulation ticks per second. Rendering can run slower. [Patterns.kt](src/commonMain/kotlin/Patterns.kt)
@@ -304,24 +385,31 @@ shares each crown’s coordinates between rendering, collisions and the replay.
 With the N64 runtime's `gc=noop`, reuse buffers for both the frame loop and
 world generation. [CavernTest.kt](src/commonTest/kotlin/CavernTest.kt)
 covers the junction, stationary aim, gear, enemy attacks and the hydra.
+[EncounterTest.kt](src/commonTest/kotlin/EncounterTest.kt) checks shots
+across rooms, guardian timing, laser collisions, music and the ending.
 
 [Features.kt](src/commonMain/kotlin/Features.kt) shares hazard positions
 between the renderer and damage checks. [Hunters.kt](src/commonMain/kotlin/Hunters.kt)
-draws the six additional enemies with triangles and rectangles, leaving
-the mesh bank unchanged. [UpgradeTest.kt](src/commonTest/kotlin/UpgradeTest.kt)
+draws the crested hunters. [MediumEnemy.kt](src/commonMain/kotlin/MediumEnemy.kt)
+defines the medium enemies, their silhouettes and attack cues. Both draw
+with triangles and rectangles, leaving the mesh bank unchanged.
+[MediumEnemyTest.kt](src/commonTest/kotlin/MediumEnemyTest.kt) checks
+dodges with starting equipment, damage across rooms and the draw budget.
+[UpgradeTest.kt](src/commonTest/kotlin/UpgradeTest.kt)
 exercises both air pickup orders, gold walls, lift motion, hazard timing,
 route difficulty, all six scores and the return to Drift.
 
 [Score.kt](src/commonMain/kotlin/Score.kt) sequences six sixteen-bar
-arrangements at 60 ticks per second. Each uses eight written bars followed
-by a variation. Channel zero sustains a chord while the remaining three
+area arrangements and six four-bar guardian themes at 60 ticks per second.
+Each district pairs a different rhythm with a lute, water drop, anvil,
+bass pulse, hollow log or glass bell. Channel zero sustains a chord while the remaining three
 channels share percussion, plucked notes and effects. Run
-`python3 tools/score.py` to regenerate the 597,116-byte PCM bank from
+`python3 tools/score.py` to regenerate the 670,324-byte PCM bank from
 scratch. Keep the number of instruments in sync with `n64.gradle.kts`.
 
 Run `python3 tools/resonance.py` to rebuild the low pickup, doorway and
 signal chords independently of the title music and Garden. Run
-`python3 tools/forge.py` to regenerate the animated GLB, sound cues and
+`python3 tools/forge.py` to regenerate the armored pilgrim GLB, sound cues and
 16-second, 90 BPM synth loop. Pulse sweeps from 180 to 66 Hz with a quiet
 attack. [BakeWorld.kt](src/jvmMain/kotlin/BakeWorld.kt) builds the mesh
 header and a ten-frame projectile sheet. Astralia fills all 64 resident

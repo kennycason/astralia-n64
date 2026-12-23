@@ -7,8 +7,8 @@ import kotlin.math.abs
 internal class Hydra {
     companion object {
         const val CORE = 3
-        const val CROWN_HP = 18
-        const val LIFE = 3*CROWN_HP+26
+        const val CROWN_HP = 24
+        const val LIFE = 3*CROWN_HP+24
     }
 
     val x = IntArray(3)
@@ -18,39 +18,54 @@ internal class Hydra {
     val windup = IntArray(3)
     val exposed get() = hp[0]+hp[1]+hp[2] == 0
 
+    private var singer = -1
+    private var beat = 0
+    private var cycle = 0
+
     fun reset() {
+        singer = -1
+        beat = 0
+        cycle = 0
         hp.fill(CROWN_HP)
         flash.fill(0)
         windup.fill(0)
     }
 
-    fun update(p: Patterns, body: Runner) {
+    fun update(p: Patterns, c: Chunk, body: Runner) {
         val t = p.time
         for (i in 0..2) if (flash[i] > 0) flash[i]--
         if (exposed) {
-            if (t%40 == 0) {
-                // The safe spokes rotate between waves. The last ring of
-                // each group breaks into two faster fans instead.
-                val turn = t/40
-                if (turn%3 == 2) p.fan(body,3)
-                else for (i in 0..31 step 2) if (i%8 != 0) p.spoke(i+turn*3,435)
+            // A fresh downbeat on exposure, even if the last crown fell mid-cast.
+            if (beat in 10..39) p.windup = beat-9
+            if (beat == 40) p.fan(body,1)
+            if (beat == 92) {
+                val vertical = cycle%2 == 0
+                p.beam(c,vertical,if (vertical) body.x else c.y+30)
             }
-            if (t%60 == 30) p.fan(body,1)
+            if (++beat == 176) {
+                beat = 0
+                cycle++
+            }
             return
+        }
+        // One crown takes the lead at a time. A broken crown loses its turn.
+        if (beat == 0) {
+            do { singer = (singer+1)%3 } while (hp[singer] == 0)
+            if (singer == 1) p.beam(c,true,body.x)
         }
         for (i in 0..2) {
             if (hp[i] == 0) continue
-            val beat = (t+166-i*36)%111
-            windup[i] = if (beat >= 108) beat-107 else 0
+            windup[i] = if (i == singer && beat < Laser.WARNING) 30*(beat+1)/Laser.WARNING else 0
             x[i] = p.x + (i-1)*65 + p.drift(t+i*42,5)/16
             y[i] = p.y + (if (i == 1) 91 else 59) + p.drift(t+i*36,4)/20 + windup[i]/3
-            if (beat != 0) continue
+            if (i != singer || beat != Laser.WARNING) continue
             when (i) {
-                0 -> p.fan(body,2,x[i],y[i])
-                1 -> for (j in 0..31 step 3) p.spoke(j+t/11,315,x[i],y[i])
-                2 -> for (j in -3..3) p.emit(x[i],y[i],j*109+(body.x-x[i]).coerceIn(-130,130),326-abs(j)*40,-12)
+                0 -> p.fan(body,1,x[i],y[i])
+                2 -> for (j in -1..1)
+                    p.emit(x[i],y[i],j*166+(body.x-x[i]).coerceIn(-174,174),305-abs(j)*32,-12)
             }
         }
+        beat = (beat+1)%102
     }
 
     // CORE is shielded while any crown lives. Excess damage cannot jump
@@ -59,7 +74,9 @@ internal class Hydra {
         if (part == CORE) return if (exposed) amount else 0
         val hit = minOf(hp[part],amount)
         hp[part] -= hit
+        if (hp[part] == 0) windup[part] = 0
         flash[part] = if (hp[part] == 0) 28 else 6
+        if (exposed) beat = 0
         return hit
     }
 

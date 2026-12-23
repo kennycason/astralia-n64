@@ -41,7 +41,8 @@ internal fun Astralia.drawFeature(r: RenderContext, c: Chunk) {
             for (i in 0..4) {
                 val t = c.phase(tick,i)
                 val x = left+42+59*i+wave[(t/8+i) and 31]/21
-                val y = floor-16-t*3/4
+                val rise = if (c.room == 0 && i == 2) t/2 else t*3/4
+                val y = floor-16-rise
                 if (x !in -6..326 || y !in -12..250) continue
                 r.fillRect(x-5,y-7,11,14,INK)
                 r.fillRect(x-4,y-5,9,10,PINK)

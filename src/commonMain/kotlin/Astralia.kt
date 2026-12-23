@@ -9,10 +9,19 @@ import com.kengine.render.RenderContext
 import kotlin.math.abs
 import kotlin.random.Random
 
-class Astralia(internal val stats: Boolean = false, private val rolls: Random = Random.Default) : PortableGame {
+class Astralia(
+    internal val stats: Boolean = false,
+    private val rolls: Random = Random.Default,
+    internal val keyboardHints: Boolean = false
+) : PortableGame {
     internal val world = Atlas()
     internal val body = Runner(world)
     internal val aim = Aim()
+    internal val burstAim = Aim()
+    internal var jumpPickup = 0
+        private set
+    internal var jumpNotice = 0
+        private set
     internal val shots = Array(10) { Bolt() }
     internal val fight = Patterns()
     internal var here = world.cells[0]
@@ -29,12 +38,13 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
     internal var haloFlash = 0
         private set
     internal var title = true
-    internal var map = false
+    internal var pausePage: PausePage? = null
+    internal val paused get() = pausePage != null
+    internal val inventory = Inventory()
     internal var charts = 0
         private set
     internal var memories = 0
         private set
-    internal var interiorMap = false
     internal var crossing = 0
         private set
     private var stickUp = false
@@ -43,6 +53,8 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
     internal fun mapped(c: Chunk) = c.zone >= 0 && (c.seen ||
         (if (c.vault) memories else charts) and (1 shl c.zone) != 0)
     internal var complete = false
+    internal var endingTick = 0
+        private set
     internal var seed = 1
     internal var owned = 0
     internal var selected = 0
@@ -50,6 +62,12 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
     internal var health = 5
     internal var grace = 0
     internal var tick = 0
+    internal var impactTicks = 0
+        private set
+    internal var impactX = 0
+        private set
+    internal var impactY = 0
+        private set
     internal val window = CavernWindow()
     private val camera = CavernCamera()
     internal var cameraX = 0
@@ -86,8 +104,9 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
 
     private fun showTitle() {
         title = true
-        map = false
+        pausePage = null
         complete = false
+        endingTick = 0
         seedFocus = false
         confirming = false
         leaveFocus = false
@@ -131,19 +150,39 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
 
     // Start is always safe, even if the player is still holding Run.
     // Moving and accepting on the same tick cannot advance two menu states.
-    private fun pauseInput(pressed: Int) {
+    private fun pauseInput(page: PausePage, pressed: Int) {
+        val back = pressed.hit(InputButton.B)
+        val previousPage = pressed.hit(InputButton.L)
+        val nextPage = pressed.hit(InputButton.R)
+        val before = pressed.hit(InputButton.LEFT) || pressed.hit(InputButton.UP)
+        val after = pressed.hit(InputButton.RIGHT) || pressed.hit(InputButton.DOWN)
         when {
-            pressed.hit(InputButton.START) -> map = false
-            pressed.hit(InputButton.B) -> if (confirming) {
+            pressed.hit(InputButton.START) || back && !confirming -> {
+                pausePage = null
                 confirming = false
                 leaveFocus = false
-            } else map = false
-            !confirming && (pressed.hit(InputButton.C_RIGHT) || pressed.hit(InputButton.C_LEFT)) ->
-                interiorMap = !interiorMap
-            pressed.hit(InputButton.LEFT) || pressed.hit(InputButton.UP) -> leaveFocus = false
-            pressed.hit(InputButton.RIGHT) || pressed.hit(InputButton.DOWN) -> leaveFocus = true
+            }
+            back -> {
+                confirming = false
+                leaveFocus = false
+            }
+            !confirming && (previousPage || nextPage) -> {
+                if (previousPage != nextPage) pausePage = page.next(previousPage)
+                leaveFocus = false
+            }
+            page == PausePage.INVENTORY -> when {
+                before || after -> if (before != after) inventory.move(if (before) -1 else 1)
+                pressed.hit(InputButton.A) && inventory.current.beam >= 0 -> selected = inventory.current.beam
+            }
+            // Keep the original one-tap shortcut between the two maps.
+            !confirming && (pressed.hit(InputButton.C_RIGHT) || pressed.hit(InputButton.C_LEFT)) -> {
+                pausePage = if (page == PausePage.SURFACE) PausePage.INTERIOR else PausePage.SURFACE
+                leaveFocus = false
+            }
+            before -> leaveFocus = false
+            after -> leaveFocus = true
             pressed.hit(InputButton.A) -> when {
-                !leaveFocus -> if (confirming) confirming = false else map = false
+                !leaveFocus -> if (confirming) confirming = false else pausePage = null
                 confirming -> showTitle()
                 else -> {
                     confirming = true
@@ -160,15 +199,18 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         seed = value
         selected = 0
         owned = 0
-        map = false
+        pausePage = null
+        inventory.reset()
+        leaveFocus = false
+        confirming = false
         title = false
         complete = false
+        endingTick = 0
         capacity = 5
         body.gear = 0
         charts = 0
         memories = 0
         crossing = 0
-        interiorMap = false
         checkpoint = world.start
         tick = 0
         spawn()
@@ -182,9 +224,12 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         grace = 90
         firing = false
         aim.release()
+        burstAim.release()
+        jumpNotice = 0
         chargeTicks = 0
         haloFlash = 0
         breachTicks = 0
+        impactTicks = 0
         cooldown = 0
         for (b in shots) b.life = 0
         camera.reset()
@@ -198,11 +243,17 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         here = c
         c.seen = true
         val lair = if (c.lair >= 0) world.cells[c.lair] else c
-        if (!reset && inBattle && (!lair.boss || lair === target) &&
-            body.x in target.x-160..target.x+800 && body.y in target.y-128..target.y+368) return
         val next = if (lair.boss) lair else c
         if (!reset && next === target) return
+        // A direct relocation (e.g. a diagnostic visit) must not strand a
+        // sealed room. Ordinary movement is stopped by the arena terrain.
+        if (!reset && inBattle) world.unlock(owned)
         target = next
+        if (next.boss) {
+            body.clearThreshold(next)
+            world.sealArena(next)
+            fx = fx or 128
+        }
         fight.enter(next,body,owned)
         if (next.boss) tell(Atlas.guardians[next.zone])
     }
@@ -212,8 +263,10 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         if (item == 0 || abs(body.x-c.itemX) > 19 ||
             body.y > c.itemY+12 || body.y+body.height < c.itemY-12) return
         body.gear = gear or item
+        inventory.found(gear = item)
         c.item = 0
-        fx = fx or 8
+        val wings = item == Gear.JETS || item == Gear.PINION
+        fx = fx or if (wings) 256 else 8
         when (item) {
             Gear.BOOSTER -> {
                 tell("SPEED BOOSTER   WEST TO OBSERVATORY")
@@ -221,11 +274,11 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
             Gear.SLIDE -> {
                 tell("SLIDE   MOVE AND TAP DOWN")
             }
-            Gear.JETS, Gear.PINION -> tell(when {
-                body.airJumps == 2 -> "TRIPLE JUMP   TWO AIR JUMPS"
-                item == Gear.JETS -> "JET WINGS   PRESS A AGAIN IN AIR"
-                else -> "PINION   EXTRA JUMP   SEEK JET WINGS"
-            })
+            Gear.JETS, Gear.PINION -> {
+                jumpPickup = item
+                jumpNotice = 210
+                timer = 0
+            }
             Gear.BREAKER -> tell("BREAKER   BOOST THROUGH GOLD CRACKS")
             Gear.KINETIC -> tell("KINETIC   FASTER CHARGE   HARDER HITS")
             Gear.HALO -> tell("HALO   SPIN JUMPS ERASE SHOTS")
@@ -271,7 +324,7 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
             charts = charts or (1 shl c.zone)
             fx = fx or 256
             tell(if (c.zone == 0 && gear and Gear.JETS == 0) "MAP FOUND   JET WINGS ABOVE"
-                else "AREA MAP FOUND   START THEN C TO SWAP")
+                else if (keyboardHints) "AREA MAP FOUND   ENTER TO VIEW" else "AREA MAP FOUND   START TO VIEW")
         }
         if (c.shard) {
             c.shard = false
@@ -289,30 +342,55 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         timer = 150
     }
 
-    internal fun strike(damage: Int, part: Int = -1) {
-        val victim = target
+    // A neighboring hunter is visible at its resting pose until its hunt starts.
+    internal fun enemyX(c: Chunk) = if (c === target && fight.time > 0) fight.x else fight.enemyX(c,0)
+    internal fun enemyY(c: Chunk) = if (c === target && fight.time > 0) fight.y else fight.enemyY(c,0)
+
+    internal fun strike(damage: Int, part: Int = -1, victim: Chunk = target) {
         if (!victim.boss && !victim.enemy) return
-        val hit = if (hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
+        val hit = if (victim.boss && hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
         if (hit == 0) return
-        fight.health -= hit
-        fight.flash = 5
-        if (fight.health > 0) return
-        for (p in fight.petals) p.life = 0
+        if (victim.boss && hydraBattle && part in 0..2 && fight.hydra.hp[part] == 0) {
+            if (part == 1) fight.laser.clear()
+            if (fight.hydra.exposed) for (p in fight.petals) p.life = 0
+        }
+        if (victim.enemy) {
+            impactX = enemyX(victim)
+            impactY = enemyY(victim)
+            impactTicks = 9
+            victim.wounds += hit
+        }
+        if (victim === target) {
+            fight.health -= hit
+            fight.flash = 5
+            if (fight.health > 0) return
+            for (p in fight.petals) p.life = 0
+        } else if (victim.wounds < fight.enemyLife(victim,owned)) return
         if (victim.boss) {
+            fight.laser.clear()
             victim.boss = false
             checkpoint = victim.id
             health = capacity
             fx = fx or 8
             owned = owned or Atlas.rewards[victim.zone]
+            world.unlock(owned)
+            if (Atlas.rewards[victim.zone] != 0) inventory.found(relic = Atlas.rewards[victim.zone])
             when (victim.zone) {
                 0 -> tell("PLUME   TIDAL AND CINDER OPEN")
                 1 -> { selected = Relic.PRISM; tell("PRISM   SPORE HOLLOW OPEN") }
                 2 -> { selected = Relic.ORBIT; tell("ORBIT   RIME CHOIR OPEN") }
                 4 -> tell("BLOOM   DEFEATED FOES CAN HEAL")
                 5 -> tell("FROST   SLOWS ENEMY SHOTS")
-                else -> complete = true
+                else -> {
+                    complete = true
+                    firing = false
+                    aim.release()
+                    for (b in shots) b.life = 0
+                    fx = 32
+                    // Keep the dying eye in place, even in the eastern half.
+                    return
+                }
             }
-            world.unlock(owned)
             if (here !== victim) enter(here,true)
         } else {
             victim.enemy = false
@@ -331,6 +409,7 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         grace = 90 - fight.pressure*6
         fx = fx or 64
         if (--health == 0) {
+            if (inBattle) world.unlock(owned)
             spawn()
             tell("BREATHE AGAIN   RELICS KEPT")
         }
@@ -355,14 +434,26 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         val useDoor = pressed.hit(InputButton.UP) || pointUp && !stickUp
         stickUp = pointUp
         if (title) return titleInput(input,pressed)
-        if (map) return pauseInput(pressed)
+        val page = pausePage
+        if (page != null) return pauseInput(page,pressed)
         if (complete) {
-            if (start) showTitle()
+            if (start) {
+                if (endingTick >= Finale.REST) showTitle() else endingTick = Finale.REST
+                return
+            }
+            endingTick++
+            if (endingTick == Finale.REST+8192) endingTick = Finale.REST
+            fx = when (endingTick) {
+                18, 36, 54, 72, 90 -> 64
+                108 -> 32
+                Finale.DAWN -> 256
+                else -> 0
+            }
             return
         }
         if (start) {
-            map = true
-            interiorMap = here.interior
+            pausePage = if (here.interior) PausePage.INTERIOR else PausePage.SURFACE
+            inventory.refresh(gear,owned)
             leaveFocus = false
             confirming = false
             return
@@ -383,10 +474,12 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         tick = (tick+1) and 8191
         world.moveLifts(tick,body)
         if (timer > 0) timer--
+        if (jumpNotice > 0) jumpNotice--
         if (grace > 0) grace--
         if (ward > 0) ward--
         if (haloFlash > 0) haloFlash--
         if (breachTicks > 0) breachTicks--
+        if (impactTicks > 0) impactTicks--
         if (cooldown > 0) cooldown--
         if (pressed and InputState.bitFor(InputButton.C_LEFT) != 0) {
             // Cycle every acquired beam, even when all three are present.
@@ -397,8 +490,14 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         }
         if (pressed and InputState.bitFor(InputButton.C_DOWN) != 0) selected = 0
 
+        val bank = body.bank
+        if (bank > 0) burstAim.pointBurst(input,body.grounded) else burstAim.release()
+        // Only a fresh R press with a direction spends the burst. Press R
+        // first with the stick centered to aim the weapon as usual.
+        val burstDirection = if (bank > 0 && pressed.hit(InputButton.R) && (burstAim.x != 0 || burstAim.y != 0))
+            burstAim else null
         firing = input.isPressed(InputButton.B) && body.burst == 0
-        aim.focus(input,body)
+        if (burstDirection != null || body.burst > 0) aim.release() else aim.focus(input,body)
         val dir = when {
             aim.planted -> 0
             input.leftStickX > 300 -> 1
@@ -410,10 +509,9 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
         val down = !aim.locked && (input.isPressed(InputButton.DOWN) || input.leftStickY < -400) &&
             !(firing && input.leftStickY < -250)
         val shoulder = input.isPressed(InputButton.L) || input.isPressed(InputButton.R)
-        val bank = body.bank
         val burst = body.burst
         body.step(dir, run, down, jump, input.isPressed(InputButton.A),
-            firing || shoulder || dir == 0 && (up || down), up = up)
+            firing || shoulder || dir == 0 && (up || down), launch = burstDirection)
         if (body.shattered) {
             breachTicks = 25
             breachX = (body.x+160)/320*320
@@ -422,16 +520,11 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
             tell("SHORTCUT OPEN")
         }
         if (body.jumped) fx = fx or if (body.wingTicks == 16) 4 else 1
-        if (body.bank > bank) {
-            fx = fx or 16
-            if (gear and Gear.COIL != 0) body.extendCharge()
-        }
+        if (body.bank > bank) fx = fx or 16
         if (body.burst > burst) fx = fx or 32
         // Feet can be below a bridge while the head crosses into the next cell.
         val c = world.cell(body.x,body.y)
-        // Continue checking the retreat margin even while still in the
-        // neighboring cell. Backstepping across a seam cannot heal a boss.
-        if (c !== here || inBattle && c.lair != target.id) enter(c)
+        if (c !== here) enter(c)
         collect(c)
         if (c.chart || c.shard) discover(c)
         val atShrine = abs(body.x - c.pickupX) < 18 && body.y < c.y+47
@@ -464,19 +557,27 @@ class Astralia(internal val stats: Boolean = false, private val rolls: Random = 
             fx = fx or 2
         }
         if (inBattle || target.enemy) fight.update(target,body,owned and Relic.FROST != 0)
+        if (fight.laser.remaining == Laser.LIVE) fx = fx or 32
         for (b in shots) b.advance(this)
+        if (complete) return
         if (inBattle || target.enemy) {
-            val r = if (inBattle) 27 else 12
+            val medium = target.medium
+            val rx = if (inBattle) 27 else medium?.rx ?: 12
+            val ry = if (inBattle) 27 else medium?.ry ?: 12
             val part = if (hydraBattle) fight.hydra.partAt(fight,body.x,body.y+body.height/2,6,body.height/2)
                 else -1
-            val contact = if (hydraBattle) part >= 0 else abs(body.x-fight.x) < r+6 &&
-                body.y < fight.y+r && body.y+body.height > fight.y-r
+            val contact = if (hydraBattle) part >= 0 else abs(body.x-fight.x) < rx+6 &&
+                body.y < fight.y+ry && body.y+body.height > fight.y-ry
             if (contact) {
                 if (body.burst > 0 || body.boosted) {
                     if (fight.flash == 0) strike(if (gear and Gear.KINETIC != 0) 8 else 5,part)
-                } else hurt()
+                } else if (fight.bodyAttack || !inBattle && medium == null) hurt()
             }
-            if (c !== here) return
+            if (complete || c !== here) return
+            if (inBattle && fight.laser.hits(body)) {
+                hurt()
+                if (c !== here) return
+            }
             val shield = body.spinning && gear and Gear.HALO != 0
             for (p in fight.petals) if (p.life > 0) {
                 val dx = p.x-body.x

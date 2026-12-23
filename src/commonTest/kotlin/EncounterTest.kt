@@ -1,0 +1,379 @@
+package game.astralia
+
+import com.kengine.audio.AudioAssetId
+import com.kengine.audio.AudioCommandType
+import com.kengine.audio.AudioContext
+import com.kengine.input.InputButton
+import com.kengine.input.InputState
+import com.kengine.render.RenderContext
+import kotlin.test.*
+
+class EncounterTest {
+    private val idle = InputState()
+
+    @Test fun theLanternNeedsBothClimbsButNoGear() {
+        val g = Astralia()
+        val pad = InputState()
+        for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
+            g.begin(seed)
+            val arena = g.world.cells[g.world.lairs[0]]
+            pad.reset()
+            pad.set(InputButton.RIGHT)
+            pad.set(InputButton.Z)
+            repeat(400) { g.update(pad) }
+            assertFalse(g.inBattle)
+            assertEquals(g.world.start+3,g.here.id)
+            var t = 0
+            while (!g.inBattle && t < 1600) {
+                pad.reset()
+                g.followLanternRoute(pad,t++)
+                g.update(pad)
+            }
+            assertSame(arena,g.target,"seed $seed cell ${g.here.id} at ${g.body.x},${g.body.y}")
+            assertEquals(0,g.gear)
+            assertEquals(36,g.fight.health)
+        }
+    }
+
+    @Test fun guardianLifeStillScalesWithTheRoute() {
+        val a = Atlas().apply { generate(1) }
+        val b = Runner(a)
+        val f = Patterns()
+        val early = intArrayOf(36,52,56,96,76,80)
+        val later = intArrayOf(36,60,64,96,84,88)
+        for (z in 0..5) {
+            val c = a.cells[a.lairs[z]]
+            f.enter(c,b)
+            assertEquals(early[z],f.maximum)
+            f.enter(c,b,if (z in 1..2) 7 else 15)
+            assertEquals(later[z],f.maximum)
+        }
+    }
+
+    @Test fun oneJumpAndDigitalAimCanClearTheLanternWithoutTakingAHit() {
+        val g = Astralia()
+        val pad = InputState()
+        for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
+            g.begin(seed)
+            var t = 0
+            while (!g.inBattle && t < 1600) {
+                pad.reset()
+                g.followLanternRoute(pad,t++)
+                g.update(pad)
+            }
+            assertTrue(g.inBattle && g.gear == 0)
+            var sawSweep = false
+            var sawColumn = false
+            var elapsed = 0
+            while (g.inBattle && elapsed < 900) {
+                val laser = g.fight.laser
+                pad.reset()
+                if (laser.vertical && laser.remaining > Laser.LIVE+17) {
+                    sawColumn = true
+                    pad.set(InputButton.RIGHT)
+                } else {
+                    pad.set(InputButton.B)
+                    pad.set(InputButton.R,g.fight.y > g.palm+31)
+                }
+                val sweep = !laser.vertical && laser.remaining in 1..Laser.LIVE+20
+                if (sweep) sawSweep = true
+                pad.set(InputButton.A,sweep || elapsed in 78..119 || elapsed in 322..363)
+                g.update(pad)
+                assertEquals(g.capacity,g.health,"seed $seed frame $elapsed")
+                elapsed++
+            }
+            assertTrue(sawSweep && sawColumn)
+            assertEquals(Relic.PLUME,g.owned)
+        }
+    }
+
+    @Test fun ordinaryBossMovementCannotHurtThePlayerOnContact() {
+        val g = Astralia().apply { begin(1) }
+        val c = g.world.cells[g.world.lairs[0]]
+        g.body.reset(c.x+80,c.y+16)
+        g.update(idle)
+        g.grace = 0
+        repeat(30) {
+            // Keep overlapping the moving eye before its first projectile.
+            g.body.reset(g.fight.x,g.fight.y-18)
+            g.update(idle)
+            assertEquals(g.capacity,g.health)
+        }
+    }
+
+    @Test fun arenaShaftsCloseInBothDirectionsAndReopenWithTheirOriginalLinks() {
+        val a = Atlas()
+        val b = Runner(a).apply { gear = Gear.JETS or Gear.PINION }
+        var shafts = 0
+        for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
+            a.generate(seed)
+            a.unlock(31)
+            val original = a.cells.map { it.exits }
+            for (id in a.lairs) {
+                val west = a.cells[id]
+                a.sealArena(west)
+                for (i in 0..1) {
+                    val c = a.cells[id+i]
+                    val seam = if (i == 0) Way.E else Way.W
+                    assertEquals(seam,c.exits)
+                    assertEquals(original[c.id] and seam.inv(),c.gates)
+                    if (c.gates and (Way.N or Way.S) == 0) continue
+                    shafts = shafts or c.gates
+                    b.reset(c.centerX,c.y+16)
+                    repeat(160) { t ->
+                        val jump = t == 1 || t == 45 || t == 90
+                        b.step(0,false,t == 1,jump,true,false)
+                        assertTrue(b.y in c.y+16..c.y+224-Runner.HEIGHT)
+                    }
+                }
+                a.unlock(31)
+                assertEquals(original,a.cells.map { it.exits })
+                assertTrue(a.cells.all { it.gates == 0 })
+            }
+        }
+        assertTrue(shafts and Way.N != 0 && shafts and Way.S != 0)
+    }
+
+    @Test fun theLanternShowsRemainingAndMaximumLife() {
+        val g = Astralia().apply { begin(1) }
+        val c = g.world.cells[g.world.lairs[0]]
+        g.body.reset(c.x+80,c.y+16)
+        g.update(idle)
+        val r = RenderContext(512)
+        for (hp in listOf(36,35,9,1)) {
+            if (hp < g.fight.health) g.strike(g.fight.health-hp)
+            r.beginFrame(320,240,true)
+            g.draw(r)
+            val text = (0 until r.commandCount).joinToString("") { r.commandText(it) }
+            assertTrue("THE LANTERN$hp/36" in text)
+        }
+    }
+
+    @Test fun firingUpTheShaftWoundsTheVisibleSentryBeforeEntry() {
+        val g = Astralia().apply { begin(1) }
+        val root = g.here
+        val upper = g.world.cells[root.id+Atlas.COLS]
+        upper.enemy = true
+        upper.variant = 5-upper.id%5
+        assertTrue(upper.sentry)
+        val x = upper.centerX
+        g.body.reset(x,root.y+176)
+        g.cameraX = x
+        g.cameraY = upper.y+10
+        g.window.update(g.world,root,g.cameraX,g.cameraY)
+        assertTrue(g.window.shows(upper))
+        val pad = InputState().apply { set(InputButton.UP); set(InputButton.B) }
+        g.update(pad)
+        repeat(15) { g.update(idle) }
+        assertSame(root,g.target)
+        assertEquals(1,upper.wounds)
+        assertTrue(g.impactTicks > 0)
+        g.body.reset(x,upper.y+16)
+        g.update(idle)
+        assertSame(upper,g.target)
+        assertEquals(g.fight.maximum-1,g.fight.health)
+        g.strike(1)
+        g.body.reset(x,root.y+176)
+        g.update(idle)
+        g.health--
+        g.owned = Relic.BLOOM
+        g.fight.emit(x,root.y+100,0,0)
+        val shot = Bolt()
+        shot.fire(x,upper.y-8,0,256,Relic.PRISM)
+        repeat(16) { shot.advance(g) }
+        assertFalse(upper.enemy)
+        assertTrue(upper.cache)
+        assertSame(root,g.target)
+        assertTrue(g.fight.petals.any { it.life != 0 })
+        g.begin(1)
+        assertEquals(0,upper.wounds)
+    }
+
+    @Test fun wallsAndClosedPassagesStillBlockDistantShots() {
+        val g = Astralia().apply { begin(1) }
+        val root = g.here
+        val upper = g.world.cells[root.id+Atlas.COLS]
+        upper.enemy = true
+        val shot = Bolt()
+        root.exits = root.exits and Way.N.inv()
+        shot.fire(root.centerX,upper.y-5,0,256,0)
+        shot.advance(g)
+        assertEquals(0,shot.life)
+        root.exits = root.exits or Way.N
+        shot.fire(root.x+64,upper.y-5,0,256,0)
+        shot.advance(g)
+        assertEquals(0,shot.life)
+        assertEquals(0,upper.wounds)
+    }
+
+    @Test fun shotsCannotLeaveThroughTheSealedArenaEntrance() {
+        val g = Astralia().apply { begin(1) }
+        val c = g.world.cells[g.world.lairs[0]]
+        val west = g.world.cells[c.id-1]
+        assertTrue(c.exits and Way.W != 0)
+        west.enemy = true
+        g.body.reset(c.x+80,c.y+16)
+        g.update(idle)
+        val shot = Bolt()
+        shot.fire(c.x+2,g.enemyY(west),-256,0,0,charged=true)
+        repeat(35) { shot.advance(g) }
+        assertTrue(west.enemy)
+        assertEquals(0,shot.life)
+        assertSame(c,g.target)
+        assertEquals(g.fight.maximum,g.fight.health)
+        assertTrue(g.inBattle)
+    }
+
+    @Test fun lockedLanesAllowMovementBeforeTheShortDamageWindow() {
+        val g = Astralia().apply { begin(1) }
+        val c = g.world.cells[g.world.lairs[1]]
+        g.body.reset(c.centerX,c.y+16)
+        g.update(idle)
+        g.grace = 0
+        val beam = g.fight.laser
+        repeat(12) { g.update(idle) }
+        assertEquals(Laser.WARNING+Laser.LIVE,beam.remaining)
+        repeat(Laser.WARNING-1) { g.update(idle) }
+        assertEquals(g.capacity,g.health)
+        g.update(idle)
+        assertTrue(beam.live)
+        assertEquals(g.capacity-1,g.health)
+        g.body.reset(c.centerX+24,c.y+16)
+        assertFalse(beam.hits(g.body))
+        repeat(Laser.LIVE-1) {
+            g.update(idle)
+            assertTrue(beam.live)
+        }
+        g.update(idle)
+        assertFalse(beam.live)
+        assertEquals(g.capacity-1,g.health)
+        beam.lock(c,false,c.y+31)
+        repeat(Laser.WARNING) { beam.step() }
+        assertTrue(beam.hits(g.body))
+        g.body.reset(c.x+401,c.y+41)
+        assertFalse(beam.hits(g.body))
+        g.strike(g.fight.maximum)
+        assertEquals(0,beam.remaining)
+    }
+
+    @Test fun guardiansSignalEachCycleAndLeaveOpenSpaceInBothPhases() {
+        val a = Atlas().apply { generate(1) }
+        val b = Runner(a)
+        val f = Patterns()
+        for (z in 0..5) for (late in listOf(false,true)) {
+            val c = a.cells[a.lairs[z]]
+            b.reset(c.x+80,c.y+16)
+            f.enter(c,b,31)
+            if (late) {
+                f.health = f.maximum/2
+                if (z == 3) for (head in 0..2) f.hydra.damage(head,99)
+            }
+            var cues = 0
+            var peak = 0
+            var quiet = 0
+            var casts = 0
+            var marked = false
+            var attacks = 0
+            repeat(720) {
+                f.update(c,b,true)
+                val active = f.petals.count { it.life > 0 }
+                if (f.laser.remaining > 0) assertEquals(0,active,"zone $z at ${f.time}")
+                if (f.warning > 0) marked = true
+                if (f.bodyAttack) {
+                    assertTrue(marked)
+                    attacks++
+                } else if (f.warning == 0) marked = false
+                if (f.warning > 0 || f.windup > 0 || f.hydra.windup.any { it > 0 } ||
+                    f.laser.remaining > Laser.LIVE) cues++
+                if (active == 0 && !f.laser.live) quiet++
+                if (f.laser.remaining == Laser.LIVE) casts++
+                peak = maxOf(peak,active)
+                assertTrue(f.hydra.windup.count { it > 0 } <= 1)
+            }
+            assertTrue(cues >= 100,"zone $z late $late cues $cues")
+            assertTrue(peak in 1..6,"zone $z late $late peak $peak")
+            assertTrue(quiet >= 60,"zone $z late $late quiet $quiet")
+            assertEquals(z == 2 || z == 5,attacks > 0)
+            assertEquals(z == 0 || z == 1 || z == 3 || late && z in 4..5,casts > 0)
+        }
+    }
+
+    @Test fun anOrdinaryJumpClearsTheLanternBeam() {
+        for (jump in listOf(false,true)) {
+            val g = Astralia().apply { begin(1) }
+            val c = g.world.cells[g.world.lairs[0]]
+            g.body.reset(c.x+80,c.y+16)
+            // Isolate the low beam from the opening aimed shot.
+            g.grace = 210
+            repeat(202) { g.update(idle) }
+            assertEquals(Laser.LIVE+20,g.fight.laser.remaining)
+            val pad = InputState().apply { set(InputButton.A,jump) }
+            repeat(35) { g.update(pad) }
+            assertFalse(g.fight.laser.live)
+            assertEquals(if (jump) g.capacity else g.capacity-1,g.health)
+        }
+    }
+
+    @Test fun irisBreaksApartInTheEastHalfThenRevealsTheSky() {
+        val g = Astralia().apply { begin(1) }
+        val c = g.world.cells[g.world.lairs[3]]
+        g.body.gear = Gear.ECHO
+        g.body.reset(c.x+420,c.y+16)
+        g.cameraX = g.body.x
+        g.cameraY = c.y+106
+        g.update(idle)
+        for (i in 0..2) g.strike(99,i)
+        val x = g.fight.x
+        g.strike(99,Hydra.CORE)
+        assertTrue(g.complete)
+        assertEquals(x,g.fight.x)
+        val r = RenderContext(512)
+        val audio = AudioContext(16)
+        val lines = mutableSetOf<String>()
+        repeat(Finale.REST+2) {
+            for (mesh in listOf(false,true)) {
+                r.beginFrame(320,240,mesh)
+                g.draw(r)
+                assertEquals(0,r.droppedCommandCount)
+                for (i in 0 until r.commandCount) lines.add(r.commandText(i))
+            }
+            audio.beginFrame()
+            g.audio(audio)
+            assertEquals(0,audio.droppedCommandCount)
+            g.update(idle)
+        }
+        assertTrue("HOW FAR DOES THE BLUE GO?" in lines)
+        assertTrue("START   RETURN TO TITLE" in lines)
+        g.update(InputState().apply { set(InputButton.START) })
+        assertTrue(g.title)
+        assertEquals(0,g.endingTick)
+    }
+
+    @Test fun eachGuardianHasItsOwnMusicAndKeepsItsDistrictVoice() {
+        val g = Astralia().apply { begin(1) }
+        val audio = AudioContext()
+        val scores = mutableSetOf<List<Int>>()
+        for (z in 0..5) for (battle in listOf(false,true)) {
+            val c = if (battle) g.world.cells[g.world.lairs[z]]
+                else g.world.cells.first { it.zone == z && !it.interior && it.lair < 0 && !it.enemy }
+            g.body.reset(c.x+80,c.y+16)
+            g.update(idle)
+            assertEquals(battle,g.inBattle)
+            val notes = mutableListOf<Int>()
+            repeat(3200) {
+                audio.beginFrame()
+                g.audio(audio)
+                for (i in 0 until audio.commandCount) {
+                    if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) notes.add(audio.commandField(i,1))
+                }
+                // The gate closes on the first downbeat. Keep its effect
+                // separate from the three-command music budget.
+                val gate = battle && it == 0
+                if (gate) assertTrue(notes.remove(AudioAssetId.sound("passage")))
+                assertTrue(audio.commandCount <= if (gate) 4 else 3)
+            }
+            assertTrue(AudioAssetId.sound("accent$z") in notes)
+            assertTrue(scores.add(notes))
+        }
+    }
+}

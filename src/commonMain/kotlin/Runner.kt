@@ -57,6 +57,7 @@ internal class Runner(private val atlas: Atlas? = null) {
     val hasSlide get() = gear and Gear.SLIDE != 0
     val hasBreaker get() = gear and Gear.BREAKER != 0
     val chargeTime get() = if (gear and Gear.KINETIC != 0) 12 else 24
+    val bankDuration get() = if (gear and Gear.COIL != 0) 360 else 210
     var shattered = false
         private set
     var speedTicks = 0
@@ -130,7 +131,15 @@ internal class Runner(private val atlas: Atlas? = null) {
             py += dy*ONE
     }
 
-    fun extendCharge() { if (bank > 0) bank = 360 }
+    // Entry is detected with the feet. Move the whole body beyond the
+    // closing door, including the head when descending through a shaft.
+    fun clearThreshold(west: Chunk) {
+        px = px.coerceIn((west.x+16+RADIUS)*ONE,(west.x+624-RADIUS)*ONE)
+        py = py.coerceIn((west.y+16)*ONE,(west.y+224-HEIGHT)*ONE)
+        onBridge = false
+        drop = false
+        wallTicks = 0
+    }
 
     fun plantFeet() {
         if (!grounded || burst > 0) return
@@ -141,7 +150,7 @@ internal class Runner(private val atlas: Atlas? = null) {
 
     fun step(
         dir: Int, run: Boolean, down: Boolean, press: Boolean, hold: Boolean, breakSpin: Boolean,
-        plume: Boolean = false, opened: Boolean = false, up: Boolean = false
+        plume: Boolean = false, opened: Boolean = false, launch: Aim? = null
     ) {
         jumped = false
         shattered = false
@@ -151,23 +160,24 @@ internal class Runner(private val atlas: Atlas? = null) {
         if (wallTicks > 0) wallTicks--
         if (kickTicks > 0) kickTicks--
         if (atlas != null) {
-            if (bank > 0) bank--
+            val stored = bank > 0
+            if (stored) bank--
             if (wallGrace > 0) wallGrace--
             val tapDown = down && !downHeld
             downHeld = down
-            if (grounded && tapDown && boosted) {
-                bank = 210
+            if (launch == null && grounded && tapDown && boosted) {
+                bank = bankDuration
                 speedTicks = 0
                 vx = 0
                 slide = 0
-            } else if (hasSlide && tapDown && grounded && !press &&
+            } else if (launch == null && hasSlide && tapDown && grounded && !press &&
                 (abs(vx) >= WALK || atLowGate(dir))) {
                 if (dir != 0) face = dir
                 slide = 21
                 vx = face * (5 * ONE)
             }
             val low = crouched && blockedAbove()
-            if (press && bank > 0 && !low && (up || dir != 0)) {
+            if (launch != null && stored && !low && (launch.x != 0 || launch.y != 0)) {
                 burst = 26
                 bank = 0
                 speedTicks = 0
@@ -176,10 +186,9 @@ internal class Runner(private val atlas: Atlas? = null) {
                 crouched = false
                 spinning = false
                 wallTicks = 0
-                val rate = if (up && dir != 0) 7 * ONE else 10 * ONE
-                vx = rate * dir
-                vy = if (up) rate else 0
-                if (dir != 0) face = dir
+                vx = launch.x * 10
+                vy = launch.y * 10
+                if (vx != 0) face = vx.compareTo(0)
             }
             if (burst > 0) {
                 val rise = vy
@@ -243,7 +252,7 @@ internal class Runner(private val atlas: Atlas? = null) {
             vx = dir * (2 * ONE + 0x80)
             kickTicks = 6
             takeOff(JUMP - 0x40)
-        } else if (press && jumpsUsed < (if (plume) 1 else airJumps)) {
+        } else if (press && jumpsUsed < (if (atlas == null && plume) 1 else airJumps)) {
             jumpsUsed++
             wingTicks = 16
             spinning = dir != 0 && !breakSpin

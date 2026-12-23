@@ -15,6 +15,25 @@ internal class Aim {
         private set
     val locked get() = planted
 
+    // The preview and launch use the same vector. A centered stick leaves
+    // R available for stationary aim. A downward burst needs open air.
+    fun pointBurst(input: InputState, grounded: Boolean) {
+        val sx = input.leftStickX
+        val sy = input.leftStickY
+        if (sx*sx+sy*sy >= 300*300) {
+            if (grounded && sy < 0) {
+                x = if (abs(sx) < 300) 0 else sx.compareTo(0)*256
+                y = 0
+            } else point(sx,sy)
+        } else {
+            val dx = input.axis(InputButton.LEFT,InputButton.RIGHT)
+            val dy = input.axis(InputButton.DOWN,InputButton.UP).coerceAtLeast(if (grounded) 0 else -1)
+            val scale = if (dx != 0 && dy != 0) 181 else 256
+            x = dx*scale
+            y = dy*scale
+        }
+    }
+
     // R owns the controls before the first shot too. Preserve the last stick
     // vector at neutral so tapping B never changes the stationary aim.
     fun focus(input: InputState, body: Runner) {
@@ -118,6 +137,27 @@ internal class Bolt {
             return
         }
         val c = w.world.cell(x,y)
+        if (w.inBattle && c.lair != w.target.id) {
+            life = 0
+            return
+        }
+        // A shot can pass through a one-way landing, but never a closed seam.
+        val from = w.world.cell(oldX shr 8,oldY shr 8)
+        if (from !== c) {
+            // At a corner, require a connected route around the corner too.
+            val across = if (c.col > from.col) Way.E else Way.W
+            val upDown = if (c.row > from.row) Way.N else Way.S
+            val open = when {
+                from.row == c.row -> from.exits and across != 0
+                from.col == c.col -> from.exits and upDown != 0
+                else -> from.exits and across != 0 && w.world.cell(x,oldY shr 8).exits and upDown != 0 ||
+                    from.exits and upDown != 0 && w.world.cell(oldX shr 8,y).exits and across != 0
+            }
+            if (!open) {
+                life = 0
+                return
+            }
+        }
         for (i in 0 until c.count) {
             val b = c.blocks[i]
             if (!b.oneWay && x in b.left until b.right && y in b.bottom until b.top) {
@@ -136,14 +176,18 @@ internal class Bolt {
             }
         }
         val target = w.fight
-        if (!w.inBattle && (c !== w.target || !w.target.enemy)) return
-        val radius = if (w.inBattle) 31 else 15
-        val part = if (w.hydraBattle) target.hydra.partAt(target,x,y,4,4) else -1
-        val hit = if (w.hydraBattle) part >= 0 else abs(x-target.x) <= radius && abs(y-target.y) <= radius
-        if (hit) {
+        val power = (if (reflected) 3 else if (kind == Relic.PRISM) 2 else 1) + (if (charged) 5 else 0)
+        val medium = c.medium
+        if (c.enemy && abs(x-w.enemyX(c)) <= (medium?.rx ?: 12)+3 &&
+            abs(y-w.enemyY(c)) <= (medium?.ry ?: 12)+3) {
             life = 0
-            val power = if (reflected) 3 else if (kind == Relic.PRISM) 2 else 1
-            w.strike(power + (if (charged) 5 else 0),part)
+            w.strike(power,victim=c)
+        } else if (w.inBattle) {
+            val part = if (w.hydraBattle) target.hydra.partAt(target,x,y,4,4) else -1
+            val hit = if (w.hydraBattle) part >= 0 else abs(x-target.x) <= 31 && abs(y-target.y) <= 31
+            if (!hit) return
+            life = 0
+            w.strike(power,part)
         }
     }
 

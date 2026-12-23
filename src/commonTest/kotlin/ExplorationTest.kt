@@ -2,6 +2,7 @@ package game.astralia
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
+import com.kengine.render.RenderCommandType
 import com.kengine.render.RenderContext
 import kotlin.test.*
 
@@ -110,11 +111,25 @@ class ExplorationTest {
         val g = Astralia()
         for (seed in intArrayOf(1,0x1af142,0xabcdef)) {
             g.begin(seed)
-            g.map = true
+            g.pausePage = PausePage.SURFACE
             r.beginFrame(320,240)
             g.draw(r)
-            assertTrue(r.commandCount < 45)
-            g.map = false
+            // Inspect the actual map instead of counting the header, legend
+            // and controls. Only the start room and player may be drawn.
+            val x = 24+g.here.col*7
+            val y = 46+(Atlas.SURFACE-1-g.here.row)*6
+            var marks = 0
+            for (i in 0 until r.commandCount) {
+                if (r.commandField(i,0) != RenderCommandType.FILL_RECT || r.commandField(i,2) !in 43..194) continue
+                val left = r.commandField(i,1)
+                val top = r.commandField(i,2)
+                assertTrue(left >= x-2 && left+r.commandField(i,3) <= x+7)
+                assertTrue(top >= y-2 && top+r.commandField(i,4) <= y+6)
+                marks++
+            }
+            assertTrue(marks > 0)
+            assertEquals(0,r.droppedCommandCount)
+            g.pausePage = null
             g.world.unlock(31)
             for (c in g.world.cells) if (c.zone >= 0) {
                 c.seen = true
@@ -125,9 +140,8 @@ class ExplorationTest {
                 g.draw(r)
                 assertEquals(0,r.droppedCommandCount)
             }
-            g.map = true
             for (interior in listOf(false,true)) for (confirming in listOf(false,true)) {
-                g.interiorMap = interior
+                g.pausePage = if (interior) PausePage.INTERIOR else PausePage.SURFACE
                 g.confirming = confirming
                 r.beginFrame(320,240)
                 g.draw(r)

@@ -49,6 +49,26 @@ def hit(root, bend, rate):
         .75*sine(root*t + bend*(1-math.exp(-rate*t))) + .14*sine(2*root*t))
 
 
+def accent(zone):
+    # A shared fifth (D/A) connects the districts. Shape the attack and
+    # overtones for each room, keeping each voice short enough for the mixer.
+    def sound(t, u):
+        env = (1-math.exp(-360*t)) * (1-u)**2
+        if zone == 0:  # Plucked lute with a sharp attack.
+            p = 440*t + .09*(1-math.exp(-45*t))
+            return env*(.55*sine(p)+.2*sine(2*p)+.16*sine(3*p)*math.exp(-20*t))
+        if zone == 1:  # A water drop bends into A.
+            return env*.85*sine(440*t-4*(1-math.exp(-60*t)))
+        if zone == 2:  # Anvil.
+            return env*(.42*sine(147*t)+.26*sine(563*t)+.19*sine(1181*t))
+        if zone == 3:  # Saturated sub pulse.
+            return env*.8*math.tanh(2.4*sine(73.4*t+.06*sine(147*t)))
+        if zone == 4:  # Hollow log.
+            return env**2*(.66*sine(294*t)+.28*sine(761*t))
+        return env*(.51*sine(587*t)+.26*sine(590*t)+.12*sine(1506*t))
+    return sound
+
+
 def build():
     OUT.mkdir(exist_ok=True)
     # Dm9, Bbmaj7, Fmaj7, Cadd9, Gm9, Asus4 and Ebmaj7.
@@ -60,8 +80,10 @@ def build():
     for i, (length, freq, bend, speed) in enumerate([
             (.30,47,1.45,37), (.22,98,.45,55), (.26,66,2.95,19)]):
         size += render(f"drum{i}", length, hit(freq,bend,speed))
+    for i, length in enumerate([.34,.21,.17,.32,.15,.47]):
+        size += render(f"accent{i}", length, accent(i))
     print(f"Score bank uses {size} resident PCM bytes")
-    assert size < 610_000
+    assert size < 675_000
 
 
 if __name__ == "__main__":

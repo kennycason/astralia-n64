@@ -1,0 +1,173 @@
+package game.astralia
+
+import com.kengine.input.InputButton
+import com.kengine.input.InputButton.*
+import com.kengine.input.InputState
+import com.kengine.render.RenderCommandType
+import com.kengine.render.RenderContext
+import kotlin.test.*
+
+class InventoryTest {
+    private val idle = InputState()
+    private val r = RenderContext(512)
+
+    private fun Astralia.tap(vararg keys: InputButton) {
+        update(InputState().apply { for (key in keys) set(key) })
+        if (paused) update(idle)
+    }
+
+    private fun Astralia.labels(): List<String> {
+        r.beginFrame(320,240,!keyboardHints)
+        draw(r)
+        assertEquals(0,r.droppedCommandCount)
+        val text = mutableListOf<String>()
+        for (i in 0 until r.commandCount) {
+            if (r.commandField(i,0) != RenderCommandType.DRAW_TEXT) continue
+            val line = r.commandText(i)
+            val x = r.commandField(i,1)
+            val y = r.commandField(i,2)
+            val size = r.commandField(i,3)
+            assertTrue(x >= 12 && x+line.length*6*size <= 308,"$line at $x")
+            assertTrue(y >= 8 && y+7*size <= 232,"$line at $y")
+            if (pausePage == PausePage.INVENTORY && y in 139..184 && x > 132)
+                assertTrue(x >= 137 && x+line.length*6 <= 302,line)
+            text.add(line)
+        }
+        return text
+    }
+
+    @Test fun newRunShowsOnlyPulseAndNewestPickupGetsFocus() {
+        val g = Astralia()
+        g.begin(1)
+        g.tap(START)
+        assertEquals(PausePage.SURFACE,g.pausePage)
+        assertTrue("INVENTORY" in g.labels())
+        g.tap(L)
+        assertEquals(PausePage.INVENTORY,g.pausePage)
+        g.tap(UP)
+        assertEquals(1,g.inventory.count)
+        val labels = g.labels()
+        assertTrue("EQUIPPED BEAM" in labels)
+        assertTrue(Item.entries.drop(1).none { it.label in labels })
+        g.tap(B)
+        val booster = g.here
+        g.body.reset(booster.itemX,booster.y+96)
+        g.update(idle)
+        g.tap(START)
+        g.tap(L)
+        assertEquals(Item.BOOSTER,g.inventory.current)
+        assertEquals(2,g.inventory.count)
+        assertTrue("SPEED BOOSTER" in g.labels())
+        g.tap(DOWN)
+        assertEquals(Item.PULSE,g.inventory.current)
+        g.tap(START)
+        g.update(idle)
+        g.tap(START)
+        g.tap(L)
+        assertEquals(Item.PULSE,g.inventory.current)
+        g.begin(42)
+        g.tap(START)
+        g.tap(L)
+        assertEquals(1,g.inventory.count)
+        assertFalse("SPEED BOOSTER" in g.labels())
+    }
+
+    @Test fun loopThroughAllItemsWithoutFiringOrChangingWeapons() {
+        for (keys in listOf(false,true)) {
+            val g = Astralia(keyboardHints=keys)
+            g.begin(1)
+            g.body.gear = (1 shl Gear.COUNT)-1
+            g.owned = 31
+            g.tap(START,Z)
+            g.tap(L)
+            val seen = mutableSetOf<Item>()
+            val tick = g.tick
+            assertEquals(1+Gear.COUNT+5,g.inventory.count)
+            repeat(g.inventory.count) {
+                val item = g.inventory.current
+                assertTrue(seen.add(item))
+                val labels = g.labels()
+                assertTrue(item.label in labels)
+                assertTrue((if (keys) "ENTER" else "START") in labels)
+                assertEquals(item.beam > 0,"EQUIP" in labels)
+                if (item == Item.BOOSTER) {
+                    assertTrue(labels.any { it.contains(if (keys) "SHIFT" else "HOLD Z") })
+                    assertTrue((if (keys) "AIM AND TAP E TO BURST." else "AIM AND TAP R TO BURST.") in labels)
+                }
+                if (item == Item.JETS) assertTrue("YOU CAN NOW TRIPLE JUMP." in labels)
+                if (item.beam < 0) g.tap(A)
+                g.tap(DOWN)
+            }
+            assertEquals(Item.entries.toSet(),seen)
+            assertEquals(Item.PULSE,g.inventory.current)
+            g.tap(UP)
+            assertEquals(Item.FROST,g.inventory.current)
+            assertEquals(tick,g.tick)
+            assertTrue(g.shots.all { it.life == 0 })
+            assertEquals(0,g.selected)
+            assertFalse(g.confirming || g.leaveFocus)
+        }
+    }
+
+    @Test fun equipOnlyOwnedBeamsWithADeliberatePress() {
+        val g = Astralia()
+        g.begin(1)
+        g.body.gear = Gear.ECHO
+        g.owned = Relic.PLUME or Relic.ORBIT
+        g.tap(START)
+        g.tap(L)
+        assertEquals(4,g.inventory.count)
+        assertFalse("PRISM" in g.labels())
+        g.tap(A,DOWN)
+        assertEquals(0,g.selected)
+        assertEquals(Item.ECHO,g.inventory.current)
+        g.tap(A)
+        assertEquals(Relic.ECHO,g.selected)
+        assertTrue("EQUIPPED BEAM" in g.labels())
+        g.tap(RIGHT)
+        g.tap(A)
+        assertEquals(Relic.ORBIT,g.selected)
+        g.tap(DOWN)
+        g.tap(A)
+        assertEquals(Relic.ORBIT,g.selected)
+        g.tap(DOWN)
+        g.tap(A)
+        assertEquals(0,g.selected)
+        g.tap(START)
+        assertFalse(g.paused || g.title)
+        assertEquals(0,g.selected)
+    }
+
+    @Test fun tabsAndConfirmationCannotAccidentallyEndARun() {
+        val g = Astralia()
+        g.begin(1)
+        val c = g.world.cells.first { it.zone == 0 && it.interior && it.door >= 0 }
+        g.body.reset(c.centerX,c.y+16)
+        g.update(idle)
+        g.tap(START)
+        assertEquals(PausePage.INTERIOR,g.pausePage)
+        g.tap(RIGHT)
+        assertTrue(g.leaveFocus)
+        g.tap(R,A)
+        assertEquals(PausePage.INVENTORY,g.pausePage)
+        assertFalse(g.leaveFocus || g.confirming)
+        g.tap(R)
+        assertEquals(PausePage.SURFACE,g.pausePage)
+        g.tap(C_RIGHT)
+        assertEquals(PausePage.INTERIOR,g.pausePage)
+        g.tap(C_LEFT)
+        assertEquals(PausePage.SURFACE,g.pausePage)
+        g.tap(RIGHT)
+        g.tap(A)
+        g.tap(L)
+        g.tap(C_RIGHT)
+        assertTrue(g.confirming && !g.leaveFocus)
+        assertEquals(PausePage.SURFACE,g.pausePage)
+        assertFalse("INVENTORY" in g.labels())
+        g.tap(B)
+        assertTrue(g.paused && !g.confirming)
+        g.tap(L)
+        g.tap(START)
+        assertFalse(g.paused || g.title)
+    }
+}
