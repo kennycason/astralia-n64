@@ -117,7 +117,7 @@ class AstraliaReplay : PortableGame {
                 pad.set(InputButton.Z)
                 pad.set(InputButton.START)
             }
-            t == 780 || t == 790 -> pad.set(InputButton.L)
+            t == 780 -> pad.set(InputButton.L)
             t == 808 -> pad.set(InputButton.DOWN)
             t == 819 -> pad.set(InputButton.A)
             t == 900 -> pad.set(InputButton.B)
@@ -282,7 +282,7 @@ class AstraliaReplay : PortableGame {
                 if (game.inBattle) fire() else game.followLanternRoute(pad,t)
             }
             pad.set(InputButton.START,t == 2030 || t == 2160)
-            if (t == 2060) pad.set(InputButton.L)
+            if (t == 2050 || t == 2060) pad.set(InputButton.R)
             if (t == 2110) pad.set(InputButton.UP)
             game.update(pad)
             if (t == 238 && !game.body.boosted ||

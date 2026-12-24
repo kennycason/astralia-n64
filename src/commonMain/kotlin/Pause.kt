@@ -3,7 +3,7 @@ package game.astralia
 import com.kengine.render.RenderContext
 
 internal enum class PausePage(val label: String) {
-    SURFACE("SURFACE"), INTERIOR("INTERIOR"), SETTINGS("SETTINGS"), INVENTORY("INVENTORY");
+    SURFACE("SURFACE"), INTERIOR("INTERIOR"), INVENTORY("INVENTORY"), SETTINGS("SETTINGS");
 
     fun next(backwards: Boolean): PausePage {
         val step = if (backwards) entries.size-1 else 1

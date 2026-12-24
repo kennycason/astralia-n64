@@ -16,6 +16,13 @@ class InventoryTest {
         if (paused) update(idle)
     }
 
+    private fun Astralia.openInventoryFromSurface() {
+        assertEquals(PausePage.SURFACE,pausePage)
+        tap(R)
+        tap(R)
+        assertEquals(PausePage.INVENTORY,pausePage)
+    }
+
     private fun Astralia.labels(): List<String> {
         r.beginFrame(320,240,!keyboardHints)
         draw(r)
@@ -40,10 +47,8 @@ class InventoryTest {
         val g = Astralia()
         g.begin(1)
         g.tap(START)
-        assertEquals(PausePage.SURFACE,g.pausePage)
-        assertTrue("INVENTORY" in g.labels())
-        g.tap(L)
-        assertEquals(PausePage.INVENTORY,g.pausePage)
+        assertEquals(listOf("SURFACE","INTERIOR","INVENTORY","SETTINGS"),g.labels().drop(2).take(4))
+        g.openInventoryFromSurface()
         g.tap(UP)
         assertEquals(1,g.inventory.count)
         val labels = g.labels()
@@ -54,7 +59,7 @@ class InventoryTest {
         g.body.reset(booster.itemX,booster.y+96)
         g.update(idle)
         g.tap(START)
-        g.tap(L)
+        g.openInventoryFromSurface()
         assertEquals(Item.BOOSTER,g.inventory.current)
         assertEquals(2,g.inventory.count)
         assertTrue("SPEED BOOSTER" in g.labels())
@@ -63,11 +68,11 @@ class InventoryTest {
         g.tap(START)
         g.update(idle)
         g.tap(START)
-        g.tap(L)
+        g.openInventoryFromSurface()
         assertEquals(Item.PULSE,g.inventory.current)
         g.begin(42)
         g.tap(START)
-        g.tap(L)
+        g.openInventoryFromSurface()
         assertEquals(1,g.inventory.count)
         assertFalse("SPEED BOOSTER" in g.labels())
     }
@@ -79,7 +84,7 @@ class InventoryTest {
             g.body.gear = (1 shl Gear.COUNT)-1
             g.owned = 31
             g.tap(START,Z)
-            g.tap(L)
+            g.openInventoryFromSurface()
             val seen = mutableSetOf<Item>()
             val tick = g.tick
             assertEquals(1+Gear.COUNT+5,g.inventory.count)
@@ -115,7 +120,7 @@ class InventoryTest {
             g.begin(1)
             g.body.gear = Gear.BOOSTER
             g.tap(START)
-            g.tap(L)
+            g.openInventoryFromSurface()
             g.update(InputState().apply { set(Z); set(DOWN) })
             assertTrue("MOVEMENT" in g.labels())
             assertTrue((if (keys) "DOWN + SPACE TO DROP" else "DOWN + A TO DROP") in g.labels())
@@ -131,7 +136,7 @@ class InventoryTest {
         g.body.gear = Gear.ECHO
         g.owned = Relic.PLUME or Relic.ORBIT
         g.tap(START)
-        g.tap(L)
+        g.openInventoryFromSurface()
         assertEquals(4,g.inventory.count)
         assertFalse("PRISM" in g.labels())
         g.tap(A,DOWN)
@@ -164,11 +169,11 @@ class InventoryTest {
         assertEquals(PausePage.INTERIOR,g.pausePage)
         g.tap(RIGHT)
         assertFalse(g.leaveFocus)
+        g.tap(R)
+        assertEquals(PausePage.INVENTORY,g.pausePage)
         g.tap(R,A)
         assertEquals(PausePage.SETTINGS,g.pausePage)
         assertFalse(g.leaveFocus || g.confirming)
-        g.tap(R)
-        assertEquals(PausePage.INVENTORY,g.pausePage)
         g.tap(R)
         assertEquals(PausePage.SURFACE,g.pausePage)
         g.tap(C_RIGHT)
@@ -176,7 +181,7 @@ class InventoryTest {
         g.tap(C_LEFT)
         assertEquals(PausePage.SURFACE,g.pausePage)
         g.tap(L)
-        g.tap(L)
+        assertEquals(PausePage.SETTINGS,g.pausePage)
         g.tap(DOWN)
         g.tap(A)
         g.tap(L)
@@ -188,5 +193,8 @@ class InventoryTest {
         assertTrue(g.paused && !g.confirming)
         g.tap(START)
         assertFalse(g.paused || g.title)
+        g.update(idle)
+        g.tap(START)
+        assertEquals(PausePage.INTERIOR,g.pausePage)
     }
 }

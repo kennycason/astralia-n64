@@ -407,7 +407,6 @@ class AstraliaTest {
         assertFalse(g.title || g.paused)
         tap(InputButton.START)
         tap(InputButton.L)
-        tap(InputButton.L)
         assertEquals(PausePage.SETTINGS,g.pausePage)
         tap(InputButton.DOWN)
         tap(InputButton.A)

@@ -47,7 +47,7 @@ class LabyrinthTest {
         g.health = 3
         g.tap(START)
         g.tap(L)
-        g.tap(L)
+        assertEquals(PausePage.SETTINGS,g.pausePage)
         assertEquals(0,g.settingsRow)
         g.tap(A)
         g.tap(A)

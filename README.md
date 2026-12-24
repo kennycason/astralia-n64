@@ -45,7 +45,8 @@ and the shoulders to dial in **1AF142**. Values wrap from FFFFFF to 000000.
 
 **Start** pauses or resumes, even while holding Z. Pause opens the map
 for your current location. Use **L / R** to move between **Surface**,
-**Interior**, **Settings** and **Inventory**. From the surface, press L once for Inventory.
+**Interior**, **Inventory** and **Settings**. To reach Inventory, press R twice
+from Surface or once from Interior.
 On Mac, use **Enter** to pause and **Q / E** to change pages.
 
 Inventory starts with Pulse and shows only what you have collected. It
