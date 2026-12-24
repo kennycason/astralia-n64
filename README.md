@@ -336,12 +336,16 @@ guard to reveal a crystal on the right. Drop back through the bridge with
 | K | Kinetic | Black Kiln, upper gallery | Charges the booster in 12 ticks. Boost and burst hits deal eight damage instead of five. |
 | H | Halo | Orchid Court, triple jump | Spin jumps clear nearby enemy shots. Breaking spin ends the shield. |
 | L | Lance | Glass Station, triple jump | Hold R for 0.7 seconds until the reticle turns gold. Press B for five extra damage on the center shot. |
-| E | Echo | Above Signal Shaft | Opens the Moon Archive. Bounces once and deals triple damage after reflection. |
+| E | Echo | Above Signal Shaft | Opens the Moon Archive. Deals 1× damage directly, 2× after one bounce and 3× from the second bounce onward. |
 | C | Coil | Star Observatory, double jump | Extends the stored burst from 3.5 to 6 seconds. |
 | F | Firefly | The Cistern, double jump | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | The Foundry, double jump | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
 | R | Ripple | Hidden Lotus Dusk climb | Expanding red and blue waves pierce wisps. Walls stop them. |
 | M | Seeker pods | Hidden climbs in Tidal, Cinder, Spore and Rime | Each pod adds one simultaneous homing missile, up to four. |
+
+Beams travel up to 540 pixels. Echo can travel up to 864 pixels and keeps
+ricocheting until it hits a target or runs out of time. Each bright mark
+in its trail shows one point of damage. Lance adds five damage once on hit.
 
 ### Hidden weapon paths
 

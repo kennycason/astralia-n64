@@ -97,7 +97,11 @@ internal class Aim {
 }
 
 internal class Bolt {
-    companion object { const val CHARGE = 42 }
+    companion object {
+        const val CHARGE = 42
+        private const val FLIGHT = 60
+        private const val ECHO_FLIGHT = 96
+    }
     var charged = false
         private set
     private var px = 0
@@ -108,11 +112,12 @@ internal class Bolt {
         private set
     var dy = 0
         private set
-    private var reflected = false
+    var power = 1
+        private set
     var kind = 0
         private set
     var life = 0
-    val radius get() = if (kind == Relic.RIPPLE) minOf(23,6+(38-life)*2) else 3
+    val radius get() = if (kind == Relic.RIPPLE) minOf(23,6+(FLIGHT-life)*2) else 3
 
     fun steer(u: Int, v: Int) {
         val dist = maxOf(1,abs(u-x),abs(v-y))
@@ -120,15 +125,18 @@ internal class Bolt {
         dy += ((v-y)*132/dist-dy).coerceIn(-34,34)
     }
 
-    fun fire(x: Int, y: Int, vx: Int, vy: Int, item: Int, charged: Boolean = false) {
+    fun fire(
+        x: Int, y: Int, vx: Int, vy: Int, item: Int, charged: Boolean = false,
+        flight: Int = if (item == Relic.ECHO) ECHO_FLIGHT else FLIGHT
+    ) {
         this.charged = charged
         px = x * 256
         py = y * 256
         dx = vx
         dy = vy
-        reflected = false
+        power = if (item == Relic.PRISM) 2 else 1
         kind = item
-        life = 38
+        life = flight
     }
 
     fun advance(w: Astralia) {
@@ -173,14 +181,17 @@ internal class Bolt {
             val b = c.blocks[i]
             if (!b.oneWay && x in b.left until b.right && y in b.bottom until b.top) {
                 if (kind == Relic.ECHO) {
-                    if (!reflected) {
-                        // Reflect only the component that crossed the solid face.
-                        if ((oldX shr 8) !in b.left until b.right) dx = -dx else dy = -dy
-                        px = oldX
-                        py = oldY
-                        reflected = true
-                        return
+                    // Only a crossing earns a bounce. A closing door can
+                    // otherwise trap a shot inside the same block every tick.
+                    when {
+                        (oldX shr 8) !in b.left until b.right -> dx = -dx
+                        (oldY shr 8) !in b.bottom until b.top -> dy = -dy
+                        else -> { life = 0; return }
                     }
+                    px = oldX
+                    py = oldY
+                    power = minOf(3,power+1)
+                    return
                 }
                 life = 0
                 return
@@ -191,7 +202,7 @@ internal class Bolt {
             return
         }
         val target = w.fight
-        val power = (if (reflected) 3 else if (kind == Relic.PRISM) 2 else 1) + (if (charged) 5 else 0)
+        val damage = power + if (charged) 5 else 0
         for (i in 0..2) if (c.wisps and (1 shl i) != 0 &&
             abs(x-c.wispX(i,w.tick)) <= 8+radius && abs(y-c.wispY(i,w.tick)) <= 8+radius) {
             w.scatter(c,i)
@@ -204,13 +215,13 @@ internal class Bolt {
         if (c.enemy && abs(x-w.enemyX(c)) <= (medium?.rx ?: 12)+radius &&
             abs(y-w.enemyY(c)) <= (medium?.ry ?: 12)+radius) {
             life = 0
-            w.strike(power,victim=c)
+            w.strike(damage,victim=c)
         } else if (w.inBattle) {
             val part = if (w.hydraBattle) target.hydra.partAt(target,x,y,radius+1,radius+1) else -1
             val hit = if (w.hydraBattle) part >= 0 else abs(x-target.x) <= 28+radius && abs(y-target.y) <= 28+radius
             if (!hit) return
             life = 0
-            w.strike(power,part)
+            w.strike(damage,part)
         }
     }
 

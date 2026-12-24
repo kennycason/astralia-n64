@@ -23,7 +23,8 @@ class Astralia(
         private set
     internal var jumpNotice = 0
         private set
-    internal val shots = Array(10) { Bolt() }
+    // Firefly can sustain five Orbit volleys while six older Echo shots are still flying.
+    internal val shots = Array(21) { Bolt() }
     internal val missiles = MissileRack()
     internal val counterfire = Counterfire()
     internal val missileCount get() = (gear and Gear.MISSILES).countOneBits()

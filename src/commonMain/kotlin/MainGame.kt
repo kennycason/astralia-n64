@@ -201,7 +201,7 @@ class MainGame(internal val diagnostics: Boolean = false) : PortableGame {
 
     private fun launch(dx: Int, dy: Int) {
         for (bolt in shots) if (bolt.life == 0) {
-            bolt.fire(body.x, palm, dx, dy, selected)
+            bolt.fire(body.x, palm, dx, dy, selected, flight = 38)
             return
         }
     }

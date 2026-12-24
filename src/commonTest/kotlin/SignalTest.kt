@@ -148,7 +148,74 @@ class SignalTest {
         }
     }
 
-    @Test fun echoReflectsOnceAndCannotBypassBreaker() {
+    @Test fun echoBuildsDamageOnSuccessiveWallsAndResetsOnReuse() {
+        val g = Astralia().apply { begin(1) }
+        val shaft = g.world.cells[g.world.start+Atlas.COLS]
+        shaft.sunblade = true
+        val bolt = Bolt()
+        for (charged in listOf(false,true)) for (walls in 0..4) {
+            // Let Echo cross the empty shaft until the target enters the firing lane.
+            shaft.enemy = false
+            shaft.wounds = 0
+            bolt.fire(shaft.centerX,g.enemyY(shaft),256,0,Relic.ECHO,charged)
+            repeat(walls) {
+                val before = bolt.dx
+                while (bolt.life > 0 && bolt.dx == before) bolt.advance(g)
+                assertEquals(-before,bolt.dx)
+                assertTrue(bolt.life > 0)
+            }
+            shaft.enemy = true
+            repeat(4) { bolt.advance(g) }
+            val expected = intArrayOf(1,2,3,3,3)[walls] + if (charged) 5 else 0
+            assertEquals(expected,shaft.wounds,"walls=$walls charged=$charged")
+            assertEquals(0,bolt.life)
+        }
+    }
+
+    private fun openFiringLane() = Astralia().apply {
+        begin(1)
+        for (i in 0..3) {
+            val room = world.cells[here.id+i]
+            room.exits = Way.E or Way.W
+            room.count = 0
+            room.enemy = false
+            room.wisps = 0
+            room.ramp = false
+        }
+    }
+
+    @Test fun beamsReachBeyondOneScreenAndEchoHasExtraFlightTime() {
+        val g = openFiringLane()
+        val c = g.here
+        val bolt = Bolt()
+        for (kind in intArrayOf(Relic.ECHO,0,Relic.PRISM,Relic.ORBIT,Relic.RIPPLE)) {
+            bolt.fire(c.centerX,c.y+80,256,0,kind)
+            val ticks = if (kind == Relic.ECHO) 96 else 60
+            repeat(ticks-1) { bolt.advance(g) }
+            assertEquals(1,bolt.life)
+            bolt.advance(g)
+            assertEquals(0,bolt.life)
+            assertEquals(c.centerX+9*ticks,bolt.x)
+            assertEquals(if (kind == Relic.PRISM) 2 else 1,bolt.power)
+        }
+    }
+
+    @Test fun switchingFromRapidEchoToOrbitKeepsEveryShotInTheVolley() {
+        val g = openFiringLane()
+        g.here.step(96,80)
+        g.body.reset(g.here.centerX,g.here.y+96)
+        g.body.gear = Gear.ECHO or Gear.RAPID
+        g.owned = Relic.ORBIT
+        g.selected = Relic.ECHO
+        val fire = InputState().apply { set(InputButton.B) }
+        repeat(42) { g.update(fire) }
+        g.selected = Relic.ORBIT
+        repeat(49) { g.update(fire) }
+        assertEquals(6,g.shots.count { it.kind == Relic.ECHO && it.life > 0 })
+        assertEquals(15,g.shots.count { it.kind == Relic.ORBIT && it.life > 0 })
+    }
+
+    @Test fun echoExpiresEvenBetweenWallsAndCannotBypassBreaker() {
         val g = Astralia()
         g.begin(0)
         val c = g.here
@@ -162,7 +229,9 @@ class SignalTest {
         bolt.fire(c.x+160,c.y+300,256,0,Relic.ECHO)
         repeat(5) { bolt.advance(g) }
         assertTrue(bolt.dx < 0 && bolt.life > 0)
-        repeat(10) { bolt.advance(g) }
+        repeat(90) { bolt.advance(g) }
+        assertEquals(1,bolt.life)
+        bolt.advance(g)
         assertEquals(0,bolt.life)
         val gap = g.world.cells.first { it.cracks and Way.E != 0 }
         for (kind in intArrayOf(0,Relic.PRISM,Relic.ORBIT,Relic.ECHO)) {

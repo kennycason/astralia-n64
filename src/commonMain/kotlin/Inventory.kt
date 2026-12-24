@@ -160,8 +160,9 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
             if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
             if (keys) "HOLD E TO AIM IN PLACE." else "HOLD R TO AIM IN PLACE.",
             if (keys) "PRESS I FOR PULSE." else "C-DOWN RETURNS TO PULSE.")
-        Item.ECHO -> r.lines("BOUNCES OFF A WALL ONCE.",
-            "A BOUNCE TRIPLES DAMAGE.", "OPENS THE MOON ARCHIVE.")
+        Item.ECHO -> r.lines("DIRECT HIT   1X DAMAGE",
+            "ONE BOUNCE   2X DAMAGE", "TWO OR MORE   3X DAMAGE",
+            "OPENS THE MOON ARCHIVE.")
         Item.PRISM -> r.lines("SHOTS DEAL DOUBLE DAMAGE.",
             if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
             "OPENS SPORE HOLLOW.")
