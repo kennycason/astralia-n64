@@ -20,10 +20,12 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     TOWER("LANTERN   CLIMB THE EAST TOWER"),
     WEST("LANTERN   WEST TO THE STEPS"),
     ROOF("LANTERN   EAST ACROSS THE ROOFTOPS"),
-    SIGNAL("A SIGNAL ABOVE   CLIMB THE SHAFT"),
+    SIGNAL("ECHO ABOVE   CLIMB SIGNAL SHAFT"),
+    TURN("CLIMB HERE   THEN HEAD WEST"),
+    RELAY("SPEED BOOSTER   WEST TO DUSK RELAY"),
+    FORK("CLIMB TO THE OBSERVATORY AND TOWER"),
     WINGS("JET WINGS   ONE FLOOR UP"),
-    CRYSTAL("JUMP FOR THE SPEED BOOSTER"),
-    SUMMON("APPROACH THE GOLD SEAL TO SUMMON")
+    CRYSTAL("JUMP FOR THE SPEED BOOSTER")
 }
 
 // Remember lessons across deaths. Time and consume them in update only,
@@ -46,7 +48,6 @@ internal class Lessons {
         val c = g.here
         val next = when {
             g.inBattle || g.jumpNotice > 0 || g.timer > 0 || g.nearDoor -> null
-            g.atAltar && !g.nearAltar -> Lesson.SUMMON
             g.target.boss -> null
             c.switchX != 0 || c.links != c.exits || c.underpass && !g.body.hasSlide -> null
             g.body.bank > 0 -> Lesson.BURST
@@ -55,10 +56,13 @@ internal class Lessons {
             c.item == Gear.BOOSTER -> Lesson.CRYSTAL
             g.body.boosted -> Lesson.SPEED
             c.kind == Place.CHIMNEY -> Lesson.WALL
-            c.id == g.world.start && g.gear and Gear.ECHO == 0 && g.body.hasBooster -> Lesson.SIGNAL
+            c.id == g.world.ascent -> Lesson.TURN
+            c.id == g.world.ascent+Atlas.COLS && !g.body.hasBooster -> Lesson.RELAY
+            c.id == g.world.junction-Atlas.COLS -> Lesson.FORK
+            c.id == g.world.junction && g.gear and Gear.ECHO == 0 -> Lesson.SIGNAL
             c.room == 0 && g.owned and Relic.PLUME == 0 -> when {
-                c.id == g.world.start+3 -> Lesson.TOWER
-                c.id == g.world.start+3+Atlas.COLS -> Lesson.WEST
+                c.id == g.world.junction+3 -> Lesson.TOWER
+                c.id == g.world.junction+3+Atlas.COLS -> Lesson.WEST
                 c.row == g.world.cells[g.world.lairs[0]].row -> Lesson.ROOF
                 else -> null
             }

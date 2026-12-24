@@ -148,6 +148,12 @@ internal class Score {
             return
         }
         val z = if (g.inBattle) g.target.zone else g.here.zone
+        if (g.arrivalTicks > 0) {
+            // Give the gate and the voice space before the first beat.
+            sustain(audio,pads[battles[z].harmony[0]-'0'],if (g.paused) 14 else 28)
+            current = null
+            return
+        }
         val song = when {
             g.inBattle -> battles[z]
             g.here.vault -> vaults[z]

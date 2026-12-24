@@ -17,7 +17,7 @@ class AtlasTest {
             for (keys in intArrayOf(0, 1, 7, 31)) {
                 a.unlock(keys)
                 for (c in a.cells) if (a.accessible(c.zone,keys)) {
-                    body.reset(if (c.exits and Way.S != 0) c.x+160 else c.x+80,c.y+16)
+                    body.reset(if (c.kind == Place.CHIMNEY || c.exits and Way.S != 0) c.x+160 else c.x+80,c.y+16)
                     var old = c
                     repeat(12) {
                         val dir = random.nextInt(-1,2)
@@ -138,6 +138,7 @@ class AtlasTest {
         val seen = BooleanArray(queue.size)
         val patrols = IntArray(Atlas.ZONES)
         val origins = BooleanArray(Atlas.SURFACE*Atlas.COLS)
+        val openings = mutableSetOf<Pair<Int,Int>>()
         var small = queue.size
         var large = 0
         for (i in 0..10_000) {
@@ -149,8 +150,29 @@ class AtlasTest {
             atlas.generate(seed)
             origins[atlas.start] = true
             val lantern = atlas.cells[atlas.lairs[0]]
-            check(lantern.row == atlas.cells[atlas.start].row+2)
+            check(lantern.row == atlas.cells[atlas.start].row+4)
+            openings.add((atlas.ascent-atlas.start) to (atlas.ascent+Atlas.COLS-atlas.relay))
+            // Follow every possible exit before the junction. Check the
+            // shortest route, not just the distance on the printed map.
             var approach = atlas.start
+            var previous = -1
+            var distance = 0
+            while (approach != atlas.junction) {
+                val c = atlas.cells[approach]
+                check(c.zone == 0 && c.lair < 0 && c.door < 0 && !c.underpass && !c.shrine)
+                check(c.item == if (c.id == atlas.relay) Gear.BOOSTER else 0)
+                if (c.id == atlas.relay) check(distance >= 6)
+                var next = -1
+                for (k in steps.indices) if (c.links and (1 shl k) != 0 && c.id+steps[k] != previous) {
+                    check(next == -1) { "Opening shortcut in seed $seed at ${c.id}" }
+                    next = c.id+steps[k]
+                }
+                check(next >= 0 && ++distance <= 15)
+                previous = approach
+                approach = next
+            }
+            check(distance >= 10 && atlas.cells[atlas.relay].item == Gear.BOOSTER)
+            check(atlas.cells[atlas.junction].exits and Way.N == 0)
             for (step in intArrayOf(1,1,1,Atlas.COLS,-1,Atlas.COLS)) {
                 val c = atlas.cells[approach]
                 check(c.lair < 0 && !c.underpass && (!c.enemy || !c.sentry))
@@ -159,8 +181,7 @@ class AtlasTest {
                 approach += step
             }
             check(approach < lantern.id && atlas.cells[lantern.id-1].feature)
-            check(atlas.cells[atlas.start+1].medium == MediumEnemy.PETAL_MANTIS)
-            check(atlas.cells[atlas.start+3].item == Gear.BOOSTER)
+            check(atlas.cells[atlas.junction+1].medium == MediumEnemy.PETAL_MANTIS)
             check(atlas.cells.count { it.interior && it.wingGate == 1 } == 3 && atlas.cells.count { it.interior && it.wingGate == 2 } == 2)
             for (id in approach until lantern.id) check(atlas.cells[id].exits and Way.E != 0)
             check(atlas.cells.count { it.trail == Trail.PRIZE } == 5)
@@ -179,7 +200,7 @@ class AtlasTest {
                         check(c.item != 0 && c.links == Way.S && atlas.cells[c.id-Atlas.COLS].wingGate != 0)
                         continue
                     }
-                    check((c.id == atlas.start+1 || c.room != atlas.cells[atlas.lairs[c.zone]].room) && c.lair < 0)
+                    check((c.id == atlas.junction+1 || c.room != atlas.cells[atlas.lairs[c.zone]].room) && c.lair < 0)
                     check(!c.feature && !c.underpass && c.kind != Place.CHIMNEY && c.kind != Place.WORKS)
                     check(c.zone != 0 || !c.interior || c.vault)
                     check(c.door < 0 && !c.chart && !c.shard && !c.cache && !c.shrine && c.item == 0)
@@ -256,7 +277,7 @@ class AtlasTest {
             }
             // The lesson and both halves of the west gateway must precede
             // every possible slide gate, including a start at column one.
-            val porch = atlas.cells[atlas.start-1]
+            val porch = atlas.cells[atlas.junction-1]
             val front = atlas.cells[porch.door]
             check(porch.lock == Doors.BOOST && porch.links and Way.E != 0)
             check(front.links and Way.E != 0 && atlas.cells[front.id+1].item == Gear.SLIDE)
@@ -326,7 +347,9 @@ class AtlasTest {
                         3 -> keys == 31
                         else -> false
                     }
-                    val reachable = allowed && (!c.vault || Doors.open(Doors.inner[c.zone],keys,Gear.BOOSTER or Gear.ECHO)) &&
+                    val aboveHatch = c.id == atlas.junction+Atlas.COLS || c.id == atlas.junction+2*Atlas.COLS
+                    val reachable = allowed && (!aboveHatch || keys and Relic.PLUME != 0) &&
+                        (!c.vault || Doors.open(Doors.inner[c.zone],keys,Gear.BOOSTER or Gear.ECHO)) &&
                         (!c.guarded || atlas.cells[c.id-Atlas.COLS].wingGate <= jumps)
                     check(seen[c.id] == reachable) { "seed $seed, keys $keys, cell ${c.id}" }
                 }
@@ -335,6 +358,7 @@ class AtlasTest {
         }
         println("Sampled seeds passed. Active cell counts $small..$large.")
         assertTrue(origins.count { it } >= 50)
+        assertTrue(openings.size >= 4)
         assertTrue(small >= 300 && large <= 690 && large > small)
     }
 }

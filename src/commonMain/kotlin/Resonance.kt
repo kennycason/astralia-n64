@@ -2,22 +2,48 @@ package game.astralia
 
 import com.kengine.render.RenderContext
 
-internal fun Astralia.drawAltar(r: RenderContext, c: Chunk) {
-    val x = c.centerX-cameraX+160
-    val floor = cameraY+104-c.y
-    if (x !in -40..360) return
-    val y = floor-27+wave[(tick/4) and 31]/80
-    val tint = Atlas.colors[c.zone]
-    r.fillRect(x-24,floor-4,48,5,INK)
-    for (d in -1..1 step 2) {
-        r.drawTriangle(x+d*24,floor-3,x+d*18,y-9,x+d*14,floor-2,tint)
-        r.drawTriangle(x-13,y,x,y+d*18,x+13,y,GOLD)
-        r.drawTriangle(x-10,y,x,y+d*8,x+10,y,INK)
+internal const val ARRIVAL = 54
+internal const val REVEAL = 14
+
+// The portcullis hits the floor, shards spiral into a dark iris, then
+// the iris tears open over the guardian's first full-size pose.
+internal fun Astralia.drawArrival(r: RenderContext) {
+    val t = ARRIVAL-arrivalTicks-8
+    if (t < 0) return
+    val x = fight.x-cameraX+160
+    val y = cameraY+120-fight.y
+    val color = Atlas.colors[target.zone]
+    val burst = REVEAL-arrivalTicks
+    val radius = if (burst < 0) 20+burst*burst/12 else 17+burst*7
+    val reach = if (burst < 0) 14+t/2 else arrivalTicks*3
+    for (j in 0 until 12) {
+        val a = (j*32/12+target.zone*3+t/2) and 31
+        val u = wave[a]
+        val v = wave[(a+8) and 31]
+        val d = radius+if (j%2 == 0) 9 else 0
+        val tip = if (burst < 0) reach else -reach
+        val curl = if (burst < 0) 15 else 0
+        val sx = x+u*d/256
+        val sy = y+v*d/256
+        r.drawTriangle(sx-v/74,sy+u/74,sx+v/74,sy-u/74,
+            sx+(u*tip+v*curl)/256,sy+(v*tip-u*curl)/256,if (j%3 == 0) PALE else color)
     }
-    r.fillRect(x-2,y-5,5,10,PALE)
-    for (i in 0..5) {
-        val a = (tick/3+i*32/6) and 31
-        r.fillRect(x+wave[a]/10-1,y+wave[(a+8) and 31]/11-1,3,3,tint)
+    if (burst < 0) {
+        val w = 6+t
+        val h = 3+t/2
+        for (d in -1..1 step 2) {
+            r.drawTriangle(x-w-6,y,x,y+d*(h+6),x+w+6,y,color)
+            r.drawTriangle(x-w,y,x,y+d*h,x+w,y,INK)
+            r.drawTriangle(x-4,y,x,y+d*h,x+4,y,PALE)
+        }
+    } else if (burst < 9) {
+        val w = (9-burst)*13
+        val h = (9-burst)*7
+        for (d in -1..1 step 2) {
+            r.drawTriangle(x-w,y,x,y+d*h,x+w,y,color)
+            r.drawTriangle(x-w,y,x,y+d*h/2,x+w,y,PALE)
+        }
+        r.star(x,y,h,PALE)
     }
 }
 

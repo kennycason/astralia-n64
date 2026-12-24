@@ -190,7 +190,7 @@ internal class Bolt {
                     }
                     px = oldX
                     py = oldY
-                    power = minOf(3,power+1)
+                    power++
                     return
                 }
                 life = 0

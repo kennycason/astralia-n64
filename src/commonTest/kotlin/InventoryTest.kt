@@ -159,6 +159,30 @@ class InventoryTest {
         assertEquals(0,g.selected)
     }
 
+    @Test fun onlyTheFocusedAnswerHasAFilledBackground() {
+        val g = Astralia().apply { begin(1) }
+        g.tap(START)
+        g.tap(L)
+        for (row in 0..1) {
+            if (row == 1) g.tap(DOWN)
+            g.tap(A)
+            for (key in listOf(null,LEFT,RIGHT)) {
+                if (key != null) g.tap(key)
+                val yes = key == LEFT
+                val text = g.labels()
+                assertTrue("YES" in text && "NO" in text)
+                val lines = (0 until r.commandCount).filter {
+                    r.commandField(it,0) == RenderCommandType.FILL_RECT &&
+                        r.commandField(it,2) == 99+row*64 && r.commandField(it,4) == 11
+                }
+                assertEquals(1,lines.size)
+                assertEquals(if (yes) 187 else 239,r.commandField(lines.single(),1))
+                assertEquals(if (yes) PINK else MINT,r.commandField(lines.single(),5))
+            }
+            g.tap(B)
+        }
+    }
+
     @Test fun tabsAndConfirmationCannotAccidentallyEndARun() {
         val g = Astralia()
         g.begin(1)

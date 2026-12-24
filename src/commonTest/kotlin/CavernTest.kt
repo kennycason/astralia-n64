@@ -21,7 +21,8 @@ class CavernTest {
     @Test fun bothArmsOfTheJunctionStayVisibleBelowTheShaft() {
         val g = Astralia()
         g.begin(0x1af142)
-        val root = g.here
+        g.world.unlock(Relic.PLUME)
+        val root = g.world.cells[g.world.junction]
         val shaft = g.world.cells[root.id+Atlas.COLS]
         for (sign in listOf(-1,1)) {
             val arm = g.world.cells[root.id+sign]
@@ -41,7 +42,10 @@ class CavernTest {
     @Test fun climbingAndDroppingDoesNotSnapOrLoseThePlayer() {
         val g = Astralia()
         g.begin(0x1af142)
-        val c = g.here
+        g.world.unlock(Relic.PLUME)
+        val c = g.world.cells[g.world.junction]
+        g.cameraX = c.centerX
+        g.cameraY = c.y+105
         g.body.reset(c.centerX,c.y+16)
         val jump = pad(InputButton.A)
         val down = pad(InputButton.A,InputButton.DOWN)
@@ -143,7 +147,7 @@ class CavernTest {
         val lair = g.world.cells[g.world.lairs[0]]
         g.body.reset(lair.x+80,lair.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         g.grace = 0
         val p = g.fight.petals[0]
         p.px = g.body.x*256
@@ -165,7 +169,7 @@ class CavernTest {
         val c = g.world.cells[g.world.lairs[3]]
         g.body.reset(c.x+140,c.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         val f = g.fight
         val h = f.hydra
         assertTrue(g.hydraBattle)

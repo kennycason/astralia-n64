@@ -17,7 +17,7 @@ internal object Doors {
     )
     fun requirement(lock: Int) = when (lock) {
         BOOST -> "SEALED   NEED SPEED BOOSTER"
-        Relic.ECHO -> "SEALED   FIND ECHO ABOVE THE START"
+        Relic.ECHO -> "SEALED   FIND ECHO IN SIGNAL SHAFT"
         Relic.PLUME -> "SEALED   NEED PLUME"
         Relic.PRISM -> "SEALED   NEED PRISM"
         Relic.ORBIT -> "SEALED   NEED ORBIT"
@@ -45,6 +45,9 @@ internal fun Astralia.doorHint(c: Chunk): String {
 internal val Chunk.eastTower get() = room == 0 && kind == Place.GROVE && exits and Way.E == 0
 
 internal fun Chunk.placeName() = when {
+    kind == Place.RELAY -> "DUSK RELAY"
+    kind == Place.TERRACE -> "STAR TERRACE"
+    kind == Place.GROTTO -> "RAIN HOLLOW"
     belfry -> "THE BELFRY"
     basin > 0 -> "THE OVERLOOK"
     vault -> Doors.vaults[zone]

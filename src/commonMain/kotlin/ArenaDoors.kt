@@ -11,10 +11,11 @@ internal fun Astralia.arenaDoors(r: RenderContext, c: Chunk) {
     val bottom = floor-(Atlas.LINTEL-16)
     val top = floor-224
     val locked = c.gates != 0
+    val closing = ARRIVAL-arrivalTicks
     val cleared = !world.cells[c.lair].boss
     val tint = when {
         cleared -> MINT
-        locked && fight.time < 15 -> PALE
+        locked && closing < 15 -> PALE
         locked || c.zone == 3 -> PINK
         else -> GOLD
     }
@@ -37,7 +38,7 @@ internal fun Astralia.arenaDoors(r: RenderContext, c: Chunk) {
         }
         val closed = c.exits and c.arenaSide == 0
         if (closed) {
-            val drop = if (locked) minOf(floor-bottom,8*fight.time) else floor-bottom
+            val drop = if (locked) minOf(floor-bottom,8*closing) else floor-bottom
             r.fillRect(x-8,bottom,16,drop,INK)
             for (j in -1..1) r.fillRect(x+j*5-1,bottom,2,drop,tint)
             r.fillRect(x-8,bottom+drop-4,16,4,tint)
@@ -57,7 +58,7 @@ internal fun Astralia.arenaDoors(r: RenderContext, c: Chunk) {
         val y = if (bit == Way.N) top+8 else floor+8
         if (y !in -16..256) continue
         if (c.gates and bit != 0) {
-            val reach = minOf(144,fight.time*12)
+            val reach = minOf(144,closing*12)
             r.fillRect(mid-reach,y-2,reach*2,4,tint)
             r.padlock(mid,y,tint)
         } else if (c.exits and bit != 0) {

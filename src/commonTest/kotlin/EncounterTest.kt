@@ -8,15 +8,18 @@ import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 import kotlin.test.*
 
-// Isolated encounter tests skip the approach but still break the seal.
-internal fun Astralia.summon() {
-    check(hitAltar(here.centerX,here.y+40))
+// Isolated combat checks start after the real gate animation.
+internal fun Astralia.awaitArrival() {
+    assertTrue(inBattle)
+    val idle = InputState()
+    repeat(arrivalTicks) { update(idle) }
+    assertEquals(0,arrivalTicks)
 }
 
 class EncounterTest {
     private val idle = InputState()
 
-    @Test fun theLanternNeedsBothClimbsButNoGear() {
+    @Test fun theLanternNeedsFourClimbsButNoGear() {
         val g = Astralia()
         val pad = InputState()
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
@@ -25,11 +28,12 @@ class EncounterTest {
             pad.reset()
             pad.set(InputButton.RIGHT)
             pad.set(InputButton.Z)
-            repeat(400) { g.update(pad) }
+            repeat(520) { g.update(pad) }
             assertFalse(g.inBattle)
-            assertEquals(g.world.start+3,g.here.id)
+            assertEquals(g.world.ascent,g.here.id)
+            assertEquals(0,g.gear)
             var t = 0
-            while (!g.inBattle && t < 1600) {
+            while (!g.inBattle && t < 3400) {
                 pad.reset()
                 g.followLanternRoute(pad,t++)
                 g.update(pad)
@@ -61,12 +65,14 @@ class EncounterTest {
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
             var t = 0
-            while (!g.inBattle && t < 1600) {
+            while (!g.inBattle && t < 3400) {
                 pad.reset()
                 g.followLanternRoute(pad,t++)
                 g.update(pad)
             }
             assertTrue(g.inBattle && g.gear == 0)
+            g.awaitArrival()
+            val entryHealth = g.health
             var sawSweep = false
             var sawColumn = false
             var elapsed = 0
@@ -84,7 +90,7 @@ class EncounterTest {
                 if (sweep) sawSweep = true
                 pad.set(InputButton.A,sweep || elapsed in 78..119 || elapsed in 322..363)
                 g.update(pad)
-                assertEquals(g.capacity,g.health,"seed $seed frame $elapsed")
+                assertEquals(if (g.inBattle) entryHealth else g.capacity,g.health,"seed $seed frame $elapsed")
                 elapsed++
             }
             assertTrue(sawSweep && sawColumn)
@@ -97,7 +103,7 @@ class EncounterTest {
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         g.grace = 0
         repeat(30) {
             // Keep overlapping the moving eye before its first projectile.
@@ -154,7 +160,7 @@ class EncounterTest {
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         val r = RenderContext(512)
         for (hp in listOf(42,35,9,1)) {
             if (hp < g.fight.health) g.strike(g.fight.health-hp)
@@ -172,7 +178,9 @@ class EncounterTest {
 
     @Test fun firingUpTheShaftWoundsTheVisibleSentryBeforeEntry() {
         val g = Astralia().apply { begin(1) }
-        val root = g.here
+        g.owned = Relic.PLUME
+        g.world.unlock(g.owned)
+        val root = g.world.cells[g.world.junction]
         val upper = g.world.cells[root.id+Atlas.COLS]
         upper.enemy = true
         upper.variant = 5-upper.id%5
@@ -212,7 +220,9 @@ class EncounterTest {
 
     @Test fun wallsAndClosedPassagesStillBlockDistantShots() {
         val g = Astralia().apply { begin(1) }
-        val root = g.here
+        g.owned = Relic.PLUME
+        g.world.unlock(g.owned)
+        val root = g.world.cells[g.world.junction]
         val upper = g.world.cells[root.id+Atlas.COLS]
         upper.enemy = true
         val shot = Bolt()
@@ -235,7 +245,7 @@ class EncounterTest {
         west.enemy = true
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         val shot = Bolt()
         shot.fire(c.x+2,g.enemyY(west),-256,0,0,charged=true)
         repeat(35) { shot.advance(g) }
@@ -251,7 +261,7 @@ class EncounterTest {
         val c = g.world.cells[g.world.lairs[1]]
         g.body.reset(c.x+160,c.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         g.grace = 0
         val hazard = g.fight.hazard
         repeat(12) { g.update(idle) }
@@ -319,7 +329,7 @@ class EncounterTest {
             // Isolate the low beam from the opening aimed shot.
             g.grace = 210
             g.update(idle)
-            g.summon()
+            g.awaitArrival()
             repeat(201) { g.update(idle) }
             assertEquals(Laser.LIVE+20,g.fight.laser.remaining)
             val pad = InputState().apply { set(InputButton.A,jump) }
@@ -341,7 +351,7 @@ class EncounterTest {
             g.cameraX = c.x+360
             g.cameraY = c.y+109
             g.update(idle)
-            g.summon()
+            g.awaitArrival()
             val x = g.fight.x
             val y = g.fight.y
             g.strike(g.fight.maximum)
@@ -377,7 +387,7 @@ class EncounterTest {
         g.cameraX = g.body.x
         g.cameraY = c.y+106
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         for (i in 0..2) g.strike(99,i)
         val x = g.fight.x
         g.strike(99,Hydra.CORE)
@@ -419,7 +429,7 @@ class EncounterTest {
             }
             g.body.reset(c.x+80,c.y+16)
             g.update(idle)
-            if (battle) g.summon()
+            if (battle) g.awaitArrival()
             assertEquals(battle,g.inBattle)
             val notes = mutableListOf<Int>()
             repeat(5000) {
@@ -428,11 +438,7 @@ class EncounterTest {
                 for (i in 0 until audio.commandCount) {
                     if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) notes.add(audio.commandField(i,1))
                 }
-                // The gate closes on the first downbeat. Keep its effect
-                // separate from the three-command music budget.
-                val gate = battle && it == 0
-                if (gate) assertTrue(notes.remove(AudioAssetId.sound("passage")))
-                assertTrue(audio.commandCount <= if (gate) 4 else 3)
+                assertTrue(audio.commandCount <= 3)
             }
             assertTrue(AudioAssetId.sound("accent$z") in notes)
             assertTrue(scores.add(notes))

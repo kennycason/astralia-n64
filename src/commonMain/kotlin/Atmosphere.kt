@@ -172,7 +172,7 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             r.fillRect(x+swing,y+30,1,7,PINK)
         }
     }
-    if (c.kind == Place.PASSAGE || c.kind == Place.CHIMNEY) {
+    if (c.kind == Place.PASSAGE || c.kind == Place.CHIMNEY || c.kind == Place.GROTTO) {
         // Small deposits embedded along the wall, with a bead of water
         // traveling down to the nearest solid floor in the wetter caves.
         for (side in 0..1) {

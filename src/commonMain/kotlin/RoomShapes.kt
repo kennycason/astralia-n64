@@ -90,6 +90,14 @@ internal fun Chunk.gallery() {
             shelf(16,72)
             shelf(112,136)
         }
+        kind == Place.TERRACE -> {
+            // Keep a clear view of the skyline and the turn back west.
+            terrace(152,88)
+        }
+        kind == Place.GROTTO -> {
+            vault(side(16,128),160)
+            balcony(192,72)
+        }
         room == 0 -> {
             terrace(32,64)
             balcony(192,128)

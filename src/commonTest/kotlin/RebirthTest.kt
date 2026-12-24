@@ -15,7 +15,7 @@ class RebirthTest {
         val home = g.world.cells[g.world.lairs[0]]
         g.body.reset(home.x+80,home.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         g.strike(g.fight.health)
         val c = g.world.cells[g.world.lairs[1]]
         g.body.reset(c.x+398,c.y+16)
@@ -23,7 +23,7 @@ class RebirthTest {
         g.cameraY = c.y+115
         g.body.gear = Gear.JETS or Gear.SEEKER
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         val held = InputState().apply { set(A); set(RIGHT); set(B) }
         repeat(15) { g.update(held) }
         assertFalse(g.body.grounded)
@@ -93,11 +93,12 @@ class RebirthTest {
     @Test fun theMantisAnswersAcrossAnOpenSeamAndItsWarningCanBeDodged() {
         for (dodge in listOf(false,true)) {
             val g = Astralia().apply { begin(1) }
-            val root = g.here
+            val root = g.world.cells[g.world.junction]
             val mantis = g.world.cells[root.id+1]
             g.body.reset(root.x+280,root.y+16)
             g.grace = 0
             g.cameraX = g.body.x
+            g.cameraY = root.y+102
             g.update(fire)
             repeat(30) { g.update(idle) }
             assertEquals(1,mantis.wounds)

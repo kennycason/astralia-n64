@@ -202,8 +202,8 @@ class AstraliaTest {
         g.body.gear = Gear.BOOSTER or Gear.BREAKER
         g.body.reset(c.x-26,c.y+16)
         repeat(42) { g.update(right) }
-        assertFalse(g.inBattle)
-        g.summon()
+        assertTrue(g.inBattle)
+        g.awaitArrival()
         assertTrue(g.inBattle)
         assertTrue(c.gates and Way.W != 0)
         assertEquals(0,westDoor.exits and Way.E)
@@ -243,7 +243,7 @@ class AstraliaTest {
         assertFalse(g.inBattle)
         g.body.reset(c.x+85,c.y+16)
         g.update(p)
-        g.summon()
+        g.awaitArrival()
         g.strike(2)
         g.grace = 0
         g.health = 1
@@ -256,7 +256,7 @@ class AstraliaTest {
         assertEquals(exits,c.exits)
         g.body.reset(c.x+80,c.y+16)
         g.update(p)
-        g.summon()
+        g.awaitArrival()
         assertTrue(g.inBattle)
         assertEquals(g.fight.maximum,g.fight.health)
     }
@@ -312,7 +312,7 @@ class AstraliaTest {
         val arena = g.world.cells[g.world.lairs[0]]
         g.body.reset(arena.x+80,arena.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         fun hit() {
             g.grace = 0
             g.fight.petals.first().apply {
@@ -435,7 +435,7 @@ class AstraliaTest {
                 assertTrue(g.world.accessible(z,g.owned))
                 g.body.reset(c.x+80,c.y+16)
                 g.update(p)
-                g.summon()
+                g.awaitArrival()
                 var max = 0
                 repeat(155) {
                     render.step(p)

@@ -241,7 +241,11 @@ internal fun RenderContext.beamTrail(b: Bolt, x: Int, y: Int) {
         Relic.ECHO -> for (i in 1..3) {
             val sx = x-u*i/31
             val sy = y-v*i/31
-            val tint = if (i > b.power) VIOLET else if (i == 3) GOLD else PALE
+            val tint = when {
+                b.power >= 4 -> GOLD
+                i <= b.power -> PALE
+                else -> VIOLET
+            }
             drawTriangle(sx+v/54,sy-u/54,sx-v/54,sy+u/54,sx-u/44,sy-v/44,tint)
         }
     }

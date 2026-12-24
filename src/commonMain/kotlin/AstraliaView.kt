@@ -32,9 +32,10 @@ private fun Astralia.scenery(r: RenderContext) {
                     val lift = c.blocks[c.lift]
                     window.mesh(r,Art.PRISM,u,lift.top-10,-7,angle,scale=550)
                 }
-                c.kind == Place.CITY && c.zone < 3 -> window.mesh(r,WorldArt.CITY,u,c.y,-91,scale=1050+70*(c.col%4))
+                c.kind == Place.TERRACE || c.kind == Place.CITY && c.zone < 3 ->
+                    window.mesh(r,WorldArt.CITY,u,c.y,-91,scale=1050+70*(c.col%4))
                 c.kind == Place.CHIMNEY -> window.mesh(r,WorldArt.WORKS,u,c.y+12,-38,scale=910)
-                c.eastTower -> {
+                c.eastTower || c.kind == Place.RELAY -> {
                     window.mesh(r,WorldArt.WORKS,u,c.y,-59,scale=1200)
                     window.mesh(r,WorldArt.GEAR,u+52,c.y+122,-32,256,(tick*2) and 1023,scale=1850)
                     window.mesh(r,plant,u,c.y+12,-16,scale=490)
@@ -44,7 +45,7 @@ private fun Astralia.scenery(r: RenderContext) {
                     window.mesh(r,WorldArt.CITY,u,c.y-14,-114,scale=860)
                     window.mesh(r,plant,u-58,c.y+7,-46,scale=590)
                 }
-                c.kind == Place.PASSAGE -> {
+                c.kind == Place.PASSAGE || c.kind == Place.GROTTO -> {
                     // Leave open shafts clear of the cave floor and roof.
                     val shaft = c.exits and (Way.N or Way.S) != 0
                     if (!shaft) window.mesh(r,WorldArt.CAVE,u,c.y,-112,scale=1160)
@@ -141,7 +142,7 @@ private fun Astralia.scenery(r: RenderContext) {
         if (c.lair >= 0) arenaDoors(r,c)
         if (!inBattle) {
             roomLights(r,c)
-            if (c.feature) drawFeature(r,c)
+            if (c.feature || c.id == world.start && c.kind == Place.TERRACE) drawFeature(r,c)
         }
         if (c.door >= 0 || c.chart || c.shard) landmark(r,c)
         if (c.cracks != 0) {
@@ -215,14 +216,15 @@ private fun Astralia.scenery(r: RenderContext) {
             }
         }
         if (c.wisps != 0) drawWisps(r,c)
-        if (c.enemy) {
-            creature(r,c,c === target && fight.time > 0)
-        } else if (!inBattle && c.lair >= 0 && world.cells[c.lair].boss) {
-            drawAltar(r,c)
-        }
+        if (c.enemy) creature(r,c,c === target && fight.time > 0)
     }
     // The boss can be more than a screen away from its anchor cell.
-    if (inBattle || target.enemy) {
+    if (arrivalTicks > 0) {
+        if (arrivalTicks <= REVEAL) {
+            if (hydraBattle) drawHydra(r) else creature(r,target,true)
+        }
+        drawArrival(r)
+    } else if (inBattle || target.enemy) {
         if (fight.warning > 0 && target.medium == null && !target.sunblade) {
             val x = l + fight.mark
             val y = floor-target.y-20
@@ -449,7 +451,7 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     guardianBurst.draw(r,this)
     for (s in sparks) if (s.remaining > 0) s.draw(r,cameraX,cameraY)
     actors(r)
-    if (inBattle) {
+    if (inBattle && arrivalTicks == 0) {
         fight.laser.draw(r,cameraX,cameraY)
         fight.hazard.draw(r,cameraX,cameraY)
     }
@@ -501,7 +503,7 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     }
     r.fillRect(181,9,130,17,INK)
     val warning = when {
-        !inBattle -> ""
+        !inBattle || arrivalTicks > 0 -> ""
         fight.laser.remaining > 0 -> fight.laser.cue
         fight.hazard.attack != null -> fight.hazard.attack?.cue.orEmpty()
         fight.bodyAttack -> "DANGER"
@@ -513,15 +515,15 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     else r.drawText(here.placeName(),186,14,Atlas.colors[here.zone],1)
     if (inBattle && (fight.laser.remaining > 0 || fight.hazard.attack != null) && target.zone >= 3 && fight.secondPhase)
         r.drawText("X2",295,28,PINK,1)
-    if (jumpNotice > 0 && !inBattle && !nearAltar) jumpBanner(r)
+    if (jumpNotice > 0 && !inBattle) jumpBanner(r)
     val text = when {
         hydraBattle && fight.hydra.exposed -> "IRIS   EYE EXPOSED"
         inBattle -> Atlas.guardians[target.zone]
-        nearAltar && here.zone == 3 -> "UP   BEGIN FINAL BATTLE"
-        nearAltar -> "UP   BREAK THE SEAL"
         jumpNotice > 0 -> ""
         nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
         timer > 0 -> notice
+        here.id == world.junction && owned and Relic.PLUME == 0 ->
+            if (body.y > here.y+72) "SIGNAL SHAFT   NEED PLUME" else "WEST   OBSERVATORY     EAST   LANTERN"
         here.switchX != 0 -> "SKY LOCK   BOOST OVER THE GOLD PLATE"
         here.wingGate > body.airJumps -> if (here.wingGate == 1)
             "NEED DOUBLE JUMP   JET WINGS OR PINION" else "NEED TRIPLE JUMP   JET WINGS AND PINION"

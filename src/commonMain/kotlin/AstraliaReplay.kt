@@ -10,7 +10,7 @@ import kotlin.math.abs
 /** A controller-driven opener. Then skip only travel to stress each later arena. */
 class AstraliaReplay : PortableGame {
     companion object {
-        private const val FETCH = 695
+        private const val FETCH = 1980
         private const val COURT = FETCH+1480-375
         private const val TUNNEL = 155
         private const val SIGNAL = 940
@@ -30,10 +30,10 @@ class AstraliaReplay : PortableGame {
 
     private fun fire() {
         if (!game.inBattle) {
-            if (game.nearAltar) pad.set(InputButton.UP)
-            else pad.set(if (game.body.x < game.here.centerX) InputButton.RIGHT else InputButton.LEFT)
+            pad.set(InputButton.RIGHT)
             return
         }
+        if (game.arrivalTicks > 0) return
         val p = game.fight
         val z = game.target.zone
         val beat = (p.time-1)%180
@@ -97,6 +97,14 @@ class AstraliaReplay : PortableGame {
         }
         val body = game.body
         val i = t-151
+        if (i == 0) {
+            // Resume at the post-Lantern junction for the isolated wall-jump
+            // trace. The full controller run below earns Plume in combat.
+            game.owned = Relic.PLUME
+            game.world.unlock(game.owned)
+            val c = game.world.cells[game.world.junction]
+            place(c,c.x+80,c.y+16)
+        }
         when {
             t == 55 -> pad.set(InputButton.DOWN)
             t == 70 -> pad.set(InputButton.C_UP)
@@ -104,7 +112,7 @@ class AstraliaReplay : PortableGame {
             t == 150 -> pad.set(InputButton.A)
             i in 0..42 -> pad.set(InputButton.RIGHT)
             i in 53..337 -> pad.set(InputButton.A,(i-53)%95 < 87)
-            i in 338..507 && body.y < game.world.cells[game.world.start].y+496 -> {
+            i in 338..507 && body.y < game.world.cells[game.world.junction].y+496 -> {
                 if (!held) {
                     side = -side
                     held = true
@@ -129,30 +137,34 @@ class AstraliaReplay : PortableGame {
             t == 933 && (game.paused || game.title || game.selected != Relic.ECHO)) failed = true
     }
 
-    // Run through the grove, jump for the crystal, drop through the shelf
-    // and sprint back to either the Observatory or the burst runway.
+    // Follow both bends with real controller input. Plant at the middle
+    // of each shaft so all four seeded lengths use the same jump cadence.
+    private fun runTo(x: Int, east: Boolean) {
+        if (if (east) game.body.x < x-2 else game.body.x > x+2) {
+            pad.set(if (east) InputButton.RIGHT else InputButton.LEFT)
+            pad.set(InputButton.Z)
+            pad.set(InputButton.B)
+        } else pad.set(InputButton.R)
+    }
+
     private fun fetch(t: Int, stop: Int) {
-        val tower = game.world.cells[game.world.start+3]
-        when {
-            t in 20..299 && game.body.x < tower.itemX-2 -> {
-                pad.set(InputButton.RIGHT)
-                pad.set(InputButton.Z)
-                pad.set(InputButton.B)
-            }
-            t in 20..299 -> pad.set(InputButton.R)
-            t in 300..379 -> pad.set(InputButton.A)
-            t == 390 -> {
+        val a = game.world
+        when (t) {
+            in 20..489 -> runTo(a.cells[a.ascent].centerX,true)
+            in 490..774 -> pad.set(InputButton.A,(t-490)%95 < 87)
+            in 775..1084 -> runTo(a.cells[a.relay].x+120,false)
+            in 1085..1174 -> pad.set(InputButton.A)
+            1180 -> {
                 pad.set(InputButton.DOWN)
                 pad.set(InputButton.A)
             }
-            t >= 425 && game.body.x > stop+3 -> {
-                pad.set(InputButton.LEFT)
-                pad.set(InputButton.Z)
-            }
-            t >= 425 -> pad.set(InputButton.R)
+            in 1220..1519 -> runTo(a.cells[a.junction].centerX,false)
+            in 1520..1804 -> pad.set(InputButton.A,(t-1520)%95 < 87)
+            in 1805 until FETCH -> runTo(stop,false)
         }
         game.update(pad)
-        if (t == FETCH-1 && (!game.body.hasBooster || abs(game.body.x-stop) > 4)) failed = true
+        if (t == 300 && game.gear != 0 || t == 1175 && !game.body.hasBooster ||
+            t == FETCH-1 && (game.here.row != a.cells[a.junction].row || abs(game.body.x-stop) > 4)) failed = true
     }
 
     private fun explore(frame: Int) {
@@ -225,6 +237,8 @@ class AstraliaReplay : PortableGame {
     }
 
     private fun tour(t: Int) {
+        // Seed 1 has an open-floor encounter for each of the twelve patrols.
+        if (t == 0) game.begin(1)
         val stop = t/VISIT
         val zone = stop%Atlas.ZONES
         val medium = stop >= Atlas.ZONES
@@ -272,7 +286,7 @@ class AstraliaReplay : PortableGame {
         }
         if (segment == 0) game.begin(1)
         if (segment < FETCH) {
-            fetch(segment,game.world.cells[game.world.start].x+80)
+            fetch(segment,game.world.cells[game.world.junction].x+80)
         } else if (segment < INTRO) {
             val t = segment-FETCH+150
             pad.set(InputButton.RIGHT,t in 150..239 || t in 258..283)
@@ -299,7 +313,7 @@ class AstraliaReplay : PortableGame {
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
                 if (!game.world.accessible(z,game.owned)) failed = true
-                // Cross the actual west shutter and walk to the seal.
+                // Walk in past the western skull and let the shutter close.
                 val approach = game.world.cells[lair.id-1]
                 val x = lair.x-32
                 game.body.reset(x,lair.y+16+approach.rampRise(x))
@@ -330,16 +344,18 @@ class AstraliaReplay : PortableGame {
 
 // The same controller route works without the booster or an extra jump.
 internal fun Astralia.followLanternRoute(pad: InputState, t: Int) {
-    if (nearAltar) {
-        pad.set(InputButton.UP)
-        return
+    val fork = world.cells[world.junction]
+    val level = here.row-fork.row
+    val goal = when (level) {
+        -2 -> world.cells[world.ascent].centerX
+        -1 -> fork.centerX
+        0 -> fork.centerX+3*320
+        else -> fork.centerX+2*320
     }
-    val start = world.cells[world.start]
-    val level = (body.y-start.y)/240
-    val goal = start.centerX+if (level == 0) 3*320 else 2*320
     if (body.grounded && (level >= 2 || abs(body.x-goal) > 5)) {
         pad.set(if (level >= 2 || body.x < goal) InputButton.RIGHT else InputButton.LEFT)
         pad.set(InputButton.Z)
+        if (level < 0) pad.set(InputButton.B)
     } else {
         pad.set(InputButton.R)
         pad.set(InputButton.A,t%95 < 87)

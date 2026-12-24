@@ -38,8 +38,8 @@ private fun Astralia.settings(r: RenderContext) {
         r.drawText(if (row == 0) "WARP TO START" else "RETURN TO TITLE",48,y+10,PALE,1)
         if (selected && confirming) {
             r.drawText(if (row == 0) "WARP NOW?" else "END THIS RUN?",48,y+31,VIOLET,1)
-            r.key("YES",187,y+31,if (leaveFocus) PINK else VIOLET)
-            r.key("NO",239,y+31,if (leaveFocus) VIOLET else MINT)
+            if (leaveFocus) r.key("YES",187,y+31,PINK) else r.drawText("YES",190,y+31,VIOLET,1)
+            if (leaveFocus) r.drawText("NO",242,y+31,VIOLET,1) else r.key("NO",239,y+31,MINT)
         } else {
             r.drawText(if (row == 0) "KEEP GEAR AND PROGRESS" else "DISCARD THIS RUN",48,y+31,VIOLET,1)
         }

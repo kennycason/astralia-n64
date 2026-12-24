@@ -37,10 +37,8 @@ class Astralia(
         private set
     internal var inBattle = false
         private set
-    internal val atAltar get() = !inBattle && target.boss &&
-        body.x in target.x+72..target.x+568 && body.y in target.y+16..target.y+224-Runner.HEIGHT
-    internal val nearAltar get() = atAltar && body.grounded && body.y == here.y+16 &&
-        abs(body.x-here.centerX) <= 30
+    internal var arrivalTicks = 0
+        private set
     internal var runTicks = 0
         private set
     internal var deaths = 0
@@ -132,6 +130,7 @@ class Astralia(
     private var repeatStep = 0
     private var fx = 0
     private val score = Score()
+    private val growls = IntArray(Atlas.ZONES) { AudioAssetId.sound("growl$it") }
     private val sounds = intArrayOf(AudioAssetId.sound("spring"), AudioAssetId.sound("pulse"),
         AudioAssetId.sound("dew"), AudioAssetId.sound("bloom"), AudioAssetId.sound("bank"),
         AudioAssetId.sound("launch"), AudioAssetId.sound("hurt"), AudioAssetId.sound("passage"),
@@ -288,7 +287,7 @@ class Astralia(
         deaths = 0
         lessons.reset()
         spawn()
-        tell("SPEED BOOSTER   EAST TO THE TOWER")
+        tell("HEAD EAST   CLIMB AT THE END")
     }
 
     private fun spawn(at: Int = checkpoint) {
@@ -332,6 +331,7 @@ class Astralia(
         // sealed room. Ordinary movement is stopped by the arena terrain.
         if (!reset && inBattle) world.unlock(owned,body.airJumps)
         inBattle = false
+        arrivalTicks = 0
         target = next
         fight.enter(next,body,owned)
     }
@@ -341,13 +341,13 @@ class Astralia(
         nextSpark = (nextSpark+1)%sparks.size
     }
 
-    // The two floor crystals share one guardian. A shot from the hallway
-    // must never pull the player across a closing door.
-    internal fun hitAltar(x: Int, y: Int): Boolean {
-        if (!atAltar || abs(x-here.centerX) > 18 || y !in here.y+22..here.y+64) return false
+    // Wait until the whole player has cleared a doorway or shaft before
+    // rebuilding the colliders. Never move the player to start the fight.
+    private fun crossThreshold() {
+        if (body.x-target.x !in 56..584 || body.y-target.y !in 16..224-Runner.HEIGHT) return
         inBattle = true
+        arrivalTicks = ARRIVAL
         guardianBurst.age = GuardianBurst.END
-        explode(here.centerX,here.y+42,here.zone)
         world.sealArena(target)
         fight.enter(target,body,owned)
         fight.update(target,body,owned and Relic.FROST != 0)
@@ -356,7 +356,6 @@ class Astralia(
         for (b in shots) b.life = 0
         fx = fx or 128
         timer = 0
-        return true
     }
 
     private fun collect(c: Chunk) {
@@ -370,7 +369,7 @@ class Astralia(
         fx = fx or if (wings) 256 else 8
         when (item) {
             Gear.BOOSTER -> {
-                tell("SPEED BOOSTER   WEST TO OBSERVATORY")
+                tell("SPEED BOOSTER   HEAD WEST AND CLIMB")
             }
             Gear.SLIDE -> {
                 tell("SLIDE   MOVE AND TAP DOWN")
@@ -464,7 +463,7 @@ class Astralia(
     internal fun enemyY(c: Chunk) = if (c === target && fight.time > 0) fight.y else fight.enemyY(c,0)
 
     internal fun strike(damage: Int, part: Int = -1, victim: Chunk = target) {
-        if (victim.boss && (!inBattle || victim !== target)) return
+        if (victim.boss && (!inBattle || arrivalTicks > 0 || victim !== target)) return
         if (!victim.boss && !victim.enemy) return
         val hit = if (victim.boss && hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
         if (hit == 0) return
@@ -497,7 +496,7 @@ class Astralia(
             world.unlock(owned,body.airJumps)
             if (Atlas.rewards[victim.zone] != 0) inventory.found(relic = Atlas.rewards[victim.zone])
             when (victim.zone) {
-                0 -> tell("PLUME   TIDAL AND CINDER OPEN")
+                0 -> tell("PLUME   SIGNAL SHAFT AND FRONTIERS OPEN")
                 1 -> { selected = Relic.PRISM; tell("PRISM   SPORE HOLLOW OPEN") }
                 2 -> { selected = Relic.ORBIT; tell("ORBIT   RIME CHOIR OPEN") }
                 4 -> tell("BLOOM   DEFEATED FOES CAN HEAL")
@@ -640,11 +639,6 @@ class Astralia(
         }
         runTicks++
         if (crossing > 0) return doorStep()
-        if (useDoor && nearAltar && !jump && !input.isPressed(InputButton.B) && !input.isPressed(InputButton.R) &&
-            body.bank == 0 && body.slide == 0 && abs(input.leftStickX) < 400) {
-            hitAltar(here.centerX,here.y+40)
-            return
-        }
         // Require a new upward press at the threshold. A held stick cannot
         // bounce between rooms, or take a door while aiming a shot or burst.
         if (useDoor && nearDoor && !inBattle && !jump && !input.isPressed(InputButton.B) &&
@@ -722,6 +716,7 @@ class Astralia(
         // Feet can be below a bridge while the head crosses into the next cell.
         val c = world.cell(body.x,body.y)
         if (c !== here) enter(c)
+        if (!inBattle && target.boss) crossThreshold()
         if (world.lightSwitch(c,body)) {
             fx = fx or 256
             explode(body.x,c.y+32,c.zone)
@@ -746,6 +741,14 @@ class Astralia(
         aim.update(input,body,firing)
         chargeTicks = if (aim.planted && gear and Gear.LANCE != 0)
             minOf(Bolt.CHARGE,chargeTicks+1) else 0
+        if (arrivalTicks > 0) {
+            // Give the gate a downbeat of its own. Movement, aiming and
+            // pause stay live while both sides wait for the reveal.
+            if (--arrivalTicks == ARRIVAL-10) fx = fx or 512
+            lessons.update(this)
+            camera.follow(this)
+            return
+        }
         if (firing && cooldown == 0) {
             val x = aim.x
             val y = aim.y
@@ -814,6 +817,7 @@ class Astralia(
     override fun audio(audio: AudioContext) {
         score.play(this,audio)
         for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.playSound(sounds[i], levels[i])
+        if (fx and 512 != 0) audio.playSound(growls[target.zone],136)
         fx = 0
     }
 

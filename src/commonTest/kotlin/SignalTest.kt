@@ -9,7 +9,7 @@ class SignalTest {
     private val map by lazy { Atlas().apply { generate(1) } }
 
     private fun atWall(side: Int, gear: Int = 0): Runner {
-        val shaft = map.cells[map.start+Atlas.COLS]
+        val shaft = map.cells[map.junction+Atlas.COLS]
         val b = Runner(map)
         b.gear = gear
         b.reset(shaft.centerX,shaft.y+16)
@@ -58,7 +58,7 @@ class SignalTest {
 
     @Test fun quickTapsSurviveTheStickDeadZoneButTurningBackCancelsAFlick() {
         val g = Astralia().apply { begin(1) }
-        val shaft = g.world.cells[g.world.start+Atlas.COLS]
+        val shaft = g.world.cells[g.world.junction+Atlas.COLS]
         val pad = InputState()
         fun input(x: Int, a: Boolean) {
             pad.setLeftStick(x,0)
@@ -97,13 +97,39 @@ class SignalTest {
         }
     }
 
-    @Test fun climbToAstraWithoutPowers() {
+    @Test fun theSignalHatchStaysSolidUntilTheLanternFalls() {
+        val g = Astralia().apply { begin(1) }
+        val c = g.world.cells[g.world.junction]
+        val shaft = g.world.cells[c.id+Atlas.COLS]
+        assertEquals(0,c.exits and Way.N)
+        assertEquals(0,shaft.exits and Way.S)
+        g.body.reset(c.centerX,c.y+176)
+        g.body.gear = Gear.JETS or Gear.HIGH_JUMP
+        val jump = InputState().apply { set(InputButton.A) }
+        repeat(50) {
+            g.update(jump)
+            assertSame(c,g.here)
+            assertTrue(g.body.y+g.body.height <= c.y+224)
+        }
+        val west = g.world.cells[g.world.lairs[0]]
+        g.body.reset(west.x+80,west.y+16)
+        g.update(InputState())
+        g.awaitArrival()
+        g.strike(g.fight.health)
+        assertEquals(Way.N,c.exits and Way.N)
+        assertEquals(Way.S,shaft.exits and Way.S)
+    }
+
+    @Test fun climbToAstraWithPlumeAndNoJumpGear() {
         val g = Astralia()
         g.begin(0x1af142)
-        val c = g.here
+        val c = g.world.cells[g.world.junction]
+        g.owned = Relic.PLUME
+        g.world.unlock(g.owned)
+        g.body.reset(c.x+80,c.y+16)
         val p = InputState()
         val b = g.body
-        // Walk from spawn to the center of the first shaft.
+        // Walk from the junction to the center of Signal Shaft.
         p.set(InputButton.RIGHT)
         repeat(43) { g.update(p) }
         p.reset()
@@ -134,7 +160,7 @@ class SignalTest {
             g.update(p)
         }
         assertTrue(kicks >= 2)
-        assertEquals(0,g.owned)
+        assertEquals(Relic.PLUME,g.owned)
         assertEquals(Place.WORKS,g.here.kind)
         assertTrue(g.gear and Gear.ECHO != 0)
         assertEquals(Relic.ECHO,g.selected)
@@ -150,10 +176,10 @@ class SignalTest {
 
     @Test fun echoBuildsDamageOnSuccessiveWallsAndResetsOnReuse() {
         val g = Astralia().apply { begin(1) }
-        val shaft = g.world.cells[g.world.start+Atlas.COLS]
+        val shaft = g.world.cells[g.world.junction+Atlas.COLS]
         shaft.sunblade = true
         val bolt = Bolt()
-        for (charged in listOf(false,true)) for (walls in 0..4) {
+        for (charged in listOf(false,true)) for (walls in 0..12) {
             // Let Echo cross the empty shaft until the target enters the firing lane.
             shaft.enemy = false
             shaft.wounds = 0
@@ -166,7 +192,7 @@ class SignalTest {
             }
             shaft.enemy = true
             repeat(4) { bolt.advance(g) }
-            val expected = intArrayOf(1,2,3,3,3)[walls] + if (charged) 5 else 0
+            val expected = 1 + walls + if (charged) 5 else 0
             assertEquals(expected,shaft.wounds,"walls=$walls charged=$charged")
             assertEquals(0,bolt.life)
         }
@@ -218,7 +244,7 @@ class SignalTest {
     @Test fun echoExpiresEvenBetweenWallsAndCannotBypassBreaker() {
         val g = Astralia()
         g.begin(0)
-        val c = g.here
+        val c = g.world.cells[g.world.junction]
         val bolt = Bolt()
         val porch = g.world.cells[c.id-1]
         assertEquals(g.world.entrances[0],porch.id)

@@ -59,19 +59,22 @@ to keep browsing. Movement tips appear once per run, even across deaths.
 You can always check a locked doorway or a sealed passage again.
 
 **Settings** shows your mode, gear count, elapsed time and deaths.
-Use it to warp to the starting grove or return to the title.
+Use it to warp to your starting room or return to the title.
 Warp keeps gear, health, and the current checkpoint. Return to Title ends
-the run. Both confirm inline and open on **No**. Press Left to select
-**Yes**, then A. B backs out and Start resumes play.
+the run. Both confirmations open on **No**. Only the selected answer has a
+colored box. Press Left to highlight **Yes**, then A to confirm. B backs
+out and Start resumes play.
 
 ## First steps
 
-1. Run three screens east through the grove. Watch for the Petal Mantis
-   on the first stretch. At the bronze wheel in **East Tower**, jump onto
-   the first shelf for the floating **Z**. This is the Speed Booster.
-2. Walk left past your starting point to the lit gatehouse. Stand in the
-   doorway, release B and R and tap Up or flick the stick up. The Speed Booster
-   lets you enter **Star Observatory**.
+1. Head east with **Pulse**. The seed changes the starting scenery and the
+   length of the first two stretches. Climb at the far end, then head west
+   to the bronze wheel in **Dusk Relay**. Jump onto the first shelf for the
+   floating **Z**, the Speed Booster. It’s six to nine screen transitions
+   from the start.
+2. Keep heading west and climb again. At the junction, go one screen left
+   to the lit gatehouse. Stand in the doorway, release B and R and tap Up
+   or flick the stick up. The Speed Booster lets you enter **Star Observatory**.
 3. Walk right on the ground floor to collect **S** for Slide. Keep going
    toward the middle of the building. Climb one floor and walk into the
    **MAP** signal. Press Start to open the atlas and C-left or
@@ -80,26 +83,25 @@ the run. Both confirm inline and open on **No**. Press Left to select
    Release A, then press A again in the air to jump a second time.
    Try it one screen to the right, under the two mint chevrons. Land on
    the high shelf, jump again and defeat the mantis for **C**, the Coil.
-4. Return through the same door. Above the starting ledges, line up with
-   the middle of Signal Shaft. Jump into one wall, release A, then press
-   away and A in either order. Hold A for height. Alternate sides to reach
-   **The Dynamo**. Touch **E** to meet Astra. She follows you and links **Echo**.
-   Try bouncing a shot off the wall. Stand above the shaft and press Down + A
-   to return.
-5. With Echo, the upper door in Star Observatory opens into **Moon Archive**.
+4. Return outside and go east through the junction. Pass the Petal Mantis
+   and climb **East Tower** at the big bronze wheel. Double back left
+   through **Bell Court**, climb again, then head right across the rooftops.
+   The lights in **Lantern Walk** lead to **The Lantern**. Walking past the
+   skull locks the doors. You can reach this fight with ordinary jumps and
+   win with Pulse. Face the eye and hold **R + B** to shoot diagonally up.
+   Jump over the floor sweep. When the Lantern dips, release R and keep
+   firing straight ahead. Step out of the marked column before the lines meet.
+5. Victory gives you **Plume**, which opens **Signal Shaft** and both
+   frontiers. Backtrack to the junction one screen east of Star Observatory.
+   Climb the middle ledges into the shaft. Jump into one wall, release A,
+   then press away and A in either order. Hold A for height. Alternate sides
+   to reach **The Dynamo**. Touch **E** to meet Astra. She follows you and
+   links **Echo**. Try bouncing a shot off the wall. Stand above the shaft
+   and press Down + A to return.
+6. With Echo, the upper door in Star Observatory opens into **Moon Archive**.
    Climb the first shaft inside, then move right for **B**, the Breaker.
    You can now smash gold cracks with a charged run or burst. Find Astra’s
    memory there, or cross the vault to another way outside.
-6. Head east from the start. Pass the patrols and climb **East Tower** at
-   the big bronze wheel. Double back left through **Bell Court**, climb
-   again, then head right across the rooftops. The lights in **Lantern Walk**
-   lead to **The Lantern**. You can take this route with ordinary jumps
-   straight from the start. Walk under the skull and press **Up** at the
-   floating seal. The doors close and the Lantern’s life meter appears.
-   Face the eye and hold **R + B** to shoot diagonally up. Jump over the
-   floor sweep. When the Lantern dips, release R and keep firing straight
-   ahead. Step out of the marked column before the lines meet.
-   Win **Plume** to open both frontiers. The air jumps come from gear.
 7. Explore **Tidal Vault → Spore Hollow** and **Cinder Wood → Rime Choir**
    in either order. Look for **Pinion** inside Undertow and **Kinetic**
    in the Black Kiln. For **High Jump**, climb the Foundry and follow the
@@ -174,7 +176,7 @@ gold trails under your boots.
 ### Medium enemies
 
 Each district has one medium species. The first mantis is one screen east
-of the start. Others patrol open stretches and guard gear. Their health bar
+of the junction below Signal Shaft. Others patrol open stretches and guard gear. Their health bar
 appears after the first hit. You can always move past them and come back
 to finish the fight. Only the mantis dash and reaper drop hurt on contact.
 
@@ -207,7 +209,7 @@ returns at the ending.
 
 | Biome | Guardian | What to watch for | Reward |
 |---|---|---|---|
-| Lotus Dusk | The Lantern | Jump a low sweep, duck a high one and sidestep the column | Plume opens Tidal Vault and Cinder Wood |
+| Lotus Dusk | The Lantern | Jump a low sweep, duck a high one and sidestep the column | Plume opens Signal Shaft, Tidal Vault and Cinder Wood |
 | Tidal Vault | Tidemother | Sidestep the geysers. Jump the wave coming from the arrows | Prism doubles shot damage |
 | Spore Hollow | The Mycelium | Leave the marked beds. Crouch under the descending canopy | Bloom adds healing drops while you’re hurt |
 | Cinder Wood | Ash Stag | Jump the charge and low shockwaves. Duck the flying antlers | Orbit fires three shots |
@@ -239,9 +241,11 @@ Start there to return to the title.
 
 The guardian's gold life meter turns pink at half health.
 Skulls above the doorways mark both ends of a hall. Horns mark the
-final fight with Iris. Walk through freely until you’re ready. Stand on
-the floor beside either gold seal and press **Up** to summon the boss
-right there. The shutters drop and any shafts close. Both halves of
+final fight with Iris. You can turn back under the skull. Once you move
+fully inside, the shutters fall and the shafts close. The music fades
+under the guardian’s growl. Shards gather around an eye that bursts open
+to reveal the guardian. You can move and aim during the reveal. Attacks
+on both sides wait until it ends. Both halves of
 the 640 × 240 arena stay connected, so you can run the full width without
 resetting the fight. Each of the first five guardians bursts into its district
 color. Victory immediately reopens the doors and refills your health.
@@ -260,7 +264,7 @@ same layout with fresh encounters. Powering off clears progress.
 <details>
 <summary>Full map for seed 1AF142 (spoilers)</summary>
 
-<img src="docs/astralia-1AF142.png" width="100%" alt="Seed 1AF142 has 595 screens and 11 shortcuts across the surface, six courts and their vaults."/>
+<img src="docs/astralia-1AF142.png" width="100%" alt="Seed 1AF142 has 600 screens and 10 shortcuts across the surface, six courts and their vaults."/>
 
 </details>
 
@@ -327,7 +331,7 @@ guard to reveal a crystal on the right. Drop back through the bridge with
 
 | Map letter | Pickup | Where to look | Effect |
 |---|---|---|---|
-| Z | Speed Booster | East Tower, first shelf | Hold Z in one direction. After 24 ticks at running speed, tap Down to store a burst. |
+| Z | Speed Booster | Dusk Relay, first shelf | Hold Z in one direction. After 24 ticks at running speed, tap Down to store a burst. |
 | S | Slide | Star Observatory, ground floor | Fits under the low gold gates. |
 | J | Jet Wings | Star Observatory, directly above MAP | One extra jump in the air. |
 | B | Breaker | Moon Archive, upper gallery | Boosted runs and stored bursts shatter gold cracks. |
@@ -336,7 +340,7 @@ guard to reveal a crystal on the right. Drop back through the bridge with
 | K | Kinetic | Black Kiln, upper gallery | Charges the booster in 12 ticks. Boost and burst hits deal eight damage instead of five. |
 | H | Halo | Orchid Court, triple jump | Spin jumps clear nearby enemy shots. Breaking spin ends the shield. |
 | L | Lance | Glass Station, triple jump | Hold R for 0.7 seconds until the reticle turns gold. Press B for five extra damage on the center shot. |
-| E | Echo | Above Signal Shaft | Opens the Moon Archive. Deals 1× damage directly, 2× after one bounce and 3× from the second bounce onward. |
+| E | Echo | The Dynamo, above Signal Shaft after earning Plume | Opens the Moon Archive. A direct hit deals 1× damage. Every bounce adds 1×, so three bounces deal 4×. |
 | C | Coil | Star Observatory, double jump | Extends the stored burst from 3.5 to 6 seconds. |
 | F | Firefly | The Cistern, double jump | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | The Foundry, double jump | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
@@ -344,8 +348,8 @@ guard to reveal a crystal on the right. Drop back through the bridge with
 | M | Seeker pods | Hidden climbs in Tidal, Cinder, Spore and Rime | Each pod adds one simultaneous homing missile, up to four. |
 
 Beams travel up to 540 pixels. Echo can travel up to 864 pixels and keeps
-ricocheting until it hits a target or runs out of time. Each bright mark
-in its trail shows one point of damage. Lance adds five damage once on hit.
+ricocheting until it hits a target or runs out of time. Its trail turns gold
+at 4× damage. Each further bounce still adds 1×. Lance adds five damage once on hit.
 
 ### Hidden weapon paths
 
@@ -398,19 +402,19 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   `-Pastralia.stats=true` to show performance counters. The game and replay
   use Kotlin/Native optimization by default. Pass `-Pastralia.optimize=false`
   to compare an unoptimized build.
-- `build/n64/astralia-replay.z64` loops a 17,404-tick diagnostic. It collects
-  the Speed Booster in East Tower, runs west to Star Observatory, finds
-  Slide and the map, checks both atlas pages and climbs for Jet Wings.
-  It skips to a low gate and slides under it. It then edits the seed,
-  climbs Signal Shaft, picks
-  up Echo, opens the confirmation and cancels. It skips travel to collect
-  Breaker, sprints through a gold wall and visits each district's
+- `build/n64/astralia-replay.z64` loops a 19,974-tick diagnostic. It collects
+  the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
+  finds Slide and the map, checks both atlas pages and climbs for Jet Wings.
+  It skips to a low gate and slides under it. After editing the seed,
+  it resumes at the junction with Plume to test the wall jumps in Signal
+  Shaft, picks up Echo, opens the confirmation and cancels. It skips travel
+  to collect Breaker, sprints through a gold wall and visits each district's
   crested hunter and medium enemy.
-  A fresh run collects the booster, stores a burst, jumps, launches with R, climbs
-  East Tower and Bell Court, fights The Lantern and checks the new relic
-  in Inventory. It skips travel between the later halls, walks under each
-  western skull and presses Up at the seal. It fights each boss with controller
-  inputs, targeting each hydra head before the eye. It
+  A fresh run collects the booster, stores a burst, jumps, launches with R,
+  climbs East Tower and Bell Court, fights The Lantern and checks the earned
+  Plume in Inventory. It skips travel between the later halls and walks past
+  each western skull to start the fight. It uses controller inputs against
+  every guardian, targeting each hydra head before the eye. It
   plays through the collapse, results and sunrise before starting the next lap.
   **FAIL** stays visible if a checkpoint or render budget check fails.
 - `dreamAtlas` exports `docs/astralia-<seed>.png` with every gate open and
@@ -437,6 +441,9 @@ rendering.
 All six fights take place in two adjoining surface cells. The atlas
 export marks each pair with a gold diamond. [ArenaDoors.kt](src/commonMain/kotlin/ArenaDoors.kt)
 draws the skulls and shutters using the same exits as collision checks.
+[ArenaDoorsTest.kt](src/commonTest/kotlin/ArenaDoorsTest.kt) checks entry
+through both doors and the shafts, the pause behavior during the reveal,
+and the sound cue for each guardian.
 
 Two more bands hold the courts (up to 5 × 3 screens plus a guarded room
 above) and vaults (up to 5 × 2). Empty rows and columns keep their edges out of the surface
@@ -527,6 +534,8 @@ samples so a buffer refill can pick up the fade. Run
 `python3 tools/score.py` to regenerate the 670,324-byte PCM bank from
 scratch. Keep the number of instruments in sync with `n64.gradle.kts`.
 
+Run `python3 tools/growls.py` to regenerate the six guardian voices in
+`assets/score`. They add 301,648 bytes of mono PCM to the N64 bank.
 Run `python3 tools/resonance.py` to rebuild the low pickup, doorway and
 signal chords independently of the title music and Garden. Run
 `python3 tools/forge.py` to regenerate the Garden pilgrim GLB, sound cues and

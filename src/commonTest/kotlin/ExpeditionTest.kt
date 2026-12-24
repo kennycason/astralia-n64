@@ -122,7 +122,7 @@ class ExpeditionTest {
         assertTrue(shot.life > 0 && g.sparks.any { it.remaining > 0 })
     }
 
-    @Test fun theArenaStaysOpenUntilThePlayerUsesTheSeal() {
+    @Test fun theArenaStaysOpenUntilThePlayerClearsTheThreshold() {
         val g = Astralia().apply { begin(1) }
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+8,c.y+16)
@@ -134,15 +134,9 @@ class ExpeditionTest {
         repeat(20) { g.update(left) }
         assertNotSame(c,g.here)
         val right = pad(InputButton.RIGHT)
-        repeat(100) { if (!g.nearAltar) g.update(right) }
-        g.update(pad(InputButton.R))
-        assertTrue(g.nearAltar && !g.inBattle)
-        val x = g.body.x
-        repeat(12) { g.update(fire) }
-        assertFalse(g.inBattle)
-        g.update(pad(InputButton.UP))
+        repeat(100) { if (!g.inBattle) g.update(right) }
         assertTrue(g.inBattle)
-        assertEquals(x,g.body.x)
+        assertTrue(g.body.x-c.x in 56..58)
         assertEquals(Way.E,c.exits)
     }
 
@@ -164,7 +158,7 @@ class ExpeditionTest {
         }
     }
 
-    @Test fun lessonsSurviveDeathAndTheClockStopsForMenusAndTheFinale() {
+    @Test fun arrivalRestartsAfterDeathAndTheClockStopsForMenusAndTheFinale() {
         val g = Astralia().apply { begin(1) }
         val c = g.world.cells[g.world.lairs[0]]
         fun visit() {
@@ -173,12 +167,12 @@ class ExpeditionTest {
             g.update(idle)
         }
         visit()
-        assertTrue(g.lessons.text.contains("SUMMON"))
+        assertEquals(ARRIVAL-1,g.arrivalTicks)
         g.update(pause)
         repeat(100) { g.update(idle) }
         g.update(pause)
         assertEquals(1,g.runTicks)
-        g.summon()
+        g.awaitArrival()
         g.health = 1
         g.grace = 0
         repeat(400) { if (g.deaths == 0) g.update(idle) }
@@ -190,7 +184,7 @@ class ExpeditionTest {
         val lair = g.world.cells[g.world.lairs[3]]
         g.body.reset(lair.x+80,lair.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         for (i in 0..2) g.strike(Hydra.CROWN_HP,i)
         g.strike(g.fight.health,Hydra.CORE)
         val ticks = g.runTicks
@@ -205,6 +199,6 @@ class ExpeditionTest {
         assertEquals(0,g.deaths)
         assertEquals(0,g.runTicks)
         visit()
-        assertTrue(g.lessons.text.contains("SUMMON"))
+        assertEquals(ARRIVAL-1,g.arrivalTicks)
     }
 }

@@ -9,7 +9,7 @@ class MediumEnemyTest {
     private val idle = InputState()
 
     private fun Astralia.room(kind: MediumEnemy): Chunk {
-        begin(0x1af142)
+        begin(1)
         world.unlock(31)
         return world.cells.first { c ->
             c.medium == kind && c.links == (Way.W or Way.E) &&

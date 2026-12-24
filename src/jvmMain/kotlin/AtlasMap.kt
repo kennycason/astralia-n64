@@ -49,7 +49,7 @@ fun main(args: Array<String>) {
             g.fillRect(x+7,y-2,9,5)
         }
         if (c.links and Way.N != 0) {
-            g.color = if (c.zone != world.cells[c.id+Atlas.COLS].zone) paper else hues[c.zone]
+            g.color = if (c.id == world.junction || c.zone != world.cells[c.id+Atlas.COLS].zone) paper else hues[c.zone]
             if (c.wingGate > 0) g.color = mint
             g.fillRect(x-2,y-18,5,11)
         }
@@ -105,7 +105,7 @@ fun main(args: Array<String>) {
         diamond(x+11,y)
     }
     val col = 1050
-    val rewards = arrayOf("Plume  /  Two paths open","Prism  /  Double damage","Orbit  /  Three-way shot",
+    val rewards = arrayOf("Plume  /  Shaft and frontiers","Prism  /  Double damage","Orbit  /  Three-way shot",
         "Final encounter","Bloom  /  Healing drops","Frost  /  Slower bullets")
     val order = intArrayOf(0,1,4,2,5,3)
     for ((index,i) in order.withIndex()) {

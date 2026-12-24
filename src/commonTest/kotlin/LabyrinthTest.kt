@@ -42,7 +42,7 @@ class LabyrinthTest {
         val arena = g.world.cells[g.world.lairs[0]]
         g.body.reset(arena.x+125,arena.y+16)
         g.update(idle)
-        g.summon()
+        g.awaitArrival()
         g.body.gear = Gear.BOOSTER
         g.health = 3
         g.tap(START)
@@ -63,7 +63,7 @@ class LabyrinthTest {
         assertEquals(0,arena.gates)
     }
 
-    @Test fun theHydraNeedsAFreshPressAtTheSeal() {
+    @Test fun theHydraAppearsOnEntryEvenWithUpHeld() {
         val g = Astralia().apply { begin(0x1af142) }
         g.owned = 31
         g.world.unlock(31)
@@ -73,11 +73,8 @@ class LabyrinthTest {
         val approach = pad(RIGHT).apply { set(UP) }
         repeat(90) { g.update(approach) }
         assertSame(west,g.here)
-        assertTrue(west.boss && g.nearAltar && !g.inBattle)
+        assertTrue(west.boss && g.inBattle)
         assertEquals(0,g.crossing)
-        repeat(24) { g.update(pad(B)) }
-        assertFalse(g.inBattle)
-        g.tap(UP)
         assertTrue(g.hydraBattle)
         assertEquals(184,g.fight.maximum)
     }

@@ -39,7 +39,7 @@ class UpgradeTest {
             val c = g.world.cells[g.world.lairs[0]]
             g.body.reset(c.centerX,c.y+16)
             g.update(idle)
-            g.summon()
+            g.awaitArrival()
             g.strike(g.fight.maximum)
             assertEquals(Relic.PLUME,g.owned)
             assertTrue(g.world.accessible(1,g.owned) && g.world.accessible(2,g.owned))
