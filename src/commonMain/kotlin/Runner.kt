@@ -35,6 +35,7 @@ internal class Runner(private val atlas: Atlas? = null) {
     var crouched = false
         private set
     val height get() = if (crouched) CROUCH else HEIGHT
+    val palmHeight get() = if (crouched) 14 else 24
     var spin = 0
         private set
     var jumped = false
@@ -47,6 +48,7 @@ internal class Runner(private val atlas: Atlas? = null) {
     private var landing = 0
     private var braking = false
     private var stride = 0
+    val stridePixels get() = stride / ONE
     private var jumpsUsed = 0
     private var liftTicks = 0
     val lifting get() = liftTicks in 11..30

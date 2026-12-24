@@ -107,7 +107,6 @@ private fun RenderContext.legend(local: Boolean) {
 }
 
 private fun Astralia.chart(r: RenderContext, local: Boolean) {
-    val focus = if (here.annex) world.cells[world.guardianDoors[here.zone]] else here
     val z = here.zone
     val known = charts and (1 shl z) != 0
     r.drawText("SEED",229,33,VIOLET,1)
@@ -116,7 +115,7 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
     var rooms = 0
     var paintedThrough = -1
     for (c in world.cells) {
-        if (c.annex || c.interior != local || local && c.zone != z || !mapped(c)) continue
+        if (c.interior != local || local && c.zone != z || !mapped(c)) continue
         rooms++
         val x = if (local) 78 + (c.col-z*6-1)*36 else 25+c.col*6
         val y = when {
@@ -154,16 +153,12 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
         val u = x+(width-5)/2
         val v = y+(height-4)/2
         when {
-            c.id == world.guardianDoors[c.zone] -> {
-                if (world.cells[c.door].boss) r.fillRect(u,v,5,4,GOLD)
-                else r.door(u,v,true)
-            }
             c.door >= 0 -> r.door(u,v,Doors.open(c.lock,owned,gear))
             c.chart || c.shard -> {
                 r.fillRect(u-1,v-2,7,8,INK)
                 r.cross(u,v)
             }
-            c.boss -> r.fillRect(u,v,5,4,GOLD)
+            c.lair >= 0 && world.cells[c.lair].boss -> r.fillRect(u,v,5,4,GOLD)
             c.item != 0 -> {
                 if (local) r.fillRect(u-2,v-2,9,8,INK)
                 r.fillRect(u,v,5,4,PINK)
@@ -171,7 +166,7 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
             c.shrine -> r.cross(u,v)
         }
         if (c.seen && c.cracks and Way.E != 0) r.fillRect(x+width,y+height/2,2,2,GOLD)
-        if (c === focus) r.position(u,v)
+        if (c === here) r.position(u,v)
     }
     val name = if (local && rooms > 0) Doors.courts[z] else Atlas.names[z]
     r.drawText(name,19,33,Atlas.colors[z],1)

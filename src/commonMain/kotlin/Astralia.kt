@@ -16,6 +16,7 @@ class Astralia(
 ) : PortableGame {
     internal val world = Atlas()
     internal val body = Runner(world)
+    internal val pilgrim = Pilgrim()
     internal val aim = Aim()
     internal val burstAim = Aim()
     internal var jumpPickup = 0
@@ -37,7 +38,8 @@ class Astralia(
         private set
     internal val atAltar get() = !inBattle && target.boss &&
         body.x in target.x+72..target.x+568 && body.y in target.y+16..target.y+224-Runner.HEIGHT
-    internal val nearAltar get() = atAltar && body.grounded && abs(body.x-here.altarX) <= 30
+    internal val nearAltar get() = atAltar && body.grounded && body.y == here.y+16 &&
+        abs(body.x-here.centerX) <= 30
     internal var runTicks = 0
         private set
     internal var deaths = 0
@@ -104,11 +106,13 @@ class Astralia(
     internal var breachTicks = 0
         private set
     internal var firing = false
-    internal val palm get() = body.y + if (body.crouched) 14 else 24
+    internal val palm get() = body.y + body.palmHeight
     internal var notice = ""
     internal var timer = 0
     private var checkpoint = 0
     private var cooldown = 0
+    internal var recoil = 0
+        private set
     private var previous = 0
     internal var titleRow = 0
         private set
@@ -306,6 +310,7 @@ class Astralia(
         guardianBurst.age = GuardianBurst.END
         for (s in sparks) s.remaining = 0
         cooldown = 0
+        recoil = 0
         missiles.clear()
         counterfire.clear()
         for (b in shots) b.life = 0
@@ -338,10 +343,10 @@ class Astralia(
     // The two floor crystals share one guardian. A shot from the hallway
     // must never pull the player across a closing door.
     internal fun hitAltar(x: Int, y: Int): Boolean {
-        if (!atAltar || abs(x-here.altarX) > 18 || y !in here.y+22..here.y+64) return false
+        if (!atAltar || abs(x-here.centerX) > 18 || y !in here.y+22..here.y+64) return false
         inBattle = true
         guardianBurst.age = GuardianBurst.END
-        explode(here.altarX,here.y+42,here.zone)
+        explode(here.centerX,here.y+42,here.zone)
         world.sealArena(target)
         fight.enter(target,body,owned)
         fight.update(target,body,owned and Relic.FROST != 0)
@@ -410,6 +415,7 @@ class Astralia(
         haloFlash = 0
         breachTicks = 0
         cooldown = 0
+        recoil = 0
         missiles.clear()
         counterfire.clear()
         for (b in shots) b.life = 0
@@ -421,7 +427,6 @@ class Astralia(
         enter(dest,true)
         val needsMap = dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0 && firstVisit
         tell(when {
-            dest.annex && dest.lair >= 0 && world.cells[dest.lair].boss -> "GUARDIAN CHAMBER   SEAL AHEAD"
             !needsMap -> dest.placeName()
             dest.row == Atlas.COURT -> "SEEK THE SIGNAL   ONE LEVEL UP"
             else -> "SEEK THE SIGNAL   ONE LEVEL DOWN"
@@ -635,8 +640,8 @@ class Astralia(
         runTicks++
         if (crossing > 0) return doorStep()
         if (useDoor && nearAltar && !jump && !input.isPressed(InputButton.B) && !input.isPressed(InputButton.R) &&
-            body.slide == 0 && abs(input.leftStickX) < 400) {
-            hitAltar(here.altarX,here.y+40)
+            body.bank == 0 && body.slide == 0 && abs(input.leftStickX) < 400) {
+            hitAltar(here.centerX,here.y+40)
             return
         }
         // Require a new upward press at the threshold. A held stick cannot
@@ -670,6 +675,7 @@ class Astralia(
             }
         }
         if (cooldown > 0) cooldown--
+        if (recoil > 0) recoil--
         if (pressed and InputState.bitFor(InputButton.C_LEFT) != 0) {
             // Cycle every acquired beam, including the optional ones.
             val beams = (owned and (Relic.PRISM or Relic.ORBIT)) or
@@ -742,7 +748,10 @@ class Astralia(
         if (firing && cooldown == 0) {
             val x = aim.x
             val y = aim.y
-            if (launch(x,y,chargeTicks == Bolt.CHARGE)) chargeTicks = 0
+            if (launch(x,y,chargeTicks == Bolt.CHARGE)) {
+                chargeTicks = 0
+                recoil = 3
+            }
             if (selected == Relic.ORBIT) {
                 launch((247*x-66*y)/256, (247*y+66*x)/256)
                 launch((247*x+66*y)/256, (247*y-66*x)/256)

@@ -71,9 +71,7 @@ internal fun Astralia.drawDeath(r: RenderContext) {
     val x = body.x+160-cameraX
     val y = cameraY+120-body.y-body.height/2
     if (t < 9) {
-        if (r.supportsWorld3D) r.drawMesh3D(body.pose(false),body.x,body.y+19,5,
-            if (body.face > 0) 256 else 768,scale=1000-t*46)
-        else r.pilgrim(x,y+body.height/2,body.face,body.height,tick,0,false)
+        pilgrim.draw(r,x,y+body.height/2,body.face,tick,body,flash=true,collapse=t)
         r.star(x,y,13+t*3,PALE)
         for (a in 0..31 step 4) {
             r.fillRect(x+wave[a]*(45-4*t)/256-2,y+wave[(a+8) and 31]*(45-4*t)/256-2,4,4,PINK)

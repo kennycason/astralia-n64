@@ -19,11 +19,6 @@ private const val RED = 0xff408f
 
 fun main(args: Array<String>) {
     val room = N64World()
-    val pilot = N64Glb(File(args[1]), unitsPerMeter = 1.0)
-    println(pilot.report())
-    for (i in Art.IDLE..Art.FIRE) room.pose(i, pilot, "Stances", (i - Art.IDLE) / 16.0)
-    room.animation(Art.WALK, pilot, "Stride")
-    room.animation(Art.RUN, pilot, "Sprint")
     room.mesh(Art.LOTUS) { lotus() }
     room.mesh(Art.ROOT) { arch(AQUA) }
     room.mesh(Art.MOTH) { moth(1) }
@@ -33,6 +28,11 @@ fun main(args: Array<String>) {
     room.mesh(Art.ORBIT) { gem(RED, 10, 14) }
     val garden = args[2] == "garden"
     if (garden) {
+        val pilot = N64Glb(File(args[1]), unitsPerMeter = 1.0)
+        println(pilot.report())
+        for (i in Art.IDLE..Art.FIRE) room.pose(i, pilot, "Stances", (i - Art.IDLE) / 16.0)
+        room.animation(Art.WALK, pilot, "Stride")
+        room.animation(Art.RUN, pilot, "Sprint")
         room.mesh(Art.SKY) { dusk() }
         room.mesh(Art.PLATE) { stone(64, 100, -100) }
         room.mesh(Art.LEDGE) { stone(128, 16, 0) }
@@ -63,7 +63,6 @@ fun main(args: Array<String>) {
             quad(NIGHT,Point(-12,0,0),Point(0,0,-8),Point(12,0,0),Point(0,0,8))
         }
     } else {
-        room.pose(WorldArt.SLIDE, pilot, "Glide", 0.0)
         room.mesh(WorldArt.GATEHOUSE) { gatehouse() }
         room.mesh(WorldArt.FLOOR) { ledge(320, false) }
         room.mesh(WorldArt.BRIDGE) { ledge(320, true) }

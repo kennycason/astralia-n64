@@ -10,7 +10,7 @@ import kotlin.test.*
 
 // Isolated encounter tests skip the approach but still break the seal.
 internal fun Astralia.summon() {
-    check(hitAltar(here.altarX,here.y+40))
+    check(hitAltar(here.centerX,here.y+40))
 }
 
 class EncounterTest {
@@ -364,7 +364,7 @@ class EncounterTest {
                 g.update(idle)
             }
             r.beginFrame(320,240,true)
-            burst.draw(r,g.cameraX,g.cameraY)
+            burst.draw(r,g)
             assertEquals(0,r.commandCount)
         }
     }

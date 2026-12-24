@@ -29,16 +29,16 @@ internal class GuardianBurst {
         age = 0
     }
 
-    fun draw(r: RenderContext, cx: Int, cy: Int) {
-        val u = x-cx+160
-        val v = cy+120-y
+    fun draw(r: RenderContext, game: Astralia) {
+        val u = x-game.cameraX+160
+        val v = game.cameraY+120-y
         if (age >= END || u !in -144..464 || v !in -144..384) return
         val color = Atlas.colors[zone]
         val t = age-FLASH
         if (t < 0) {
             val shake = wave[(age*5) and 31]/80
             if (r.supportsWorld3D) {
-                r.drawMesh3D(WorldArt.GUARDIAN+zone,x+shake,y,5,scale=1060-age*age/2)
+                game.window.mesh(r,WorldArt.GUARDIAN+zone,x+shake,y,5,scale=1060-age*age/2)
             } else {
                 val radius = 64-age
                 r.drawTriangle(u-radius+shake,v-8,u+radius+shake,v-8,u,v+radius/2,color)
@@ -101,7 +101,7 @@ internal fun Astralia.shatter(r: RenderContext) {
     val y = 120+cameraY-fight.y
     if (t < 108) {
         val shake = wave[(t*5) and 31]/95
-        if (r.supportsWorld3D) r.drawMesh3D(WorldArt.SCALE,fight.x+shake,fight.y,-3,scale=2300-10*t)
+        if (r.supportsWorld3D) window.mesh(r,WorldArt.SCALE,fight.x+shake,fight.y,-3,scale=2300-10*t)
         else r.fillRect(x-29+shake+t/9,y-29+t/9,58-t*2/9,58-t*2/9,0xff793851.toInt())
         val h = 12-t/10
         r.drawTriangle(x-19,y,x,y-h,x+19,y,PALE)
@@ -183,7 +183,7 @@ internal fun Astralia.horizon(r: RenderContext) {
     r.fillRect(0,208,320,32,INK)
     r.fillRect(48,170,66,22,INK)
     r.fillRect(48,169,66,1,PINK)
-    r.pilgrim(85,169,1,Runner.HEIGHT,t,0,false)
+    pilgrim.draw(r,85,169,1,t)
     if (linked) {
         val x = 105+minOf(42,t/5)
         val y = 128-minOf(34,t/7)+wave[(t/5) and 31]/55

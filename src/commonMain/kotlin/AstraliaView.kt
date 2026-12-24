@@ -13,10 +13,8 @@ internal fun RenderContext.center(s: String, y: Int, color: Int, size: Int = 1) 
 
 private fun Astralia.scenery(r: RenderContext) {
     val z = here.zone
-    if (r.supportsWorld3D) {
-        r.drawWorld3D(WorldArt.GATEHOUSE,cameraX,cameraY,300,512,0,500)
-        r.drawMesh3D(WorldArt.SKY+z, cameraX + abs((cameraX and 1023)-512)/5-51, cameraY, 0)
-    } else r.verticalGradient(INK,dim[z])
+    if (r.supportsWorld3D) window.beginScene(r,cameraX,cameraY,z)
+    else r.verticalGradient(INK,dim[z])
     val l = 160-cameraX
     val floor = 120+cameraY
     window.update(world,here,cameraX,cameraY)
@@ -28,42 +26,42 @@ private fun Astralia.scenery(r: RenderContext) {
             when {
                 c.kind == Place.WORKS -> {
                     val angle = c.crankPhase(tick)*4
-                    r.drawMesh3D(WorldArt.WORKS,u,c.y,-54,scale=1200)
-                    r.drawMesh3D(WorldArt.GEAR,u-38,c.y+112,-25,256,angle)
-                    r.drawMesh3D(WorldArt.GEAR,u+38,c.y+112,-25,256,(43-angle) and 1023)
+                    window.mesh(r,WorldArt.WORKS,u,c.y,-54,scale=1200)
+                    window.mesh(r,WorldArt.GEAR,u-38,c.y+112,-25,256,angle)
+                    window.mesh(r,WorldArt.GEAR,u+38,c.y+112,-25,256,(43-angle) and 1023)
                     val lift = c.blocks[c.lift]
-                    r.drawMesh3D(Art.PRISM,u,lift.top-10,-7,angle,scale=550)
+                    window.mesh(r,Art.PRISM,u,lift.top-10,-7,angle,scale=550)
                 }
-                c.kind == Place.CITY && c.zone < 3 -> r.drawMesh3D(WorldArt.CITY,u,c.y,-91,scale=1050+70*(c.col%4))
-                c.kind == Place.CHIMNEY -> r.drawMesh3D(WorldArt.WORKS,u,c.y+12,-38,scale=910)
+                c.kind == Place.CITY && c.zone < 3 -> window.mesh(r,WorldArt.CITY,u,c.y,-91,scale=1050+70*(c.col%4))
+                c.kind == Place.CHIMNEY -> window.mesh(r,WorldArt.WORKS,u,c.y+12,-38,scale=910)
                 c.eastTower -> {
-                    r.drawMesh3D(WorldArt.WORKS,u,c.y,-59,scale=1200)
-                    r.drawMesh3D(WorldArt.GEAR,u+52,c.y+122,-32,256,(tick*2) and 1023,scale=1850)
-                    r.drawMesh3D(plant,u,c.y+12,-16,scale=490)
+                    window.mesh(r,WorldArt.WORKS,u,c.y,-59,scale=1200)
+                    window.mesh(r,WorldArt.GEAR,u+52,c.y+122,-32,256,(tick*2) and 1023,scale=1850)
+                    window.mesh(r,plant,u,c.y+12,-16,scale=490)
                 }
                 c.room == 0 && c.kind == Place.GROVE && c.row == world.cells[world.lairs[0]].row -> {
                     // Looking back over Bell Court from the high path.
-                    r.drawMesh3D(WorldArt.CITY,u,c.y-14,-114,scale=860)
-                    r.drawMesh3D(plant,u-58,c.y+7,-46,scale=590)
+                    window.mesh(r,WorldArt.CITY,u,c.y-14,-114,scale=860)
+                    window.mesh(r,plant,u-58,c.y+7,-46,scale=590)
                 }
                 c.kind == Place.PASSAGE -> {
                     // Leave open shafts clear of the cave floor and roof.
                     val shaft = c.exits and (Way.N or Way.S) != 0
-                    if (!shaft) r.drawMesh3D(WorldArt.CAVE,u,c.y,-112,scale=1160)
+                    if (!shaft) window.mesh(r,WorldArt.CAVE,u,c.y,-112,scale=1160)
                     if (shaft || c.variant%3 != 1) {
                         val flank = if (c.variant%2 == 0) -48 else 48
-                        r.drawMesh3D(plant,u+flank,c.y+12,-63,scale=580+c.variant%4*110)
+                        window.mesh(r,plant,u+flank,c.y+12,-63,scale=580+c.variant%4*110)
                     }
                 }
                 else -> {
                     val size = if (c.lair >= 0) 1000 else 790+c.variant%5*105
-                    r.drawMesh3D(plant,u,c.y+16,-83,scale=size)
+                    window.mesh(r,plant,u,c.y+16,-83,scale=size)
                     if (c.door < 0 && (c.kind == Place.GROVE || c.kind == Place.HIVE)) {
                         val flank = if (c.variant%2 == 0) -84 else 84
-                        r.drawMesh3D(plant,u+flank,c.y+9,-40,scale=610)
+                        window.mesh(r,plant,u+flank,c.y+9,-40,scale=610)
                         if (c.exits and Way.S == 0) {
                             val offset = if (c.col%2 == 0) 66 else -66
-                            r.drawMesh3D(WorldArt.FRONDS,u+offset,c.y+6,18)
+                            window.mesh(r,WorldArt.FRONDS,u+offset,c.y+6,18)
                         }
                     }
                 }
@@ -78,6 +76,8 @@ private fun Astralia.scenery(r: RenderContext) {
         for (i in 0 until c.count) {
             val b = c.blocks[i]
             if (abs(b.left+b.width/2-cameraX) > 175+b.width/2 || abs(b.bottom+b.height/2-cameraY) > 135+b.height/2) continue
+            // The lintel and portcullis share the arena's wall collider.
+            if (c.lair >= 0 && b.shape == WorldArt.WALL) continue
             if (b.shape == WorldArt.TUNNEL && b.height > 48) {
                 val x = b.left+l
                 val y = floor-b.top
@@ -94,11 +94,11 @@ private fun Astralia.scenery(r: RenderContext) {
                 if ((hydraBattle || complete) && b.shape == WorldArt.STEP) {
                     // Keep the shelf behind the necks. Compensate for moving
                     // it 10% farther from the lens so its hitbox stays exact.
-                    r.drawMesh3D(b.shape,b.left+(b.left-cameraX)/10,b.bottom+(b.bottom-cameraY)/10,
+                    window.mesh(r,b.shape,b.left+(b.left-cameraX)/10,b.bottom+(b.bottom-cameraY)/10,
                         -30,scale=1100)
                 } else {
                     val depth = if (c.kind == Place.CHIMNEY && b.oneWay) -8 else 0
-                    r.drawMesh3D(b.shape,b.left,b.bottom,depth)
+                    window.mesh(r,b.shape,b.left,b.bottom,depth)
                 }
             } else {
                 r.fillRect(b.left+l,floor-b.top,b.width,b.height,INK)
@@ -138,8 +138,7 @@ private fun Astralia.scenery(r: RenderContext) {
                 r.fillRect(u+d*49-1,v+9,2,3+(tick/3)%6,MINT)
             }
         }
-        guardianSigns(r,c)
-        if (c.gates != 0) drawGates(r,c)
+        if (c.lair >= 0) arenaDoors(r,c)
         if (!inBattle) {
             roomLights(r,c)
             if (c.feature) drawFeature(r,c)
@@ -176,7 +175,7 @@ private fun Astralia.scenery(r: RenderContext) {
                     Gear.WARD, Gear.HALO -> Art.PRISM
                     else -> Art.ORBIT
                 }
-                r.drawMesh3D(model,x,y,6,(tick*8) and 1023)
+                window.mesh(r,model,x,y,6,(tick*8) and 1023)
             } else r.fillRect(l+x-6,floor-y-8,12,16,PINK)
             val letter = Gear.letter(c.item)
             val labelX = if (c.belfry) l+x+19 else l+x
@@ -186,15 +185,15 @@ private fun Astralia.scenery(r: RenderContext) {
         }
         if (c.shrine) {
             if (r.supportsWorld3D) {
-                r.drawMesh3D(Art.ROOT,c.pickupX,c.y+16,-8)
-                r.drawMesh3D(Art.PRISM,c.pickupX,c.y+37+abs((tick and 63)-32)/5,2,(tick*6) and 1023)
+                window.mesh(r,Art.ROOT,c.pickupX,c.y+16,-8)
+                window.mesh(r,Art.PRISM,c.pickupX,c.y+37+abs((tick and 63)-32)/5,2,(tick*6) and 1023)
             } else {
                 r.fillRect(l+c.pickupX-5,floor-c.y-50,10,30,MINT)
                 r.fillRect(l+c.pickupX-15,floor-c.y-40,30,10,MINT)
             }
         }
         if (c.cache) {
-            if (r.supportsWorld3D) r.drawMesh3D(Art.PLUME,c.pickupX,c.y+34,0,(tick*8) and 1023,scale=600)
+            if (r.supportsWorld3D) window.mesh(r,Art.PLUME,c.pickupX,c.y+34,0,(tick*8) and 1023,scale=600)
             else r.fillRect(l+c.pickupX-4,floor-c.y-38,8,8,GOLD)
         }
         if (c.trail == Trail.VENT) {
@@ -269,7 +268,7 @@ private fun Astralia.creature(r: RenderContext, c: Chunk, active: Boolean) {
     if (!c.boss && c.sentry) {
         val u = x-cameraX+160
         val v = cameraY+120-y
-        if (r.supportsWorld3D) r.drawMesh3D(Art.PRISM,x,y,5,(tick*7) and 1023,scale=1150)
+        if (r.supportsWorld3D) window.mesh(r,Art.PRISM,x,y,5,(tick*7) and 1023,scale=1150)
         else r.fillRect(u-7,v-12,15,24,MINT)
         for (i in 0..31 step 8) {
             val phase = (tick/3+i) and 31
@@ -295,7 +294,7 @@ private fun Astralia.creature(r: RenderContext, c: Chunk, active: Boolean) {
     }
     if (r.supportsWorld3D) {
         val pulse = if (active && fight.flash > 0) 130 else 0
-        r.drawMesh3D(model,x,y,5,scale=(if (c.zone == 3 && !c.boss) 515 else 958) + pulse + abs((tick and 63)-32)*3)
+        window.mesh(r,model,x,y,5,scale=(if (c.zone == 3 && !c.boss) 515 else 958) + pulse + abs((tick and 63)-32)*3)
     } else {
         val sx = x-cameraX+160
         val sy = 120+cameraY-y
@@ -317,25 +316,11 @@ private fun Astralia.actors(r: RenderContext) {
     val l = 160-cameraX
     val f = 120+cameraY
     val x = body.x+l
-    val facing = if (aim.locked && aim.x != 0) aim.x.compareTo(0) else body.face
     val y = f-body.y
-    // The N64 batches all meshes before the 2D layer. Draw the foreground
-    // pilgrim on that layer too while crossing a large silhouette.
-    val overlap = target.enemy && target.medium != null && abs(body.x-fight.x) < 48 &&
-        body.y < fight.y+32 && body.y+body.height > fight.y-36
-    if (r.supportsWorld3D && !overlap) {
-        if (hitTicks > 0 || grace == 0 || grace and 4 == 0 || grace > 65) {
-            val pitch = when {
-                body.burst > 0 -> tick * 76 and 1023
-                body.spinning -> body.spin
-                else -> 0
-            }
-            r.drawMesh3D(body.pose(firing),body.x,body.y+19,5,if (facing > 0) 256 else 768,pitch)
-        }
-    } else {
-        val step = if (body.grounded) wave[(tick*(if (body.boosted) 2 else 1)) and 31]*abs(body.vx)/58000 else 4
-        r.pilgrim(x,y,facing,body.height,tick,step,firing)
-    }
+    val point = if (firing || aim.planted) aim else null
+    val facing = if (point != null && point.x != 0) point.x.compareTo(0) else body.face
+    val flash = hitTicks > 29 || grace in 1..65 && grace and 4 != 0
+    pilgrim.draw(r,x,y,facing,tick,body,point,recoil,flash)
     if (body.lifting) {
         for (d in -1..1 step 2) {
             val u = x+5*d
@@ -416,8 +401,8 @@ private fun Astralia.actors(r: RenderContext) {
             r.drawSprite(petals,l+b.x-4,f-b.y-4,8,8,frame=frame)
         } else r.fillRect(l+b.x-3,f-b.y-3,6,6,col)
     }
-    if (firing || aim.planted) {
-        for (i in 1..2) r.fillRect(x+aim.x*i/22-1,f-palm-aim.y*i/22-1,3,3,light)
+    if (point != null) {
+        r.fillRect(x+aim.x/10-1,f-palm-aim.y/10-1,3,3,light)
         val tx = x + aim.x*42/256
         val ty = f-palm-aim.y*42/256
         if (chargeTicks > 0) {
@@ -461,7 +446,7 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     weather(r)
     window.stone(r,cameraX,cameraY,here.zone,tick)
     if (deathTicks > 0) return drawDeath(r)
-    guardianBurst.draw(r,cameraX,cameraY)
+    guardianBurst.draw(r,this)
     for (s in sparks) if (s.remaining > 0) s.draw(r,cameraX,cameraY)
     actors(r)
     if (inBattle) {
@@ -528,13 +513,12 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     else r.drawText(here.placeName(),186,14,Atlas.colors[here.zone],1)
     if (inBattle && (fight.laser.remaining > 0 || fight.hazard.attack != null) && target.zone >= 3 && fight.secondPhase)
         r.drawText("X2",295,28,PINK,1)
-    if (jumpNotice > 0 && !inBattle && !nearAltar && here.id != world.guardianDoors[here.zone]) jumpBanner(r)
+    if (jumpNotice > 0 && !inBattle && !nearAltar) jumpBanner(r)
     val text = when {
         hydraBattle && fight.hydra.exposed -> "IRIS   EYE EXPOSED"
         inBattle -> Atlas.guardians[target.zone]
         nearAltar && here.zone == 3 -> "UP   BEGIN FINAL BATTLE"
-        nearAltar -> "UP   CHALLENGE THE GUARDIAN"
-        nearDoor && here.id == world.guardianDoors[here.zone] -> doorHint(here)
+        nearAltar -> "UP   BREAK THE SEAL"
         jumpNotice > 0 -> ""
         nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
         timer > 0 -> notice

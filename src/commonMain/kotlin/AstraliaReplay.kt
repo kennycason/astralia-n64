@@ -31,7 +31,7 @@ class AstraliaReplay : PortableGame {
     private fun fire() {
         if (!game.inBattle) {
             if (game.nearAltar) pad.set(InputButton.UP)
-            else pad.set(if (game.body.x < game.here.altarX) InputButton.RIGHT else InputButton.LEFT)
+            else pad.set(if (game.body.x < game.here.centerX) InputButton.RIGHT else InputButton.LEFT)
             return
         }
         val p = game.fight
@@ -230,7 +230,9 @@ class AstraliaReplay : PortableGame {
         val medium = stop >= Atlas.ZONES
         val elapsed = t%VISIT
         if (elapsed == 0) {
+            // Start the dodge on a full floor, away from open shafts.
             val c = game.world.cells.first { it.zone == zone && it.enemy &&
+                it.links and Way.S == 0 && !it.ramp &&
                 (if (medium) it.medium != null else it.mutation) }
             val right = medium && (zone == 0 || zone == 5)
             place(c,c.x+if (right) 220 else 90,c.y+16)
@@ -297,12 +299,17 @@ class AstraliaReplay : PortableGame {
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
                 if (!game.world.accessible(z,game.owned)) failed = true
-                game.body.reset(lair.altarX-27,lair.y+16)
-                game.cameraX = lair.x+160
+                // Cross the actual west shutter and walk to the seal.
+                val approach = game.world.cells[lair.id-1]
+                val x = lair.x-32
+                game.body.reset(x,lair.y+16+approach.rampRise(x))
+                game.cameraX = x
                 game.cameraY = lair.y+102
             }
             if (elapsed == 1 && game.selected == Relic.ORBIT) pad.set(InputButton.C_LEFT)
-            if (elapsed >= 2) fire()
+            if (elapsed >= 2 && lair.boss) {
+                if (game.body.x < lair.x) pad.set(InputButton.RIGHT) else fire()
+            }
             game.update(pad)
             if (elapsed == BATTLE-1 && lair.boss) failed = true
         } else {

@@ -40,7 +40,7 @@ fun main(args: Array<String>) {
     text("Astralia",36,59,32,paper,true)
     text("SEED  $seed      •      $count SCREENS",755,55,17,mist,true)
     for (c in world.cells) {
-        if (c.zone < 0 || c.interior || c.annex) continue
+        if (c.zone < 0 || c.interior) continue
         val x = 45 + 22*c.col
         val y = 105 + 23*(Atlas.SURFACE-1-c.row)
         // A pale bridge marks an exit gated by a relic on a fresh run.
@@ -73,8 +73,6 @@ fun main(args: Array<String>) {
                 g.fillRect(x-6,y+5,13,3)
             }
             text((c.wingGate+1).toString(),x-4,y+4,12,mint,true)
-        } else if (c.id == world.guardianDoors[c.zone]) {
-            diamond(x,y)
         } else if (c.door >= 0) {
             g.color = if (world.entrances[c.zone] == c.id) paper else gold
             g.fillRoundRect(x-6,y-7,12,14,5,5)
@@ -96,8 +94,8 @@ fun main(args: Array<String>) {
         }
     }
     // Both rooms and their bridges must be in place before merging the pair.
-    run {
-        val c = world.cells[world.lairs[0]]
+    for (id in world.lairs) {
+        val c = world.cells[id]
         val x = 45 + 22*c.col
         val y = 105 + 23*(Atlas.SURFACE-1-c.row)
         g.color = fills[c.zone]
@@ -120,7 +118,7 @@ fun main(args: Array<String>) {
     g.fillOval(col,570,16,16)
     text("Start",col+30,584,16,paper)
     diamond(col+8,612)
-    text("Guardian entrance",col+30,618,16,paper)
+    text("Boss hall",col+30,618,16,paper)
     g.color = paper
     g.fillRect(col,642,16,8)
     text("Relic gate",col+30,652,16,paper)

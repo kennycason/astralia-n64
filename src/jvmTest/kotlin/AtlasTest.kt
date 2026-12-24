@@ -203,7 +203,22 @@ class AtlasTest {
             for (z in 0 until Atlas.ZONES) check(atlas.cells.count { it.zone == z && it.shrine && !it.enemy && !it.boss } == 1)
             for (id in atlas.lairs) {
                 val c = atlas.cells[id]
-                check(c.boss && c.lair == id && atlas.cells[id+1].lair == id && c.links and Way.E != 0)
+                check(c.boss && c.lair == id && atlas.cells[id+1].lair == id)
+                for (j in id..id+1) {
+                    val half = atlas.cells[j]
+                    check(half.row < Atlas.SURFACE && half.door < 0 && half.shortcutWalls == 0)
+                    check(half.links and (Way.W or Way.E) == (Way.W or Way.E))
+                    check(!half.enemy && half.item == 0 && !half.feature && half.basin == 0)
+                    val side = if (j == id) -1 else 1
+                    val approach = atlas.cells[j+side]
+                    val edge = half.centerX+side*160
+                    check(approach.zone == half.zone)
+                    check((0 until approach.count).any { k ->
+                        val b = approach.blocks[k]
+                        b.top == half.y+16 && edge in b.left..b.right &&
+                            edge+side*32 in b.left..b.right
+                    }) { "Missing landing for seed $seed, door $j" }
+                }
             }
             for (z in 0 until Atlas.ZONES) {
                 val first = atlas.entrances[z]
@@ -237,7 +252,7 @@ class AtlasTest {
                 check(!front.interior && !back.interior && front.door >= 0 && back.door >= 0)
                 check(atlas.cells.count { it.zone == z && it.chart } == 1)
                 check(atlas.cells.count { it.zone == z && it.shard } == 1)
-                check(atlas.cells.count { it.zone == z && it.door >= 0 } == if (z == 0) 6 else 8)
+                check(atlas.cells.count { it.zone == z && it.door >= 0 } == 6)
             }
             // The lesson and both halves of the west gateway must precede
             // every possible slide gate, including a start at column one.
@@ -289,7 +304,7 @@ class AtlasTest {
                     if (c.door >= 0) {
                         val d = atlas.cells[c.door]
                         check(d.zone == c.zone && d.door == c.id && d.lock == c.lock)
-                        check(!c.enemy && (c.lair < 0 || c.annex) && !c.shrine && c.item == 0)
+                        check(!c.enemy && c.lair < 0 && !c.shrine && c.item == 0)
                     }
                     if (c.shrine || c.cache || c.item != 0 || c.door >= 0 || c.chart || c.shard) {
                         val x = when {

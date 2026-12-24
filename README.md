@@ -93,8 +93,8 @@ the run. Both confirm inline and open on **No**. Press Left to select
    the big bronze wheel. Double back left through **Bell Court**, climb
    again, then head right across the rooftops. The lights in **Lantern Walk**
    lead to **The Lantern**. You can take this route with ordinary jumps
-   straight from the start. Follow the gold guardian sign and press Up
-   at the floating seal to summon the guardian. Its name and life meter appear below.
+   straight from the start. Walk under the skull and press **Up** at the
+   floating seal. The doors close and the Lantern’s life meter appears.
    Face the eye and hold **R + B** to shoot diagonally up. Jump over the
    floor sweep. When the Lantern dips, release R and keep firing straight
    ahead. Step out of the marked column before the lines meet.
@@ -116,7 +116,8 @@ The five hidden weapon paths only appear as you walk through them.
 White marks your position. Pale arches are open doors and pink arches are
 locked. Stand in a doorway to read which ability it needs. On the surface,
 gold marks undefeated guardians, mint crosses mark heart shrines and pink
-squares mark equipment. A cleared guardian gate becomes a pale door. Each shrine refills your health and adds a heart. On the
+squares mark equipment. Cleared halls return to their district color.
+Each shrine refills your health and adds a heart. On the
 interior map, two or three pink ticks below a gear room mark the jumps
 needed to reach it. They become a connecting line once you have the wings.
 
@@ -236,10 +237,10 @@ the ending stop the clock. Start skips ahead to the closing scene. Press
 Start there to return to the title.
 
 The guardian's gold life meter turns pink at half health.
-The gold signs name each guardian in advance. **Final Guardian** marks
-the entrance to Iris. The five later guardians each
-have a gate you enter with Up. You can turn back through the gate. Press
-Up at the seal to call the guardian and lock the exits. Both halves of
+Skulls above the doorways mark both ends of a hall. Horns mark the
+final fight with Iris. Walk through freely until you’re ready. Stand on
+the floor beside either gold seal and press **Up** to summon the boss
+right there. The shutters drop and any shafts close. Both halves of
 the 640 × 240 arena stay connected, so you can run the full width without
 resetting the fight. Each of the first five guardians bursts into its district
 color. Victory immediately reopens the doors and refills your health.
@@ -401,8 +402,9 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   crested hunter and medium enemy.
   A fresh run collects the booster, stores a burst, jumps, launches with R, climbs
   East Tower and Bell Court, fights The Lantern and checks the new relic
-  in Inventory. It skips travel between the later lairs and fights each guardian
-  with controller inputs, targeting each hydra head before the eye. It
+  in Inventory. It skips travel between the later halls, walks under each
+  western skull and presses Up at the seal. It fights each boss with controller
+  inputs, targeting each hydra head before the eye. It
   plays through the collapse, results and sunrise before starting the next lap.
   **FAIL** stays visible if a checkpoint or render budget check fails.
 - `dreamAtlas` exports `docs/astralia-<seed>.png` with every gate open and
@@ -426,8 +428,9 @@ Spore Hollow the ledge also dips within reach of an ordinary jump. Some
 upper routes loop back to another passage or a neighboring district.
 The ramps share a profile for player motion, projectile collision and
 rendering.
-The five later guardians have separate chambers reached through marked
-surface gates. The atlas marks the entrance with a gold diamond.
+All six fights take place in two adjoining surface cells. The atlas
+export marks each pair with a gold diamond. [ArenaDoors.kt](src/commonMain/kotlin/ArenaDoors.kt)
+draws the skulls and shutters using the same exits as collision checks.
 
 Two more bands hold the courts (up to 5 × 3 screens plus a guarded room
 above) and vaults (up to 5 × 2). Empty rows and columns keep their edges out of the surface
@@ -491,6 +494,11 @@ the Settings warp, guardian entrance input, and the overlook routes.
 the Sunblade’s return arc, ferry rides, second-phase attacks and dodges
 from the center and both edges of an arena.
 
+[Pilgrim.kt](src/commonMain/kotlin/Pilgrim.kt) draws the same samurai in
+the expedition and the sunrise scene. The character renders in front of
+the 3D scenery on both hosts. The boots follow distance traveled, the
+gauntlet follows the firing direction, and the scarf follows the jump.
+
 [Features.kt](src/commonMain/kotlin/Features.kt) shares hazard positions
 between the renderer and damage checks. [Hunters.kt](src/commonMain/kotlin/Hunters.kt)
 draws the crested hunters. [MediumEnemy.kt](src/commonMain/kotlin/MediumEnemy.kt)
@@ -515,9 +523,10 @@ scratch. Keep the number of instruments in sync with `n64.gradle.kts`.
 
 Run `python3 tools/resonance.py` to rebuild the low pickup, doorway and
 signal chords independently of the title music and Garden. Run
-`python3 tools/forge.py` to regenerate the armored pilgrim GLB, sound cues and
+`python3 tools/forge.py` to regenerate the Garden pilgrim GLB, sound cues and
 16-second, 90 BPM synth loop. Pulse sweeps from 180 to 66 Hz with a quiet
 attack. [BakeWorld.kt](src/jvmMain/kotlin/BakeWorld.kt) builds the mesh
-header and a ten-frame projectile sheet. Astralia fills all 64 resident
-mesh slots. The gatehouses reuse the world anchor mesh. Young hydras share
+header and a ten-frame projectile sheet. Astralia uses 43 of the 64 resident
+mesh slots. [Cavern.kt](src/commonMain/kotlin/Cavern.kt) uses the district sky
+as the world mesh and offsets instances relative to it. Young hydras share
 the crown model with Iris. A single scale mesh makes up her necks and body.

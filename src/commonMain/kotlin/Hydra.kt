@@ -126,13 +126,13 @@ internal fun Astralia.drawHydra(r: RenderContext) {
         for (j in 1..4) {
             val a = x+(u-x)*j/5+(sway+(i-1)*15)*j*(5-j)/6
             val b = y+(v-y)*j/5
-            if (r.supportsWorld3D) r.drawMesh3D(WorldArt.SCALE,a,b,-18+j*2,scale=1060-j*43)
+            if (r.supportsWorld3D) window.mesh(r,WorldArt.SCALE,a,b,-18+j*2,scale=1060-j*43)
             else r.fillRect(l+a-9,f-b-10,19,21,0xff934a77.toInt())
         }
         val charge = h.windup[i]
         val tint = if (h.flash[i] > 0) PALE else crownLight[i]
         if (r.supportsWorld3D) {
-            r.drawMesh3D(WorldArt.HYDRA,u,v,0,scale=1000+charge*6+if (h.flash[i] > 0) 130 else 0)
+            window.mesh(r,WorldArt.HYDRA,u,v,0,scale=1000+charge*6+if (h.flash[i] > 0) 130 else 0)
         } else {
             r.drawTriangle(l+u-29,f-v-30,l+u+29,f-v-30,l+u,f-v+27,tint)
             r.fillRect(l+u-15,f-v-10,30,21,INK)
@@ -151,7 +151,7 @@ internal fun Astralia.drawHydra(r: RenderContext) {
     val cx = x+l
     val cy = f-y
     if (r.supportsWorld3D) {
-        r.drawMesh3D(WorldArt.SCALE,x,y,-3,scale=if (h.exposed) 2300 else 1970)
+        window.mesh(r,WorldArt.SCALE,x,y,-3,scale=if (h.exposed) 2300 else 1970)
     } else r.fillRect(cx-29,cy-29,58,58,0xff793851.toInt())
     if (h.exposed) {
         r.drawTriangle(cx-19,cy,cx,cy-12,cx+19,cy,PALE)

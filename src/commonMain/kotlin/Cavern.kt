@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import kotlin.math.abs
 
 // Keep the framing of the horizontal passage while the player walks under a
 // shaft. Follow actual motion instead of turning the camera on each wall kick.
@@ -74,6 +75,22 @@ internal class CavernWindow {
     private var col = 0
     private var row = 0
     private var visible = 0
+    private var originX = 0
+    private var originY = 0
+
+    // The N64 host always draws the world mesh at (0,0,0). Use the sky
+    // there and keep every GL translation local, even at the atlas edges.
+    // The parallax offset cancels on all instances except the sky itself.
+    fun beginScene(r: RenderContext, cx: Int, cy: Int, zone: Int) {
+        val pan = 51-abs((cx and 1023)-512)/5
+        originX = cx-pan
+        originY = cy
+        r.drawWorld3D(WorldArt.SKY+zone,pan,0,300,512,0,500)
+    }
+
+    fun mesh(r: RenderContext, id: Int, x: Int, y: Int, z: Int, yaw: Int = 0, pitch: Int = 0, scale: Int = 1000) {
+        r.drawMesh3D(id,x-originX,y-originY,z,yaw,pitch,scale)
+    }
 
     fun update(world: Atlas, here: Chunk, cx: Int, cy: Int) {
         col = if (cx < 160) -1 else (cx-160)/320

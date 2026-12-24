@@ -63,23 +63,18 @@ class LabyrinthTest {
         assertEquals(0,arena.gates)
     }
 
-    @Test fun theHydraNeedsTwoSeparateUpPresses() {
+    @Test fun theHydraNeedsAFreshPressAtTheSeal() {
         val g = Astralia().apply { begin(0x1af142) }
         g.owned = 31
         g.world.unlock(31)
-        val entry = g.world.cells[g.world.guardianDoors[3]]
-        g.body.reset(entry.centerX,entry.y+16)
+        val west = g.world.cells[g.world.lairs[3]]
+        g.body.reset(west.x-28,west.y+16)
         g.update(idle)
-        g.tap(B)
-        assertSame(entry,g.here)
+        val approach = pad(RIGHT).apply { set(UP) }
+        repeat(90) { g.update(approach) }
+        assertSame(west,g.here)
+        assertTrue(west.boss && g.nearAltar && !g.inBattle)
         assertEquals(0,g.crossing)
-        repeat(40) { g.update(pad(UP)) }
-        val west = g.here
-        assertTrue(west.annex && west.boss && !g.inBattle)
-        val right = pad(RIGHT)
-        repeat(60) { if (!g.nearAltar) g.update(right) }
-        g.update(pad(R))
-        assertTrue(g.nearAltar)
         repeat(24) { g.update(pad(B)) }
         assertFalse(g.inBattle)
         g.tap(UP)
@@ -93,7 +88,8 @@ class LabyrinthTest {
         val low = map.cells[high.id-Atlas.COLS]
         val runner = Runner(map).apply { gear = Gear.BOOSTER }
         for (direction in intArrayOf(-1,1)) {
-            runner.reset(low.x+160-direction*114,low.y+16)
+            val start = low.centerX-direction*114
+            runner.reset(start,low.y+16+low.rampRise(start))
             var peak = 0
             repeat(78) {
                 runner.step(direction,true,false,false,false,false)

@@ -145,9 +145,9 @@ internal class Chunk(val id: Int) {
     var shard = false
     var site = Site.OPEN
     val interior get() = row >= Atlas.COURT
-    val annex get() = row == Atlas.ARENA
     val vault get() = row >= Atlas.VAULT
     val centerX get() = x+160
+    val arenaSide get() = if (id == lair) Way.W else Way.E
     // The center of a shaft always has a landing, even in a blind branch.
     val pickupX get() = x + if (exits and Way.S != 0) 160 else 80
     val itemX get() = when {
@@ -177,13 +177,13 @@ internal class Atlas {
         const val COLS = REGION_W*3
         const val SURFACE = REGION_H*2
         // Empty rows and columns isolate the doorways from ordinary scrolling.
-        const val ARENA = SURFACE+1
-        const val COURT = ARENA+2
+        const val COURT = SURFACE+3
         const val VAULT = COURT+4
         const val ROWS = VAULT+2
         const val WIDTH = COLS * 320
         const val HEIGHT = ROWS * 240
         const val ZONES = 6
+        const val LINTEL = 96
         val names = arrayOf("LOTUS DUSK","TIDAL VAULT","CINDER WOOD","VIOLET DEEP","SPORE HOLLOW","RIME CHOIR")
         val guardians = arrayOf("THE LANTERN","TIDEMOTHER","ASH STAG","IRIS   NIGHT HYDRA","THE MYCELIUM","BELL WARDEN")
         val colors = intArrayOf(0xffad67ff.toInt(),0xffdeff4d.toInt(),0xff527aff.toInt(),
@@ -201,7 +201,6 @@ internal class Atlas {
     private val regions = IntArray(ZONES)
     private val origins = IntArray(ZONES)
     private val sectors = IntArray(ZONES)
-    val guardianDoors = IntArray(ZONES) { -1 }
     private val lifts = IntArray(COLS*ROWS)
     private var liftCount = 0
     private var motorTick = 0
@@ -324,7 +323,6 @@ internal class Atlas {
         line(start-1,start)
         cells[start-1].kind = Place.HALL
         for (z in 0 until ZONES) sanctuary(z)
-        for (z in 1 until ZONES) annex(z)
         // The first court is reachable with just the starting pickup. Never
         // roll Slide on the wrong side of a low passage or a boss.
         place(cells[cells[entrances[0]].door+1],Gear.SLIDE)
@@ -799,31 +797,6 @@ internal class Atlas {
         pair(wingCell(z,4,VAULT,flip),back,Doors.inner[z])
     }
 
-    private fun annex(z: Int) {
-        // Put the arena behind a signed gate so a through route never
-        // takes the player into the fight. Keep the old chamber as a gallery.
-        val former = cells[lairs[z]]
-        val entry = site(z,if (z == 3) cells[entrances[z]] else former,z == 3)
-        for (i in 0..1) {
-            cells[former.id+i].boss = false
-            cells[former.id+i].lair = -1
-        }
-        val id = ARENA*COLS+z*7
-        for (i in 0..1) {
-            val c = cells[id+i]
-            c.zone = z
-            c.room = 200+z
-            c.variant = z
-            c.kind = Place.HALL
-            c.lair = id
-            c.boss = i == 0
-        }
-        join(id,id+1)
-        lairs[z] = id
-        guardianDoors[z] = entry.id
-        pair(entry,cells[id],0)
-    }
-
     private fun buildLandscapes() {
         for (z in 0 until ZONES) makeBasin(z)
         // Look for a way back from a high ledge after all six footprints
@@ -1051,6 +1024,15 @@ internal class Atlas {
                 cells[arena].boss = true
                 cells[arena].lair = arena
                 cells[arena+1].lair = arena
+                // Leave a walkable landing beyond the far shutter even
+                // when this hub rolled only three cells across.
+                val landing = cells[arena+2]
+                if (landing.zone < 0) {
+                    landing.zone = z
+                    landing.kind = Place.HALL
+                    landing.room = base+i
+                }
+                join(arena+1,landing.id)
             }
         }
         // Omit one side of the loop, with occasional full circuits.
@@ -1220,7 +1202,7 @@ internal class Atlas {
                 neighbor.exits = neighbor.exits and (1 shl (k xor 1)).inv()
             }
             c.exits = seam
-            terrain(c,sealedArena=true)
+            terrain(c)
         }
     }
 
@@ -1238,7 +1220,7 @@ internal class Atlas {
         return true
     }
 
-    private fun terrain(c: Chunk, sealedArena: Boolean = false) {
+    private fun terrain(c: Chunk) {
         val exits = c.exits
         c.count = 0
         val south = exits and Way.S != 0
@@ -1259,12 +1241,28 @@ internal class Atlas {
             c.block(WorldArt.SHELF,224,0,96,16)
         } else if (south && !arena && !c.guarded && c.shortcutWalls == 0 && c.id != start) {
             c.step(96,0)
-            if (!openDeck && exits and Way.W != 0) c.block(WorldArt.SHELF,0,0,96,16)
-            if (!openDeck && exits and Way.E != 0) c.block(WorldArt.SHELF,224,0,96,16)
+            // Always join a skull door to a landing, even over an open shaft.
+            if (exits and Way.W != 0 && (!openDeck || cells[c.id-1].lair >= 0))
+                c.block(WorldArt.SHELF,0,0,96,16)
+            if (exits and Way.E != 0 && (!openDeck || cells[c.id+1].lair >= 0))
+                c.block(WorldArt.SHELF,224,0,96,16)
         } else c.block(if (south) WorldArt.BRIDGE else WorldArt.FLOOR,0,0,320,16)
+        if (arena) {
+            // The opening below the lintel is 80px high. During a fight
+            // the same wall reaches the floor. Never wall off the center.
+            val bottom = if (exits and c.arenaSide == 0) 16 else LINTEL
+            c.block(WorldArt.WALL,if (c.arenaSide == Way.W) 0 else 304,bottom,16,240-bottom)
+            if (!north) c.block(WorldArt.FLOOR,0,224,320,16)
+            else {
+                // Only one-way steps may return under the player on victory.
+                c.step(48,80)
+                c.step(128,160)
+            }
+            return
+        }
         if (exits and Way.W == 0) c.block(WorldArt.WALL,0,16,16,224)
         if (exits and Way.E == 0) c.block(WorldArt.WALL,304,16,16,224)
-        if (sealedArena || c.row == ROWS-1 || cells[c.id+COLS].zone < 0 || c.guarded || c.switchX != 0 ||
+        if (c.row == ROWS-1 || cells[c.id+COLS].zone < 0 || c.guarded || c.switchX != 0 ||
             c.wingGate > 0 && !north) c.block(WorldArt.FLOOR,0,224,320,16)
         // A double jump reaches the high perch. A triple spans the full
         // 240 pixels to the bridge. The return is always a drop through it.
@@ -1321,10 +1319,10 @@ internal class Atlas {
         } else if (c.site == Site.LANDMARK) {
             // Keep the entrance and pickups free of overhangs.
             return
-        } else if (!arena && (c.kind != Place.PASSAGE ||
-                c.site == Site.OPEN && !south && c.shortcutWalls == 0 && c.variant in 1..3)) {
+        } else if (c.kind != Place.PASSAGE ||
+                c.site == Site.OPEN && !south && c.shortcutWalls == 0 && c.variant in 1..3) {
             c.gallery()
-        } else if (!arena) {
+        } else {
             val clear = south || c.shortcutWalls != 0
             // Roofs are solid. Keep the lane above a south landing clear,
             // even in a low grotto, and leave a full runway to cracked walls.

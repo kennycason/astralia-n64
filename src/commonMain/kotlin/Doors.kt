@@ -36,10 +36,6 @@ internal fun Astralia.doorHint(c: Chunk): String {
     if (!Doors.open(c.lock,owned,gear)) return Doors.requirement(c.lock)
     val dest = world.cells[c.door]
     return when {
-        dest.annex && !dest.boss -> "UP   ENTER CLEARED CHAMBER"
-        dest.annex && dest.zone == 3 -> "UP   ENTER FINAL GUARDIAN CHAMBER"
-        dest.annex -> "UP   ENTER GUARDIAN CHAMBER"
-        c.annex -> "UP   LEAVE GUARDIAN CHAMBER"
         !dest.interior -> "UP   RETURN OUTSIDE"
         dest.vault -> "UP   ENTER THE VAULT"
         else -> "UP   ENTER THE COURT"
@@ -48,10 +44,7 @@ internal fun Astralia.doorHint(c: Chunk): String {
 
 internal val Chunk.eastTower get() = room == 0 && kind == Place.GROVE && exits and Way.E == 0
 
-internal val Chunk.altarX get() = centerX+if (annex && door >= 0) 76 else 0
-
 internal fun Chunk.placeName() = when {
-    annex -> "GUARDIAN CHAMBER"
     belfry -> "THE BELFRY"
     basin > 0 -> "THE OVERLOOK"
     vault -> Doors.vaults[zone]

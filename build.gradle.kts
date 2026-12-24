@@ -23,7 +23,7 @@ tasks.register<JavaExec>("bakeWorld") {
     classpath(jvmMain.output.allOutputs, jvmMain.runtimeDependencyFiles)
     mainClass.set("game.astralia.BakeWorldKt")
     val model = layout.projectDirectory.file("assets/astralia.glb")
-    inputs.file(model)
+    if (mode == "garden") inputs.file(model)
     outputs.file(roomHeader)
     if (mode == "astralia") outputs.file(layout.buildDirectory.file("generated/n64/astralia/petals.png"))
     systemProperty("java.awt.headless", "true")

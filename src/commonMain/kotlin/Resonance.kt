@@ -3,7 +3,7 @@ package game.astralia
 import com.kengine.render.RenderContext
 
 internal fun Astralia.drawAltar(r: RenderContext, c: Chunk) {
-    val x = c.altarX-cameraX+160
+    val x = c.centerX-cameraX+160
     val floor = cameraY+104-c.y
     if (x !in -40..360) return
     val y = floor-27+wave[(tick/4) and 31]/80

@@ -207,7 +207,7 @@ class BelfryTest {
                 g.owned = 31
                 g.world.unlock(31,2)
                 val c = g.world.cells[g.world.lairs[z]]
-                g.body.reset(c.altarX,c.y+16)
+                g.body.reset(c.centerX,c.y+16)
                 g.update(idle)
                 g.summon()
                 g.grace = 1200
