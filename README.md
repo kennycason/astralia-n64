@@ -82,9 +82,10 @@ the run. Both confirm inline and open on **No**. Press Left to select
    the high shelf, jump again and defeat the mantis for **C**, the Coil.
 4. Return through the same door. Above the starting ledges, line up with
    the middle of Signal Shaft. Jump into one wall, release A, then press
-   away and jump again. Alternate sides to reach **The Dynamo**. Touch **E**
-   to meet Astra. She follows you and links **Echo**. Try bouncing a shot off
-   the wall. Stand above the shaft and press Down + A to return.
+   away and A in either order. Hold A for height. Alternate sides to reach
+   **The Dynamo**. Touch **E** to meet Astra. She follows you and links **Echo**.
+   Try bouncing a shot off the wall. Stand above the shaft and press Down + A
+   to return.
 5. With Echo, the upper door in Star Observatory opens into **Moon Archive**.
    Climb the first shaft inside, then move right for **B**, the Breaker.
    You can now smash gold cracks with a charged run or burst. Find Astra’s
@@ -300,8 +301,9 @@ same layout with fresh encounters. Powering off clears progress.
   starts diagonally up and L points diagonally down. A shot, a shoulder
   button or looking vertically breaks a spin.
 - **Wall jump** is available from the start. Touch a wall in the air,
-  release A, then press away and jump again within 12 ticks. A wall kick
-  preserves any spare jumps.
+  release A, then press away and A again. You have a quarter second after
+  wall contact. Either input can come up to five frames before the other,
+  and you can hold away the whole time. A wall kick preserves spare jumps.
 - **High Jump** extends a held ground jump from 111 to 156 pixels at rest.
   Tap A for a short hop. Wall kicks and air jumps keep their usual height.
   Wing locks still require Jet Wings or Pinion.

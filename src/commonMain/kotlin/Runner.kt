@@ -16,6 +16,9 @@ internal class Runner(private val atlas: Atlas? = null) {
         const val AIR = ONE + 0x40
         const val FALL = 5 * ONE
         const val JUMP = 4 * ONE + 0xe0
+        private const val WALL_CONTACT = 15
+        private const val WALL_OVERLAP = 5
+        private const val WALL_LIFT_REDUCTION = 0x40
     }
 
     private var px = 0
@@ -44,6 +47,11 @@ internal class Runner(private val atlas: Atlas? = null) {
         private set
     private var wall = 0
     private var wallTicks = 0
+    private var awayTicks = 0
+    private var wallPressTicks = 0
+    private var redirectWing = false
+    private val canKick get() = wallTicks > 0 && (spinning || atlas != null) &&
+        (wallGrace == 0 || wall != lastWall)
     private var kickTicks = 0
     private var landing = 0
     private var braking = false
@@ -103,8 +111,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         spinning = false
         crouched = false
         spin = 0
-        wall = 0
-        wallTicks = 0
+        forgetWall()
         kickTicks = 0
         stride = 0
         landing = 0
@@ -145,6 +152,14 @@ internal class Runner(private val atlas: Atlas? = null) {
         slide = 0
     }
 
+    private fun forgetWall() {
+        wall = 0
+        wallTicks = 0
+        awayTicks = 0
+        wallPressTicks = 0
+        redirectWing = false
+    }
+
     fun step(
         dir: Int, run: Boolean, down: Boolean, press: Boolean, hold: Boolean, breakSpin: Boolean,
         plume: Boolean = false, opened: Boolean = false, launch: Aim? = null
@@ -154,7 +169,9 @@ internal class Runner(private val atlas: Atlas? = null) {
         landed = false
         if (wingTicks > 0) wingTicks--
         if (landing > 0) landing--
-        if (wallTicks > 0) wallTicks--
+        if (wallTicks > 0 && --wallTicks == 0) forgetWall()
+        if (awayTicks > 0) awayTicks--
+        if (wallPressTicks > 0 && --wallPressTicks == 0) redirectWing = false
         if (kickTicks > 0) kickTicks--
         if (atlas != null) {
             val stored = bank > 0
@@ -183,7 +200,7 @@ internal class Runner(private val atlas: Atlas? = null) {
                 grounded = false
                 crouched = false
                 spinning = false
-                wallTicks = 0
+                forgetWall()
                 vx = launch.x * 10
                 vy = launch.y * 10
                 if (vx != 0) face = vx.compareTo(0)
@@ -202,6 +219,7 @@ internal class Runner(private val atlas: Atlas? = null) {
                 return
             }
             if (press && down && grounded && onBridge && !low) {
+                forgetWall()
                 slide = 0
                 drop = true
                 grounded = false
@@ -224,6 +242,13 @@ internal class Runner(private val atlas: Atlas? = null) {
         crouched = grounded && down && dir == 0 && !press
         if (breakSpin) spinning = false
         braking = grounded && vx * dir < 0
+        // Remember a flick through neutral, but respect a deliberate reversal.
+        if (atlas != null && canKick && dir != 0) {
+            awayTicks = if (dir == -wall) WALL_OVERLAP+1 else 0
+        }
+        val away = dir == -wall || dir == 0 && awayTicks > 0
+        val kick = canKick && away && (press || wallPressTicks > 0)
+        val bufferPress = atlas != null && press && !grounded && !drop && !kick
         if (grounded) {
             val target = if (boosted) 6 * ONE else if (run) DASH else WALK
             val accel = when {
@@ -243,14 +268,19 @@ internal class Runner(private val atlas: Atlas? = null) {
             }
         } else if (drop) {
             // Skip both the airborne extra jump and wall kick while dropping.
-        } else if (press && (spinning || atlas != null) && wallTicks > 0 && dir == -wall &&
-            (wallGrace == 0 || wall != lastWall)) {
+        } else if (kick) {
             lastWall = wall
             wallGrace = 12
-            face = dir
-            vx = dir * (2 * ONE + 0x80)
+            face = -wall
+            vx = face * (2 * ONE + 0x80)
             kickTicks = 6
-            takeOff(JUMP - 0x40)
+            if (redirectWing && !press) {
+                // A came first. Redirect the existing rise without a second launch.
+                jumpsUsed--
+                wingTicks = 0
+                if (vy > 0) vy = maxOf(0,vy-WALL_LIFT_REDUCTION)
+                forgetWall()
+            } else takeOff(JUMP - WALL_LIFT_REDUCTION)
         } else if (press && jumpsUsed < (if (atlas == null && plume) 1 else airJumps)) {
             jumpsUsed++
             wingTicks = 16
@@ -259,7 +289,7 @@ internal class Runner(private val atlas: Atlas? = null) {
                 face = dir
                 if (vx * dir < WALK) vx = dir * WALK
             }
-            takeOff(JUMP)
+            takeOff(JUMP,keepWall = bufferPress && canKick)
         } else if (kickTicks == 0) {
             // Carry launch speed while holding forward. Reverse to brake in the air.
             if (dir == 0) vx = approach(vx, 0, if (spinning) 6 else 0x18)
@@ -268,7 +298,8 @@ internal class Runner(private val atlas: Atlas? = null) {
                 if (vx * dir < AIR) vx = approach(vx, dir * AIR, if (vx * dir < 0) 0x38 else 0x18)
             }
         }
-        if (!hold && vy > 0) vy = 0
+        // An early tap may already be released when the kick starts.
+        if (!hold && vy > 0 && !jumped) vy = 0
         // Preserve the first ten ticks of a tap. Add lift only to a held
         // ground jump, never to a wall kick, wing jump or stored burst.
         if (vy <= 0 || liftTicks >= 30) liftTicks = 0
@@ -279,14 +310,20 @@ internal class Runner(private val atlas: Atlas? = null) {
         if (spinning) spin = (spin + 48) and 1023
         val old = px
         moveAcross(opened)
+        // Include a press on the very frame we reach the wall. Holding A or
+        // continuing to push against the wall never refreshes this window.
+        if (bufferPress && canKick) {
+            wallPressTicks = WALL_OVERLAP+1
+            redirectWing = jumped
+        }
         if (grounded) stride = if (vx == 0) 0 else (stride + abs(px - old)) % (64 * ONE)
         moveVertical(opened)
     }
 
-    private fun takeOff(speed: Int) {
+    private fun takeOff(speed: Int, keepWall: Boolean = false) {
         grounded = false
         jumped = true
-        wallTicks = 0
+        if (keepWall) wallTicks = minOf(wallTicks,WALL_OVERLAP+1) else forgetWall()
         landing = 0
         spin = 0
         liftTicks = 0
@@ -342,8 +379,11 @@ internal class Runner(private val atlas: Atlas? = null) {
             }
             speedTicks = 0
             if (spinning || atlas != null) {
-                wall = if (vx > 0) 1 else -1
-                wallTicks = if (atlas == null) 9 else 12
+                val side = if (vx > 0) 1 else -1
+                if (side != wall) forgetWall()
+                wall = side
+                // Counters tick down before the next input sample.
+                wallTicks = if (atlas == null) 9 else WALL_CONTACT+1
             }
             vx = 0
         }
@@ -380,7 +420,7 @@ internal class Runner(private val atlas: Atlas? = null) {
             jumpsUsed = 0
             grounded = true
             spinning = false
-            wallTicks = 0
+            forgetWall()
             kickTicks = 0
             py = floor
             vy = 0

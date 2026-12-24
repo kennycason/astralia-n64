@@ -6,6 +6,97 @@ import com.kengine.render.RenderContext
 import kotlin.test.*
 
 class SignalTest {
+    private val map by lazy { Atlas().apply { generate(1) } }
+
+    private fun atWall(side: Int, gear: Int = 0): Runner {
+        val shaft = map.cells[map.start+Atlas.COLS]
+        val b = Runner(map)
+        b.gear = gear
+        b.reset(shaft.centerX,shaft.y+16)
+        repeat(30) { b.step(side,false,false,it == 0,true,false) }
+        assertEquals(shaft.centerX+side*25,b.x)
+        assertFalse(b.grounded)
+        b.step(side,false,false,false,false,false)
+        return b
+    }
+
+    @Test fun eitherInputCanLeadAWallKickOnBothWalls() {
+        for (side in listOf(-1,1)) for (gear in listOf(0,Gear.JETS,Gear.JETS or Gear.PINION)) {
+            for (lead in -5..5) {
+                val b = atWall(side,gear)
+                for (t in minOf(0,lead)..maxOf(0,lead)) {
+                    val dir = if (t == lead) -side else if (t < lead-1) side else 0
+                    b.step(dir,false,false,t == 0,t >= 0,false)
+                }
+                val label = "wall=$side gear=$gear turn=$lead"
+                assertEquals(-side*(2*Runner.ONE+0x80),b.vx,label)
+                assertTrue(b.vy > 0,label)
+                assertEquals(-side,b.face,label)
+                assertEquals(b.airJumps,b.remainingJumps,label)
+                assertEquals(0,b.wingTicks,label)
+                repeat(30) {
+                    b.step(-side,false,false,false,true,false)
+                    assertFalse(b.jumped,label)
+                }
+            }
+        }
+    }
+
+    @Test fun wallContactAndEarlyPressExpireIndependently() {
+        for (delay in 15..16) {
+            val b = atWall(-1)
+            repeat(delay-1) { b.step(1,false,false,false,false,false) }
+            b.step(1,false,false,true,true,false)
+            assertEquals(delay == 15,b.jumped)
+        }
+        val b = atWall(1)
+        repeat(6) { b.step(1,false,false,it == 0,true,false) }
+        b.step(-1,false,false,false,true,false)
+        assertFalse(b.jumped)
+        assertTrue(b.vy < 0)
+    }
+
+    @Test fun quickTapsSurviveTheStickDeadZoneButTurningBackCancelsAFlick() {
+        val g = Astralia().apply { begin(1) }
+        val shaft = g.world.cells[g.world.start+Atlas.COLS]
+        val pad = InputState()
+        fun input(x: Int, a: Boolean) {
+            pad.setLeftStick(x,0)
+            pad.set(InputButton.A,a)
+            g.update(pad)
+        }
+        g.body.reset(shaft.centerX,shaft.y+16)
+        repeat(30) { input(-900,true) }
+        input(-900,false)
+        input(-240,true)
+        input(80,false)
+        input(700,false)
+        assertTrue(g.body.jumped && g.body.vx > 0 && g.body.vy > 0)
+        input(700,false)
+        assertTrue(g.body.vy <= 0)
+
+        val b = atWall(1)
+        b.step(-1,false,false,false,false,false)
+        b.step(1,false,false,false,false,false)
+        b.step(0,false,false,true,true,false)
+        assertFalse(b.jumped)
+    }
+
+    @Test fun aLateTurnKeepsAnOrdinaryWingJumpAndAnEarlyTurnCannotStackLift() {
+        for (delay in 5..6) {
+            val b = atWall(1,Gear.JETS)
+            repeat(delay) {
+                b.step(1,false,false,it == 0,true,false)
+                assertEquals(it == 0,b.jumped)
+                assertEquals(0,b.remainingJumps)
+            }
+            val rise = b.vy
+            b.step(-1,false,false,false,true,false)
+            assertTrue(b.vy in 1 until rise)
+            assertEquals(if (delay == 5) 1 else 0,b.remainingJumps)
+        }
+    }
+
     @Test fun climbToAstraWithoutPowers() {
         val g = Astralia()
         g.begin(0x1af142)

@@ -43,6 +43,7 @@ internal class Pilgrim {
     ) {
         val pose = body?.pose(aim != null) ?: Art.IDLE
         val roll = pose == Art.TUCK
+        val bursting = body != null && body.burst > 0
         val slide = pose == WorldArt.SLIDE
         val low = pose == Art.KNEEL || slide
         val run = pose in Art.RUN.firstMeshId until Art.RUN.firstMeshId+Art.RUN.frameCount
@@ -77,10 +78,11 @@ internal class Pilgrim {
         val head = lean-(lean+4)*tilt/3
         val angle = when {
             !roll || body == null -> 0
-            body.burst > 0 -> (tick*76 shr 5) and 31
+            bursting -> (tick*76 shr 5) and 31
             else -> body.spin shr 5
         }
-        val scale = (if (roll) 218 else 256)-collapse*12
+        // The tucked limbs already compact the silhouette. Only shrink for a burst.
+        val scale = (if (bursting) 218 else 256)-collapse*12
         facing = direction
         x = center
         y = feet-waist
