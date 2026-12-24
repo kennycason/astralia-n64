@@ -105,6 +105,40 @@ private fun Astralia.scenery(r: RenderContext) {
                 r.fillRect(b.left+l,floor-b.top,b.width,3,if (b.oneWay) MINT else VIOLET)
             }
         }
+        if (c.ramp) {
+            val x = c.x+l
+            val y = floor-c.y-16
+            val slope = 0xff453455.toInt()
+            val a = x+c.summit-c.plateau
+            val b = x+c.summit+c.plateau
+            val color = Atlas.colors[c.zone]
+            r.drawTriangle(a-80,y,a,y-24,a,y,slope)
+            r.fillRect(a,y-24,b-a,24,slope)
+            r.drawTriangle(b,y-24,b+80,y,b,y,slope)
+            r.drawTriangle(a-80,y,a,y-24,a,y-20,color)
+            r.fillRect(a,y-24,b-a,4,color)
+            r.drawTriangle(b,y-24,b+80,y,b,y-20,color)
+            for (i in 0..3) {
+                val u = c.summit-60+40*i
+                r.fillRect(x+u,y-c.rampRise(c.x+u)+8,9,2,0xff76546a.toInt())
+            }
+            if (c.basin == 2) for (i in 0..2) {
+                val v = y-78-10*i-(tick/3)%10
+                val u = x+c.summit
+                for (d in -1..1 step 2) r.drawTriangle(u,v-6,u+8*d,v,u,v-2,if (i == 2) GOLD else PALE)
+            }
+        }
+        if (c.ferry) {
+            val deck = c.blocks[c.lift]
+            val u = deck.left+l+64
+            val v = floor-deck.bottom
+            r.fillRect(u-64,v,128,2,Atlas.colors[c.zone])
+            for (d in -1..1 step 2) {
+                r.drawTriangle(u+d*58,v,u+d*40,v,u+d*49,v+7,GOLD)
+                r.fillRect(u+d*49-1,v+9,2,3+(tick/3)%6,MINT)
+            }
+        }
+        guardianSigns(r,c)
         if (c.gates != 0) drawGates(r,c)
         if (!inBattle) {
             roomLights(r,c)
@@ -138,15 +172,17 @@ private fun Astralia.scenery(r: RenderContext) {
             val y = c.itemY + abs((tick and 63)-32)/10
             if (r.supportsWorld3D) {
                 val model = when (c.item) {
-                    Gear.BOOSTER, Gear.SLIDE, Gear.JETS, Gear.PINION -> Art.PLUME
+                    Gear.BOOSTER, Gear.SLIDE, Gear.JETS, Gear.PINION, Gear.HIGH_JUMP -> Art.PLUME
                     Gear.WARD, Gear.HALO -> Art.PRISM
                     else -> Art.ORBIT
                 }
                 r.drawMesh3D(model,x,y,6,(tick*8) and 1023)
             } else r.fillRect(l+x-6,floor-y-8,12,16,PINK)
             val letter = Gear.letter(c.item)
-            r.fillRect(l+x-6,floor-y-28,12,12,INK)
-            r.drawText(letter,l+x-3,floor-y-25,PINK,1)
+            val labelX = if (c.belfry) l+x+19 else l+x
+            val labelY = if (c.belfry) floor-y-6 else floor-y-28
+            r.fillRect(labelX-6,labelY,12,12,INK)
+            r.drawText(letter,labelX-3,labelY+3,PINK,1)
         }
         if (c.shrine) {
             if (r.supportsWorld3D) {
@@ -188,7 +224,7 @@ private fun Astralia.scenery(r: RenderContext) {
     }
     // The boss can be more than a screen away from its anchor cell.
     if (inBattle || target.enemy) {
-        if (fight.warning > 0 && target.medium == null) {
+        if (fight.warning > 0 && target.medium == null && !target.sunblade) {
             val x = l + fight.mark
             val y = floor-target.y-20
             val tint = if (fight.warning < 12) PINK else GOLD
@@ -224,6 +260,10 @@ private fun Astralia.creature(r: RenderContext, c: Chunk, active: Boolean) {
         (abs(x-cameraX) > 160+radius || abs(y-cameraY) > 120+radius)) return
     if (medium != null) {
         drawMedium(r,c,medium,x-cameraX+160,cameraY+120-y,active)
+        return
+    }
+    if (c.sunblade) {
+        drawSunblade(r,c,x-cameraX+160,cameraY+120-y,active)
         return
     }
     if (!c.boss && c.sentry) {
@@ -295,6 +335,15 @@ private fun Astralia.actors(r: RenderContext) {
     } else {
         val step = if (body.grounded) wave[(tick*(if (body.boosted) 2 else 1)) and 31]*abs(body.vx)/58000 else 4
         r.pilgrim(x,y,facing,body.height,tick,step,firing)
+    }
+    if (body.lifting) {
+        for (d in -1..1 step 2) {
+            val u = x+5*d
+            val length = 12+wave[(tick*3+d*5) and 31]/41
+            r.drawTriangle(u-3,y-3,u+3,y-3,u+d*5,y+length,GOLD)
+            r.drawTriangle(u-1,y-3,u+2,y-3,u+d,y+length/2,PALE)
+            r.fillRect(u+d*7,y+length+3,2,3,MINT)
+        }
     }
     if (body.wingTicks > 0) {
         val t = 16-body.wingTicks
@@ -390,7 +439,8 @@ private fun Astralia.actors(r: RenderContext) {
         val cy = f-p.y
         if (cx !in -4..324 || cy !in -4..244) continue
         val medium = target.medium
-        if (medium != null) r.mediumShot(medium,p,cx,cy)
+        if (target.sunblade) r.glaive(cx,cy,p.life,PINK)
+        else if (medium != null) r.mediumShot(medium,p,cx,cy)
         else if (r.supportsWorld3D) r.drawSprite(petals,cx-4,cy-4,8,8,frame=target.zone)
         else {
             r.fillRect(cx-4,cy-4,8,8,INK)
@@ -414,7 +464,10 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     guardianBurst.draw(r,cameraX,cameraY)
     for (s in sparks) if (s.remaining > 0) s.draw(r,cameraX,cameraY)
     actors(r)
-    if (inBattle) fight.laser.draw(r,cameraX,cameraY)
+    if (inBattle) {
+        fight.laser.draw(r,cameraX,cameraY)
+        fight.hazard.draw(r,cameraX,cameraY)
+    }
     if (hitTicks > 0) hitFeedback(r)
     if (crossing > 0) {
         // The actual room swap happens behind a closed pair of shutters.
@@ -461,23 +514,27 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
         val tint = if (i < body.remainingJumps) MINT else dim[here.zone]
         r.drawTriangle(x,top+26,x+4,top+21,x+8,top+26,tint)
     }
-    r.fillRect(193,9,118,17,INK)
+    r.fillRect(181,9,130,17,INK)
     val warning = when {
         !inBattle -> ""
         fight.laser.remaining > 0 -> fight.laser.cue
+        fight.hazard.attack != null -> fight.hazard.attack?.cue.orEmpty()
         fight.bodyAttack -> "DANGER"
         fight.warning > 0 && target.zone == 2 -> "JUMP THE CHARGE"
         fight.warning > 0 && target.zone == 5 -> "MOVE ASIDE"
         else -> ""
     }
-    if (warning.isNotEmpty()) r.drawText(warning,200,14,if (fight.laser.live || fight.bodyAttack) PINK else GOLD,1)
-    else r.drawText(here.placeName(),200,14,Atlas.colors[here.zone],1)
-    if (inBattle && fight.laser.remaining > 0 && target.zone >= 3 && fight.secondPhase)
-        r.drawText("X2",284,14,PINK,1)
-    if (jumpNotice > 0 && !inBattle) jumpBanner(r)
+    if (warning.isNotEmpty()) r.drawText(warning,186,14,if (fight.laser.live || fight.hazard.live || fight.bodyAttack) PINK else GOLD,1)
+    else r.drawText(here.placeName(),186,14,Atlas.colors[here.zone],1)
+    if (inBattle && (fight.laser.remaining > 0 || fight.hazard.attack != null) && target.zone >= 3 && fight.secondPhase)
+        r.drawText("X2",295,28,PINK,1)
+    if (jumpNotice > 0 && !inBattle && !nearAltar && here.id != world.guardianDoors[here.zone]) jumpBanner(r)
     val text = when {
         hydraBattle && fight.hydra.exposed -> "IRIS   EYE EXPOSED"
         inBattle -> Atlas.guardians[target.zone]
+        nearAltar && here.zone == 3 -> "UP   BEGIN FINAL BATTLE"
+        nearAltar -> "UP   CHALLENGE THE GUARDIAN"
+        nearDoor && here.id == world.guardianDoors[here.zone] -> doorHint(here)
         jumpNotice > 0 -> ""
         nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
         timer > 0 -> notice

@@ -30,6 +30,19 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
             r.fillRect(x-20,floor-59,40,59,INK)
             r.spark(x,floor-101,9,GOLD)
         }
+        // A summoned guardian seals the annex portal too. Cover the
+        // green entrance arrow with the same bars as the shuttered exits.
+        if (c.annex && inBattle) {
+            val drop = minOf(54,fight.time*3)
+            for (i in -2..2) r.fillRect(x+7*i-1,floor-54,3,drop,RULE)
+            r.fillRect(x-17,floor-56+drop,35,2,PINK)
+            if (drop == 54) {
+                r.fillRect(x-7,floor-33,15,11,INK)
+                r.fillRect(x-5,floor-31,11,7,PINK)
+                r.fillRect(x-2,floor-30,5,4,INK)
+            }
+            return
+        }
         val open = Doors.open(c.lock,owned,gear)
         val y = floor-51+wave[phase]/110
         if (open) {

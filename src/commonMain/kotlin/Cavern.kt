@@ -48,6 +48,7 @@ internal class CavernCamera {
         // A normal jump through an intersection stays in the vertical dead
         // zone. Landing on a higher shelf, climbing or falling moves the view.
         val ty = when {
+            c.belfry -> c.y+124+(p.y-c.y-76).coerceIn(0,100)/3
             g.hydraBattle -> (g.target.y+110).coerceIn(p.y-36,p.y+94)
             g.inBattle -> (g.target.y+102).coerceIn(p.y-36,p.y+86)
             !p.grounded -> g.cameraY.coerceIn(p.y-22,p.y+88)

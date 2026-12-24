@@ -57,6 +57,13 @@ internal fun RenderContext.itemIcon(item: Item, x: Int, y: Int, tint: Int) {
             fillRect(x-18,y+3,26,3,PALE)
             drawTriangle(x+5,y-2,x+16,y+4,x+5,y+10,PALE)
         }
+        Item.HIGH_JUMP -> {
+            for (i in 0..2) for (d in -1..1 step 2) {
+                val top = y-20+i*10
+                drawTriangle(x,top,x+17*d,top+12,x,top+7,if (i == 0) GOLD else tint)
+            }
+            for (d in -1..1 step 2) fillRect(x+6*d-1,y+10,2,7,PALE)
+        }
         Item.JETS, Item.PINION, Item.PLUME -> {
             for (s in -1..1 step 2) for (i in 0..2) {
                 drawTriangle(x+4*s,y+i*5,x+(23-4*i)*s,y-15+i*9,x+4*s,y+i*5+4,tint)

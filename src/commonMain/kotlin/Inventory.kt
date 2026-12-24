@@ -17,6 +17,7 @@ internal enum class Item(val label: String, val gear: Int = 0, val relic: Int = 
     BOOSTER("SPEED BOOSTER",gear=Gear.BOOSTER),
     SLIDE("SLIDE",gear=Gear.SLIDE),
     JETS("JET WINGS",gear=Gear.JETS),
+    HIGH_JUMP("HIGH JUMP",gear=Gear.HIGH_JUMP),
     PINION("PINION",gear=Gear.PINION),
     BREAKER("BREAKER",gear=Gear.BREAKER),
     COIL("COIL",gear=Gear.COIL),
@@ -184,6 +185,8 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
             if (keys) "AIM AND TAP E TO BURST." else "AIM AND TAP R TO BURST.")
         Item.SLIDE -> r.lines("MOVE AND TAP DOWN TO", "SLIDE UNDER LOW GATES.",
             "KEEP MOVING TO CRAWL OUT.", "FULL BOOST STORES A BURST.")
+        Item.HIGH_JUMP -> r.lines(if (keys) "HOLD SPACE FROM THE FLOOR" else "HOLD A FROM THE FLOOR",
+            "TO RISE HIGHER.", "TAP FOR A SHORT HOP.", "SAVES YOUR AIR JUMPS.")
         Item.JETS, Item.PINION -> r.lines("ADDS ONE MIDAIR JUMP.",
             if (keys) "RELEASE SPACE AND PRESS" else "RELEASE A AND PRESS",
             "IT AGAIN IN THE AIR.",

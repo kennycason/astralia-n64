@@ -8,6 +8,9 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     WALL("WALL JUMP   AWAY + A","WALL JUMP   AWAY + SPACE"),
     DROP("DOWN + A   DROP","DOWN + SPACE   DROP"),
     CLIMB("CLIMB   JUMP THROUGH THE STEPS"),
+    OVERLOOK("HOLD RUN AND JUMP ACROSS THE GAP"),
+    BASIN("CLIMB THE SIDE LEDGES TO GO BACK UP"),
+    CREST("HIGH JUMP   HOLD A ON THE CREST","HIGH JUMP   HOLD SPACE ON THE CREST"),
     DOUBLE("DOUBLE JUMP TO THE HIGH LEDGE"),
     TRIPLE("TRIPLE JUMP TO THE BRIDGE"),
     SHRINE("HEART SHRINE   TOUCH THE MINT GEM"),
@@ -20,7 +23,7 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     SIGNAL("A SIGNAL ABOVE   CLIMB THE SHAFT"),
     WINGS("JET WINGS   ONE FLOOR UP"),
     CRYSTAL("JUMP FOR THE SPEED BOOSTER"),
-    SUMMON("SHOOT THE GOLD SEAL TO SUMMON")
+    SUMMON("APPROACH THE GOLD SEAL TO SUMMON")
 }
 
 // Remember lessons across deaths. Time and consume them in update only,
@@ -43,12 +46,12 @@ internal class Lessons {
         val c = g.here
         val next = when {
             g.inBattle || g.jumpNotice > 0 || g.timer > 0 || g.nearDoor -> null
-            g.atAltar -> Lesson.SUMMON
+            g.atAltar && !g.nearAltar -> Lesson.SUMMON
             g.target.boss -> null
             c.switchX != 0 || c.links != c.exits || c.underpass && !g.body.hasSlide -> null
             g.body.bank > 0 -> Lesson.BURST
             c.wingGate > 0 && c.exits and Way.N != 0 -> if (c.wingGate == 1) Lesson.DOUBLE else Lesson.TRIPLE
-            c.guarded && c.enemy -> Lesson.TRIAL
+            (c.guarded || c.belfry) && c.enemy -> Lesson.TRIAL
             c.item == Gear.BOOSTER -> Lesson.CRYSTAL
             g.body.boosted -> Lesson.SPEED
             c.kind == Place.CHIMNEY -> Lesson.WALL
@@ -63,6 +66,9 @@ internal class Lessons {
             c.chart -> Lesson.MAP
             c.shard -> Lesson.MEMORY
             c.shrine -> Lesson.SHRINE
+            c.basin >= 4 -> Lesson.OVERLOOK
+            c.basin == 2 && g.gear and Gear.HIGH_JUMP != 0 -> Lesson.CREST
+            c.basin == 2 -> Lesson.BASIN
             c.exits and Way.S != 0 -> Lesson.DROP
             c.exits and Way.N != 0 -> Lesson.CLIMB
             else -> null

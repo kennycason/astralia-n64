@@ -37,6 +37,8 @@ internal class Patterns {
     var bodyAttack = false
         private set
     val laser = Laser()
+    val hazard = GuardianHazard()
+    var hard = false
     var windup = 0
     var warning = 0
         private set
@@ -50,17 +52,19 @@ internal class Patterns {
         // learns from victories regardless of which route was taken first.
         val cleared = (relics and 31).countOneBits()
         val depth = when (c.zone) { 0 -> 0; 1,2 -> 1; 4,5 -> 2; else -> 5 }
-        return if (depth == 0) 0 else maxOf(depth,cleared)
+        return if (depth == 0) 0 else maxOf(depth,cleared)+(if (hard) 1 else 0)
     }
 
     fun enemyLife(c: Chunk, relics: Int): Int {
         val level = pressureFor(c,relics)
         val medium = c.medium
-        if (medium != null) return medium.life + level
+        val extra = if (hard) 1 else 0
+        if (medium != null) return medium.life+level+if (c.zone == 0) extra else 2+level/2+extra
         return when {
-            c.sentry -> 4+level/2
-            c.mutation -> 2+(level+1)/2
-            else -> 1+(level+1)/2
+            c.sunblade -> 5+level+extra
+            c.sentry -> 4+level+extra
+            c.mutation -> 2+level+extra
+            else -> 1+level+extra
         }
     }
 
@@ -68,15 +72,18 @@ internal class Patterns {
         for (p in petals) p.life = 0
         time = 0
         pressure = pressureFor(c,relics)
-        maximum = if (c.boss) when (c.zone) {
-            0 -> 36
-            1 -> 56+pressure*8
-            2 -> 60+pressure*8
-            4 -> 86+pressure*10
-            5 -> 90+pressure*10
-            else -> Hydra.LIFE
+        maximum = if (c.boss) {
+            val life = when (c.zone) {
+                0 -> 42
+                1 -> 72+pressure*10
+                2 -> 78+pressure*10
+                4 -> 108+pressure*12
+                5 -> 112+pressure*12
+                else -> Hydra.LIFE
+            }
+            if (hard) life+life/5 else life
         } else enemyLife(c,relics)
-        if (c.boss && c.zone == 3) hydra.reset()
+        if (c.boss && c.zone == 3) hydra.reset(hard)
         bodyAttack = false
         flank = if (body.x < c.x+320) 1 else -1
         center = if (c.boss && c.zone == 0) body.x+flank*102
@@ -87,6 +94,7 @@ internal class Patterns {
         markY = 0
         warning = 0
         laser.clear()
+        hazard.clear()
         windup = 0
         health = if (c.enemy) maximum-c.wounds else maximum
         flash = 0
@@ -131,6 +139,11 @@ internal class Patterns {
         laser.lock(c,vertical,at)
     }
 
+    fun special(kind: GuardianAttack, c: Chunk, at: Int) {
+        for (p in petals) p.life = 0
+        hazard.start(kind,c,at,secondPhase || hard)
+    }
+
     private fun lantern(c: Chunk, body: Runner) {
         // Start in reach of a planted diagonal. After the second volley,
         // glide down into the path of ordinary horizontal shots.
@@ -148,7 +161,7 @@ internal class Patterns {
         when (beat) {
             in 22..51 -> windup = beat-21
             52 -> fan(body,0)
-            176 -> beam(c,false,c.y+31)
+            176 -> beam(c,false,c.y+if (secondPhase && time/540%2 == 1) 49 else 31)
             in 266..295 -> windup = beat-265
             296 -> fan(body,if (secondPhase) 1 else 0)
             412 -> beam(c,true,body.x)
@@ -166,12 +179,12 @@ internal class Patterns {
         if (abs(body.x-center) > 110) center = (center+advance).coerceIn(c.x+112,c.x+528)
         val turn = (time-1)/180
         val beat = (time-1)%180
+        val variation = (secondPhase || hard) && turn%2 == 1
         when (c.zone) {
             1 -> {
                 // Surface, light a fixed geyser lane, then dive away from it.
                 if (beat == 12+24*(turn%2)) {
-                    val sweep = secondPhase && turn%2 == 1
-                    beam(c,!sweep,if (sweep) base+30 else body.x)
+                    special(if (variation) GuardianAttack.SURF else GuardianAttack.GEYSERS,c,body.x)
                 }
                 val side = if (turn%2 == 0) 1 else -1
                 // Exactly half a sine in 180 ticks, so alternating sides meet.
@@ -199,10 +212,10 @@ internal class Patterns {
                         val u = beat-104
                         y += u*(64-u)/9
                         x += (center-x).coerceIn(-3,3)
-                        // Alternate the landing with a column. Start the
-                        // warning only once the antlers are harmless.
+                        // The staggered landing hurls a wave along the floor.
                         if (turn%2 == 1) {
-                            if (u == 0) beam(c,true,body.x)
+                            val attack = if (variation && turn%4 == 3) GuardianAttack.ANTLERS else GuardianAttack.FAULT
+                            if (u == 0) special(attack,c,body.x+if (body.x < center) 52 else -52)
                         } else {
                             if (u in 4..33) windup = u-3
                             if (u == 34) fan(body,if (secondPhase || pressure >= 3) 2 else 1)
@@ -226,10 +239,7 @@ internal class Patterns {
                     for (i in -width..width) emit(x,y,bias+176*i,350-abs(i)*37,-22)
                 }
                 if (beat == 78 && (secondPhase || pressure > 2)) fan(body,0)
-                if (beat == 118) {
-                    val column = turn%2 == 0 || !secondPhase
-                    beam(c,column,if (column) body.x else base+30)
-                }
+                if (beat == 115) special(if (variation) GuardianAttack.CANOPY else GuardianAttack.SPORES,c,body.x)
             }
             5 -> {
                 // Track briefly, then give the player a full stationary tell.
@@ -250,11 +260,8 @@ internal class Patterns {
                         if (secondPhase || pressure >= 3) emit(x+d*24,base+26,d*445,0)
                     }
                 }
-                // After the wave, duck the high note or leave its column.
-                if (beat == 119) {
-                    val column = secondPhase && turn%2 == 1
-                    beam(c,column,if (column) body.x else base+51)
-                }
+                // The chime pulls a set of icicles loose above marked lanes.
+                if (beat == 113) special(if (variation) GuardianAttack.CHIMES else GuardianAttack.ICE,c,body.x)
             }
             3 -> {
                 x = center + drift(time,8)/18
@@ -267,6 +274,7 @@ internal class Patterns {
     fun update(c: Chunk, body: Runner, frost: Boolean) {
         time++
         laser.step()
+        hazard.step()
         if (flash > 0) flash--
         if (c.boss) {
             guardian(c,body)
@@ -277,9 +285,15 @@ internal class Patterns {
         val right = c.x+if (c.boss) 626 else 306
         for (p in petals) if (p.life > 0) {
             if (frost && time%4 == 0) continue
-            p.px += p.dx
-            p.py += p.dy
-            p.dy += p.gravity
+            if (c.sunblade) {
+                val t = BLADE_FLIGHT-p.life+1
+                p.px = bladeX(x,mark,t)*256
+                p.py = bladeY(y,markY,t)*256
+            } else {
+                p.px += p.dx
+                p.py += p.dy
+                p.dy += p.gravity
+            }
             p.life--
             if (p.x !in left..right || p.y !in c.y+16..c.y+(if (c.boss) 224 else 237)) p.life = 0
         }
@@ -292,6 +306,30 @@ internal class Patterns {
         val cycle = (time-1)/period
         val beat = (time-1)%period
         warning = 0
+        if (c.sunblade) {
+            x = c.centerX
+            y = c.y+108
+            // Lock before throwing. Even with Frost, the blade returns
+            // before the next windup. The second cut passes above a crouch.
+            val turn = 208-5*pressure
+            val frame = (time-1)%turn
+            val lock = 22-pressure*2
+            if (frame == lock) {
+                mark = body.x.coerceIn(c.x+23,c.x+297)
+                markY = if (body.y > c.y+42) minOf(c.y+200,body.y+body.height/2)
+                    else c.y+if ((time-1)/turn%2 == 0) 30 else 50
+            }
+            if (frame in lock until lock+34) warning = lock+34-frame
+            if (frame == lock+34) {
+                // Exactly one blade per duel. The path below uses the
+                // remaining flight time instead of a ballistic velocity.
+                val blade = petals[0]
+                blade.px = x*256
+                blade.py = y*256
+                blade.life = BLADE_FLIGHT
+            }
+            return
+        }
         if (c.sentry) {
             x = enemyX(c,time)
             y = enemyY(c,time)
@@ -475,12 +513,13 @@ internal class Patterns {
     }
 
     fun enemyX(c: Chunk, t: Int) = c.centerX + (c.medium?.offset ?: when {
+        c.sunblade -> 0
         c.mutation -> drift(t+c.variant*9,4)/3
         c.sentry -> drift(t,6)/6
         else -> drift(t,if (c.zone == 2) 3 else 6)/3
     })
 
-    fun enemyY(c: Chunk, t: Int) = c.y + (c.medium?.height ?: if (c.mutation) when (c.zone) {
+    fun enemyY(c: Chunk, t: Int) = c.y + (c.medium?.height ?: if (c.sunblade) 108 else if (c.mutation) when (c.zone) {
         0 -> 106+drift(t,6)/10
         2 -> 33+abs(drift(t,3))/4
         4 -> 79+drift(t,4)/5

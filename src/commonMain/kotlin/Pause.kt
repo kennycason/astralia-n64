@@ -3,7 +3,7 @@ package game.astralia
 import com.kengine.render.RenderContext
 
 internal enum class PausePage(val label: String) {
-    SURFACE("SURFACE"), INTERIOR("INTERIOR"), INVENTORY("INVENTORY");
+    SURFACE("SURFACE"), INTERIOR("INTERIOR"), SETTINGS("SETTINGS"), INVENTORY("INVENTORY");
 
     fun next(backwards: Boolean): PausePage {
         val step = if (backwards) entries.size-1 else 1
@@ -20,34 +20,35 @@ internal fun RenderContext.key(label: String, x: Int, y: Int, color: Int) {
     drawText(label,x+3,y,INK,1)
 }
 
-private fun Astralia.choices(r: RenderContext, y: Int) {
-    val first = if (confirming) "CANCEL" else "RESUME"
-    val second = if (confirming) "END RUN" else "RETURN TO TITLE"
-    val accent = if (leaveFocus) (if (confirming) PINK else GOLD) else MINT
-    val button = if (keyboardHints) "SPACE" else "A"
-    val x = if (confirming) 218 else 190
-    val left = if (confirming) 76 else 58
-    r.key(button,(if (leaveFocus) x else left)-button.length*6-11,y,accent)
-    r.drawText(first,left,y,if (leaveFocus) VIOLET else accent,1)
-    r.drawText(second,x,y,if (leaveFocus) accent else VIOLET,1)
-    val middle = if (confirming) 160 else 138
-    r.drawTriangle(middle+(if (leaveFocus) -5 else 5),y+3,middle,y-1,middle,y+7,VIOLET)
+private fun Astralia.settings(r: RenderContext) {
+    r.drawText(if (hard) "HARD RUN" else "CHILL RUN",36,39,if (hard) PINK else MINT,1)
+    r.drawText("TIME",131,39,VIOLET,1)
+    r.runClock(runTicks,132,52)
+    r.drawText("DEATHS",236,39,VIOLET,1)
+    r.healthNumber(minOf(999,deaths),260,52,PALE)
+    r.drawText("GEAR",36,52,VIOLET,1)
+    r.healthNumber(gear.countOneBits(),78,52,PALE)
+    r.drawText("/",78,52,VIOLET,1)
+    r.healthNumber(Gear.COUNT,96,52,VIOLET)
+    for (row in 0..1) {
+        val y = 70+row*64
+        val selected = row == settingsRow
+        r.fillRect(34,y,252,57,if (selected) PANEL else INK)
+        if (selected) r.fillRect(34,y,2,57,if (row == 0) MINT else PINK)
+        r.drawText(if (row == 0) "WARP TO START" else "RETURN TO TITLE",48,y+10,PALE,1)
+        if (selected && confirming) {
+            r.drawText(if (row == 0) "WARP NOW?" else "END THIS RUN?",48,y+31,VIOLET,1)
+            r.key("YES",187,y+31,if (leaveFocus) PINK else VIOLET)
+            r.key("NO",239,y+31,if (leaveFocus) VIOLET else MINT)
+        } else {
+            r.drawText(if (row == 0) "KEEP GEAR AND PROGRESS" else "DISCARD THIS RUN",48,y+31,VIOLET,1)
+        }
+    }
+    r.center(if (keyboardHints) "SPACE SELECT   K BACK" else "A SELECT   B BACK",218,PALE)
 }
 
 internal fun Astralia.drawPause(r: RenderContext, page: PausePage) {
     r.clear(INK)
-    if (confirming) {
-        // Only show controls that are active while deciding whether to leave.
-        r.star(160,49,8,PINK)
-        r.center("END THIS RUN?",70,PALE,2)
-        r.center("YOUR PROGRESS WILL BE LOST.",100,VIOLET)
-        r.drawText("SEED",126,119,VIOLET,1)
-        r.hexSeed(seed,156,119,PALE)
-        r.fillRect(32,144,256,1,RULE)
-        choices(r,158)
-        r.center(if (keyboardHints) "K TO GO BACK" else "B TO GO BACK",189,VIOLET)
-        return
-    }
     r.key(if (keyboardHints) "Q" else "L",17,14,VIOLET)
     r.key(if (keyboardHints) "E" else "R",291,14,VIOLET)
     r.drawTriangle(33,17,37,13,37,21,VIOLET)
@@ -55,16 +56,18 @@ internal fun Astralia.drawPause(r: RenderContext, page: PausePage) {
     r.fillRect(18,26,284,1,RULE)
     for (i in PausePage.entries.indices) {
         val tab = PausePage.entries[i]
-        val x = 78+i*82
-        if (tab == page) r.fillRect(x-33,25,66,2,MINT)
+        val x = 69+i*62
+        if (tab == page) r.fillRect(x-28,25,56,2,MINT)
         r.drawText(tab.label,x-tab.label.length*3,14,if (tab == page) MINT else VIOLET,1)
     }
     r.fillRect(18,211,284,1,RULE)
     if (page == PausePage.INVENTORY) {
         if (showMoves) drawMoves(r) else drawInventory(r)
+    } else if (page == PausePage.SETTINGS) {
+        settings(r)
     } else {
         chart(r,page == PausePage.INTERIOR)
-        choices(r,218)
+        r.center(if (keyboardHints) "ENTER OR SPACE TO RESUME" else "START OR A TO RESUME",218,PALE)
     }
 }
 
@@ -104,6 +107,7 @@ private fun RenderContext.legend(local: Boolean) {
 }
 
 private fun Astralia.chart(r: RenderContext, local: Boolean) {
+    val focus = if (here.annex) world.cells[world.guardianDoors[here.zone]] else here
     val z = here.zone
     val known = charts and (1 shl z) != 0
     r.drawText("SEED",229,33,VIOLET,1)
@@ -112,16 +116,16 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
     var rooms = 0
     var paintedThrough = -1
     for (c in world.cells) {
-        if (c.interior != local || local && c.zone != z || !mapped(c)) continue
+        if (c.annex || c.interior != local || local && c.zone != z || !mapped(c)) continue
         rooms++
-        val x = if (local) 78 + (c.col-z*6-1)*36 else 24+c.col*7
+        val x = if (local) 78 + (c.col-z*6-1)*36 else 25+c.col*6
         val y = when {
-            !local -> 46+(Atlas.SURFACE-1-c.row)*6
+            !local -> 46+(Atlas.SURFACE-1-c.row)*5
             c.vault -> 75-(c.row-Atlas.VAULT)*23
             else -> 178-(c.row-Atlas.COURT)*20
         }
-        val w = if (local) 14 else 2
-        val h = if (!local) 2 else if (c.vault) 9 else 6
+        val w = if (local) 14 else 1
+        val h = if (!local) 1 else if (c.vault) 9 else 6
         val west = if (c.exits and Way.W != 0 && mapped(world.cells[c.id-1])) w else 0
         val north = if (c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS])) h else 0
         val color = if (c.seen) Atlas.colors[c.zone] else dim[c.zone]
@@ -145,11 +149,15 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
                 end = next
             }
             paintedThrough = end.id
-            r.fillRect(x-west,y-north,width+west+7*(end.id-c.id),height+north,color)
+            r.fillRect(x-west,y-north,width+west+6*(end.id-c.id),height+north,color)
         }
         val u = x+(width-5)/2
         val v = y+(height-4)/2
         when {
+            c.id == world.guardianDoors[c.zone] -> {
+                if (world.cells[c.door].boss) r.fillRect(u,v,5,4,GOLD)
+                else r.door(u,v,true)
+            }
             c.door >= 0 -> r.door(u,v,Doors.open(c.lock,owned,gear))
             c.chart || c.shard -> {
                 r.fillRect(u-1,v-2,7,8,INK)
@@ -163,7 +171,7 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
             c.shrine -> r.cross(u,v)
         }
         if (c.seen && c.cracks and Way.E != 0) r.fillRect(x+width,y+height/2,2,2,GOLD)
-        if (c === here) r.position(u,v)
+        if (c === focus) r.position(u,v)
     }
     val name = if (local && rooms > 0) Doors.courts[z] else Atlas.names[z]
     r.drawText(name,19,33,Atlas.colors[z],1)

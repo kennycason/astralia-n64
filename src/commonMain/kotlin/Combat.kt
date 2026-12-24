@@ -165,6 +165,10 @@ internal class Bolt {
                 return
             }
         }
+        if (c.ramp && y < c.y+16+c.rampRise(x)) {
+            life = 0
+            return
+        }
         for (i in 0 until c.count) {
             val b = c.blocks[i]
             if (!b.oneWay && x in b.left until b.right && y in b.bottom until b.top) {
@@ -187,10 +191,6 @@ internal class Bolt {
             return
         }
         val target = w.fight
-        if (kind != SEEKING && w.hitAltar(x,y)) {
-            life = 0
-            return
-        }
         val power = (if (reflected) 3 else if (kind == Relic.PRISM) 2 else 1) + (if (charged) 5 else 0)
         for (i in 0..2) if (c.wisps and (1 shl i) != 0 &&
             abs(x-c.wispX(i,w.tick)) <= 8+radius && abs(y-c.wispY(i,w.tick)) <= 8+radius) {

@@ -37,6 +37,7 @@ class Astralia(
         private set
     internal val atAltar get() = !inBattle && target.boss &&
         body.x in target.x+72..target.x+568 && body.y in target.y+16..target.y+224-Runner.HEIGHT
+    internal val nearAltar get() = atAltar && body.grounded && abs(body.x-here.altarX) <= 30
     internal var runTicks = 0
         private set
     internal var deaths = 0
@@ -109,7 +110,15 @@ class Astralia(
     private var checkpoint = 0
     private var cooldown = 0
     private var previous = 0
-    internal var seedFocus = false
+    internal var titleRow = 0
+        private set
+    internal val seedFocus get() = titleRow == 1
+    internal var hard = false
+        private set
+    internal var runOver = false
+        private set
+    internal var settingsRow = 0
+        private set
     internal var seedDigit = -1
     internal var menuTick = 0
     internal var leaveFocus = false
@@ -126,27 +135,41 @@ class Astralia(
 
     init { showTitle() }
 
-    private fun showTitle() {
+    private fun showTitle(rollSeed: Boolean = true) {
         title = true
         pausePage = null
         complete = false
         endingTick = 0
-        seedFocus = false
+        titleRow = 0
         confirming = false
         leaveFocus = false
         repeatStep = 0
         seedDigit = -1
         menuTick = 0
-        val roll = rolls.nextInt(Atlas.MAX_SEED+1)
-        seed = if (roll == seed) (roll+1) and Atlas.MAX_SEED else roll
+        if (rollSeed) {
+            val roll = rolls.nextInt(Atlas.MAX_SEED+1)
+            seed = if (roll == seed) (roll+1) and Atlas.MAX_SEED else roll
+        }
     }
 
     private fun titleInput(pad: InputState, pressed: Int) {
         menuTick = (menuTick+1) and 8191
-        if (pressed.hit(InputButton.UP) || pressed.hit(InputButton.B)) seedFocus = false
-        else if (pressed.hit(InputButton.DOWN)) seedFocus = true
-        else if (pressed.hit(InputButton.A) || pressed.hit(InputButton.START)) {
-            if (seedFocus) seedFocus = false else begin(seed)
+        if (runOver) {
+            if (pressed.hit(InputButton.A) || pressed.hit(InputButton.START) || pressed.hit(InputButton.B)) {
+                runOver = false
+                menuTick = 0
+            }
+            return
+        }
+        when {
+            pressed.hit(InputButton.B) -> titleRow = 0
+            pressed.hit(InputButton.UP) -> titleRow = maxOf(0,titleRow-1)
+            pressed.hit(InputButton.DOWN) -> titleRow = minOf(2,titleRow+1)
+            titleRow == 2 && pressed.hit(InputButton.LEFT) -> hard = false
+            titleRow == 2 && pressed.hit(InputButton.RIGHT) -> hard = true
+            titleRow == 2 && pressed.hit(InputButton.A) -> hard = !hard
+            pressed.hit(InputButton.START) -> begin(seed,hard)
+            pressed.hit(InputButton.A) -> if (seedFocus) titleRow = 0 else begin(seed,hard)
         }
         // Optional digit editing makes a friend's six-digit code practical
         // to enter. C always steps the full value by 1 or 100.
@@ -172,11 +195,10 @@ class Astralia(
         }
     }
 
-    // Start is always safe, even if the player is still holding Run.
-    // Moving and accepting on the same tick cannot advance two menu states.
     private fun pauseInput(page: PausePage, pressed: Int) {
         showMoves = page == PausePage.INVENTORY && previous.hit(InputButton.Z)
         val back = pressed.hit(InputButton.B)
+        val accept = pressed.hit(InputButton.A)
         val previousPage = pressed.hit(InputButton.L)
         val nextPage = pressed.hit(InputButton.R)
         val before = pressed.hit(InputButton.LEFT) || pressed.hit(InputButton.UP)
@@ -191,36 +213,54 @@ class Astralia(
                 confirming = false
                 leaveFocus = false
             }
-            !confirming && (previousPage || nextPage) -> {
-                if (previousPage != nextPage) pausePage = page.next(previousPage)
-                leaveFocus = false
+            !confirming && previousPage != nextPage -> {
+                pausePage = page.next(previousPage)
+                settingsRow = 0
             }
-            page == PausePage.INVENTORY && !showMoves -> when {
-                before || after -> if (before != after) inventory.move(if (before) -1 else 1)
-                pressed.hit(InputButton.A) && inventory.current.beam >= 0 -> selected = inventory.current.beam
-            }
-            page == PausePage.INVENTORY -> Unit
-            // Keep the original one-tap shortcut between the two maps.
-            !confirming && (pressed.hit(InputButton.C_RIGHT) || pressed.hit(InputButton.C_LEFT)) -> {
-                pausePage = if (page == PausePage.SURFACE) PausePage.INTERIOR else PausePage.SURFACE
-                leaveFocus = false
-            }
-            before -> leaveFocus = false
-            after -> leaveFocus = true
-            pressed.hit(InputButton.A) -> when {
-                !leaveFocus -> if (confirming) confirming = false else pausePage = null
-                confirming -> showTitle()
-                else -> {
-                    confirming = true
+            page == PausePage.SETTINGS -> when {
+                confirming && before != after -> leaveFocus = before
+                confirming && accept -> {
+                    if (leaveFocus) {
+                        if (settingsRow == 1) showTitle() else warpToStart()
+                    }
+                    confirming = false
                     leaveFocus = false
                 }
+                confirming -> Unit
+                pressed.hit(InputButton.UP) -> settingsRow = 0
+                pressed.hit(InputButton.DOWN) -> settingsRow = 1
+                accept -> confirming = true
             }
+            page == PausePage.INVENTORY && !showMoves -> when {
+                before != after -> inventory.move(if (before) -1 else 1)
+                accept && inventory.current.beam >= 0 -> selected = inventory.current.beam
+            }
+            page == PausePage.INVENTORY -> Unit
+            pressed.hit(InputButton.C_RIGHT) || pressed.hit(InputButton.C_LEFT) ->
+                pausePage = if (page == PausePage.SURFACE) PausePage.INTERIOR else PausePage.SURFACE
+            accept -> pausePage = null
         }
+    }
+
+    private fun warpToStart() {
+        val hearts = health
+        val shield = ward
+        world.unlock(owned,body.airJumps)
+        crossing = 0
+        spawn(world.start)
+        health = hearts
+        ward = shield
+        pausePage = null
+        reviveTicks = 24
+        tell("RETURNED TO START   GEAR KEPT")
     }
 
     private fun Int.hit(button: InputButton) = this and InputState.bitFor(button) != 0
 
-    internal fun begin(value: Int) {
+    internal fun begin(value: Int, hardMode: Boolean = false) {
+        hard = hardMode
+        runOver = false
+        fight.hard = hard
         world.generate(value)
         seed = value
         selected = 0
@@ -246,8 +286,8 @@ class Astralia(
         tell("SPEED BOOSTER   EAST TO THE TOWER")
     }
 
-    private fun spawn() {
-        val c = world.cells[checkpoint]
+    private fun spawn(at: Int = checkpoint) {
+        val c = world.cells[at]
         body.reset(c.x + 80, c.y + 16)
         health = capacity
         deathTicks = 0
@@ -298,10 +338,10 @@ class Astralia(
     // The two floor crystals share one guardian. A shot from the hallway
     // must never pull the player across a closing door.
     internal fun hitAltar(x: Int, y: Int): Boolean {
-        if (!atAltar || abs(x-here.centerX) > 18 || y !in here.y+22..here.y+64) return false
+        if (!atAltar || abs(x-here.altarX) > 18 || y !in here.y+22..here.y+64) return false
         inBattle = true
         guardianBurst.age = GuardianBurst.END
-        explode(here.centerX,here.y+42,here.zone)
+        explode(here.altarX,here.y+42,here.zone)
         world.sealArena(target)
         fight.enter(target,body,owned)
         fight.update(target,body,owned and Relic.FROST != 0)
@@ -315,12 +355,12 @@ class Astralia(
 
     private fun collect(c: Chunk) {
         val item = c.item
-        if (item == 0 || c.enemy || abs(body.x-c.itemX) > 19 ||
+        if (item == 0 || c.enemy || c.belfry && body.y < c.y+176 || abs(body.x-c.itemX) > 19 ||
             body.y > c.itemY+12 || body.y+body.height < c.itemY-12) return
         body.gear = gear or item
         inventory.found(gear = item)
         c.item = 0
-        val wings = item == Gear.JETS || item == Gear.PINION
+        val wings = item == Gear.JETS || item == Gear.PINION || item == Gear.HIGH_JUMP
         fx = fx or if (wings) 256 else 8
         when (item) {
             Gear.BOOSTER -> {
@@ -329,8 +369,8 @@ class Astralia(
             Gear.SLIDE -> {
                 tell("SLIDE   MOVE AND TAP DOWN")
             }
-            Gear.JETS, Gear.PINION -> {
-                world.unlock(owned,body.airJumps)
+            Gear.JETS, Gear.PINION, Gear.HIGH_JUMP -> {
+                if (item != Gear.HIGH_JUMP) world.unlock(owned,body.airJumps)
                 jumpPickup = item
                 jumpNotice = 210
                 timer = 0
@@ -381,6 +421,7 @@ class Astralia(
         enter(dest,true)
         val needsMap = dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0 && firstVisit
         tell(when {
+            dest.annex && dest.lair >= 0 && world.cells[dest.lair].boss -> "GUARDIAN CHAMBER   SEAL AHEAD"
             !needsMap -> dest.placeName()
             dest.row == Atlas.COURT -> "SEEK THE SIGNAL   ONE LEVEL UP"
             else -> "SEEK THE SIGNAL   ONE LEVEL DOWN"
@@ -440,6 +481,7 @@ class Astralia(
         } else if (victim.wounds < fight.enemyLife(victim,owned)) return
         if (victim.boss) {
             fight.laser.clear()
+            fight.hazard.clear()
             inBattle = false
             victim.boss = false
             checkpoint = victim.id
@@ -488,7 +530,7 @@ class Astralia(
             fx = fx or 4
             return
         }
-        grace = 90 - fight.pressure*6
+        grace = 90 - fight.pressure*6 - if (hard) 12 else 0
         fx = fx or 64
         lostHearts = minOf(health,damage)
         health -= lostHearts
@@ -502,6 +544,7 @@ class Astralia(
             for (b in shots) b.life = 0
             for (p in fight.petals) p.life = 0
             fight.laser.clear()
+            fight.hazard.clear()
         }
     }
 
@@ -513,6 +556,11 @@ class Astralia(
             28 -> fx = 64
             82 -> fx = 128
             DEATH_DURATION -> {
+                if (hard) {
+                    showTitle(rollSeed=false)
+                    runOver = true
+                    return
+                }
                 if (inBattle) world.unlock(owned,body.airJumps)
                 spawn()
                 reviveTicks = 24
@@ -579,12 +627,18 @@ class Astralia(
             showMoves = false
             pausePage = if (here.interior) PausePage.INTERIOR else PausePage.SURFACE
             inventory.refresh(gear,owned)
+            settingsRow = 0
             leaveFocus = false
             confirming = false
             return
         }
         runTicks++
         if (crossing > 0) return doorStep()
+        if (useDoor && nearAltar && !jump && !input.isPressed(InputButton.B) && !input.isPressed(InputButton.R) &&
+            body.slide == 0 && abs(input.leftStickX) < 400) {
+            hitAltar(here.altarX,here.y+40)
+            return
+        }
         // Require a new upward press at the threshold. A held stick cannot
         // bounce between rooms, or take a door while aiming a shot or burst.
         if (useDoor && nearDoor && !inBattle && !jump && !input.isPressed(InputButton.B) &&
@@ -698,8 +752,7 @@ class Astralia(
             fx = fx or 2
         }
         if (inBattle || target.enemy) fight.update(target,body,owned and Relic.FROST != 0)
-        if (body.burst > 0) hitAltar(body.x,body.y+19)
-        if (fight.laser.remaining == Laser.LIVE) fx = fx or 32
+        if (fight.laser.remaining == Laser.LIVE || fight.hazard.age == fight.hazard.attack?.windup) fx = fx or 32
         for (b in shots) b.advance(this)
         if (complete) return
         if (missileCount > 0) missiles.update(this)
@@ -731,7 +784,7 @@ class Astralia(
                 } else if (fight.bodyAttack || !inBattle && medium == null) hurt()
             }
             if (complete || deathTicks > 0) return
-            if (inBattle && fight.laser.hits(body)) {
+            if (inBattle && (fight.laser.hits(body) || fight.hazard.hits(body))) {
                 hurt(if (target.zone >= 3 && fight.secondPhase) 2 else 1)
                 if (deathTicks > 0) return
             }

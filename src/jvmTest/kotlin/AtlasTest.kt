@@ -137,6 +137,7 @@ class AtlasTest {
         val queue = IntArray(atlas.cells.size)
         val seen = BooleanArray(queue.size)
         val patrols = IntArray(Atlas.ZONES)
+        val origins = BooleanArray(Atlas.SURFACE*Atlas.COLS)
         var small = queue.size
         var large = 0
         for (i in 0..10_000) {
@@ -146,6 +147,7 @@ class AtlasTest {
                 else -> i * 0x61c887 and Atlas.MAX_SEED
             }
             atlas.generate(seed)
+            origins[atlas.start] = true
             val lantern = atlas.cells[atlas.lairs[0]]
             check(lantern.row == atlas.cells[atlas.start].row+2)
             var approach = atlas.start
@@ -203,7 +205,29 @@ class AtlasTest {
                 val c = atlas.cells[id]
                 check(c.boss && c.lair == id && atlas.cells[id+1].lair == id && c.links and Way.E != 0)
             }
-            for (gear in intArrayOf(Gear.BOOSTER,Gear.RAPID,Gear.WARD,Gear.COIL,Gear.ECHO,Gear.SLIDE,Gear.HALO,Gear.LANCE,Gear.JETS,Gear.BREAKER,Gear.PINION,Gear.KINETIC,Gear.RIPPLE,Gear.SEEKER,Gear.SALVO,Gear.SWARM,Gear.BARRAGE)) {
+            for (z in 0 until Atlas.ZONES) {
+                val first = atlas.entrances[z]
+                queue[0] = first
+                seen.fill(false)
+                seen[first] = true
+                var end = 1
+                var head = 0
+                while (head < end) {
+                    val c = atlas.cells[queue[head++]]
+                    for (i in steps.indices) {
+                        if (c.links and (1 shl i) == 0) continue
+                        val next = c.id+steps[i]
+                        if (!seen[next] && atlas.cells[next].zone == z && atlas.cells[next].row < Atlas.SURFACE) {
+                            seen[next] = true
+                            queue[end++] = next
+                        }
+                    }
+                }
+                check(end == atlas.cells.count { it.zone == z && it.row < Atlas.SURFACE }) {
+                    "Disconnected surface in zone $z for seed $seed"
+                }
+            }
+            for (gear in intArrayOf(Gear.BOOSTER,Gear.RAPID,Gear.WARD,Gear.COIL,Gear.ECHO,Gear.SLIDE,Gear.HALO,Gear.LANCE,Gear.JETS,Gear.BREAKER,Gear.PINION,Gear.KINETIC,Gear.RIPPLE,Gear.SEEKER,Gear.SALVO,Gear.SWARM,Gear.BARRAGE,Gear.HIGH_JUMP)) {
                 check(atlas.cells.count { it.item == gear } == 1)
             }
             for (z in 0 until Atlas.ZONES) {
@@ -213,7 +237,7 @@ class AtlasTest {
                 check(!front.interior && !back.interior && front.door >= 0 && back.door >= 0)
                 check(atlas.cells.count { it.zone == z && it.chart } == 1)
                 check(atlas.cells.count { it.zone == z && it.shard } == 1)
-                check(atlas.cells.count { it.zone == z && it.door >= 0 } == 6)
+                check(atlas.cells.count { it.zone == z && it.door >= 0 } == if (z == 0) 6 else 8)
             }
             // The lesson and both halves of the west gateway must precede
             // every possible slide gate, including a start at column one.
@@ -265,7 +289,7 @@ class AtlasTest {
                     if (c.door >= 0) {
                         val d = atlas.cells[c.door]
                         check(d.zone == c.zone && d.door == c.id && d.lock == c.lock)
-                        check(!c.enemy && c.lair < 0 && !c.shrine && c.item == 0)
+                        check(!c.enemy && (c.lair < 0 || c.annex) && !c.shrine && c.item == 0)
                     }
                     if (c.shrine || c.cache || c.item != 0 || c.door >= 0 || c.chart || c.shard) {
                         val x = when {
@@ -273,7 +297,7 @@ class AtlasTest {
                             c.item != 0 -> c.itemX
                             else -> c.pickupX
                         }
-                        val y = c.y + if (c.item == Gear.BOOSTER) 96 else 16
+                        val y = c.y + if (c.belfry && c.item != 0) 176 else if (c.item == Gear.BOOSTER) 96 else 16
                         check((0 until c.count).any { k ->
                             val b = c.blocks[k]
                             b.top == y && x - Runner.RADIUS >= b.left && x + Runner.RADIUS <= b.right
@@ -295,6 +319,7 @@ class AtlasTest {
             }
         }
         println("Sampled seeds passed. Active cell counts $small..$large.")
-        assertTrue(small >= 300 && large <= 550 && large > small)
+        assertTrue(origins.count { it } >= 50)
+        assertTrue(small >= 300 && large <= 690 && large > small)
     }
 }

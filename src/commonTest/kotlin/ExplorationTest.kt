@@ -120,8 +120,8 @@ class ExplorationTest {
             g.draw(r)
             // Inspect the actual map instead of counting the header, legend
             // and controls. Only the start room and player may be drawn.
-            val x = 24+g.here.col*7
-            val y = 46+(Atlas.SURFACE-1-g.here.row)*6
+            val x = 25+g.here.col*6
+            val y = 46+(Atlas.SURFACE-1-g.here.row)*5
             var marks = 0
             for (i in 0 until r.commandCount) {
                 if (r.commandField(i,0) != RenderCommandType.FILL_RECT || r.commandField(i,2) !in 43..194) continue

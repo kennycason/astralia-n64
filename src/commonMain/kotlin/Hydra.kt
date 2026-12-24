@@ -7,8 +7,8 @@ import kotlin.math.abs
 internal class Hydra {
     companion object {
         const val CORE = 3
-        const val CROWN_HP = 35
-        const val LIFE = 3*CROWN_HP+45
+        const val CROWN_HP = 42
+        const val LIFE = 3*CROWN_HP+58
     }
 
     val x = IntArray(3)
@@ -18,15 +18,18 @@ internal class Hydra {
     val windup = IntArray(3)
     val exposed get() = hp[0]+hp[1]+hp[2] == 0
 
+    var crownLife = CROWN_HP
+        private set
+    private var eclipse = false
     private var singer = -1
     private var beat = 0
-    private var cycle = 0
 
-    fun reset() {
+    fun reset(hard: Boolean = false) {
         singer = -1
         beat = 0
-        cycle = 0
-        hp.fill(CROWN_HP)
+        eclipse = false
+        crownLife = if (hard) CROWN_HP+CROWN_HP/5 else CROWN_HP
+        hp.fill(crownLife)
         flash.fill(0)
         windup.fill(0)
     }
@@ -40,12 +43,11 @@ internal class Hydra {
             if (beat == 34) p.fan(body,2)
             if (beat == 58) p.fan(body,0)
             if (beat == 82) {
-                val vertical = cycle%2 == 0
-                p.beam(c,vertical,if (vertical) body.x else c.y+30)
+                p.special(if (eclipse) GuardianAttack.ECLIPSE else GuardianAttack.AFTERSHOCK,c,body.x)
+                eclipse = !eclipse
             }
             if (++beat == 144) {
                 beat = 0
-                cycle++
             }
             return
         }
@@ -140,7 +142,7 @@ internal fun Astralia.drawHydra(r: RenderContext) {
         r.fillRect(l+u+pupil-2,f-v-7,5,10,INK)
         // Each head has a separate health strip and a contracting tell.
         r.fillRect(l+u-11,f-v-32,22,4,INK)
-        r.fillRect(l+u-10,f-v-31,(h.hp[i]*20+Hydra.CROWN_HP-1)/Hydra.CROWN_HP,2,tint)
+        r.fillRect(l+u-10,f-v-31,(h.hp[i]*20+h.crownLife-1)/h.crownLife,2,tint)
         if (charge > 0) for (j in 0..31 step 4) {
             val d = 38-charge
             r.fillRect(l+u+wave[j]*d/256-1,f-v+wave[(j+8) and 31]*d/256-1,3,3,tint)

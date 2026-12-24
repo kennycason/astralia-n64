@@ -10,7 +10,7 @@ import kotlin.test.*
 
 // Isolated encounter tests skip the approach but still break the seal.
 internal fun Astralia.summon() {
-    check(hitAltar(here.centerX,here.y+40))
+    check(hitAltar(here.altarX,here.y+40))
 }
 
 class EncounterTest {
@@ -36,7 +36,7 @@ class EncounterTest {
             }
             assertSame(arena,g.target,"seed $seed cell ${g.here.id} at ${g.body.x},${g.body.y}")
             assertEquals(0,g.gear)
-            assertEquals(36,g.fight.health)
+            assertEquals(42,g.fight.health)
         }
     }
 
@@ -44,8 +44,8 @@ class EncounterTest {
         val a = Atlas().apply { generate(1) }
         val b = Runner(a)
         val f = Patterns()
-        val early = intArrayOf(36,64,68,150,106,110)
-        val later = intArrayOf(36,80,84,150,126,130)
+        val early = intArrayOf(42,82,88,184,132,136)
+        val later = intArrayOf(42,102,108,184,156,160)
         for (z in 0..5) {
             val c = a.cells[a.lairs[z]]
             f.enter(c,b)
@@ -113,6 +113,15 @@ class EncounterTest {
         var shafts = 0
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             a.generate(seed)
+            val arena = a.cells[a.lairs[1]]
+            val above = a.cells[arena.id+Atlas.COLS]
+            val below = a.cells[arena.id+1-Atlas.COLS]
+            above.zone = arena.zone
+            below.zone = arena.zone
+            above.links = Way.S
+            below.links = Way.N
+            arena.links = arena.links or Way.N
+            a.cells[arena.id+1].links = a.cells[arena.id+1].links or Way.S
             a.unlock(31)
             val original = a.cells.map { it.exits }
             for (id in a.lairs) {
@@ -147,7 +156,7 @@ class EncounterTest {
         g.update(idle)
         g.summon()
         val r = RenderContext(512)
-        for (hp in listOf(36,35,9,1)) {
+        for (hp in listOf(42,35,9,1)) {
             if (hp < g.fight.health) g.strike(g.fight.health-hp)
             r.beginFrame(320,240,true)
             g.draw(r)
@@ -156,7 +165,7 @@ class EncounterTest {
             assertFalse("/" in text)
             assertTrue((0 until r.commandCount).any {
                 r.commandField(it,1) == 77 && r.commandField(it,2) == 224 &&
-                    r.commandField(it,3) == 166*hp/36 && r.commandField(it,5) == if (hp <= 18) PINK else GOLD
+                    r.commandField(it,3) == 166*hp/42 && r.commandField(it,5) == if (hp <= 21) PINK else GOLD
             })
         }
     }
@@ -237,37 +246,27 @@ class EncounterTest {
         assertTrue(g.inBattle)
     }
 
-    @Test fun lockedLanesAllowMovementBeforeTheShortDamageWindow() {
+    @Test fun geyserWarningsAllowMovementBeforeTheDamageWindow() {
         val g = Astralia().apply { begin(1) }
         val c = g.world.cells[g.world.lairs[1]]
-        g.body.reset(c.centerX,c.y+16)
+        g.body.reset(c.x+160,c.y+16)
         g.update(idle)
         g.summon()
         g.grace = 0
-        val beam = g.fight.laser
+        val hazard = g.fight.hazard
         repeat(12) { g.update(idle) }
-        assertEquals(Laser.WARNING+Laser.LIVE,beam.remaining)
-        repeat(Laser.WARNING-1) { g.update(idle) }
+        assertEquals(GuardianAttack.GEYSERS,hazard.attack)
+        repeat(GuardianAttack.GEYSERS.windup-1) { g.update(idle) }
         assertEquals(g.capacity,g.health)
         g.update(idle)
-        assertTrue(beam.live)
+        assertTrue(hazard.live)
         assertEquals(g.capacity-1,g.health)
-        g.body.reset(c.centerX+24,c.y+16)
-        assertFalse(beam.hits(g.body))
-        repeat(Laser.LIVE-1) {
-            g.update(idle)
-            assertTrue(beam.live)
-        }
-        g.update(idle)
-        assertFalse(beam.live)
-        assertEquals(g.capacity-1,g.health)
-        beam.lock(c,false,c.y+31)
-        repeat(Laser.WARNING) { beam.step() }
-        assertTrue(beam.hits(g.body))
-        g.body.reset(c.x+401,c.y+41)
-        assertFalse(beam.hits(g.body))
+        g.body.reset(c.x+211,c.y+16)
+        assertFalse(hazard.hits(g.body))
+        repeat(GuardianAttack.GEYSERS.duration) { g.update(idle) }
+        assertFalse(hazard.live)
         g.strike(g.fight.maximum)
-        assertEquals(0,beam.remaining)
+        assertNull(hazard.attack)
     }
 
     @Test fun guardiansSignalEachCycleAndLeaveOpenSpaceInBothPhases() {
@@ -298,9 +297,9 @@ class EncounterTest {
                     attacks++
                 } else if (f.warning == 0) marked = false
                 if (f.warning > 0 || f.windup > 0 || f.hydra.windup.any { it > 0 } ||
-                    f.laser.remaining > Laser.LIVE) cues++
-                if (active == 0 && !f.laser.live) quiet++
-                if (f.laser.remaining == Laser.LIVE) casts++
+                    f.laser.remaining > Laser.LIVE || f.hazard.attack != null && !f.hazard.live) cues++
+                if (active == 0 && !f.laser.live && !f.hazard.live) quiet++
+                if (f.laser.remaining == Laser.LIVE || f.hazard.age == f.hazard.attack?.windup) casts++
                 peak = maxOf(peak,active)
                 assertTrue(f.hydra.windup.count { it > 0 } <= 1)
             }

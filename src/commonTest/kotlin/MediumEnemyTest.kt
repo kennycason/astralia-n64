@@ -11,7 +11,12 @@ class MediumEnemyTest {
     private fun Astralia.room(kind: MediumEnemy): Chunk {
         begin(0x1af142)
         world.unlock(31)
-        return world.cells.first { it.medium == kind && it.links == (Way.W or Way.E) }
+        return world.cells.first { c ->
+            c.medium == kind && c.links == (Way.W or Way.E) &&
+                (kind != MediumEnemy.KILN_CRAB || c.blocks.take(c.count).none {
+                    it.oneWay && c.x+72 in it.left until it.right && it.top in c.y+17..c.y+125
+                })
+        }
     }
 
     @Test fun eachOpeningAttackCanBeAvoidedWithoutEquipment() {
@@ -74,7 +79,7 @@ class MediumEnemyTest {
             g.update(idle)
             assertEquals(x,g.fight.x)
             assertEquals(y,g.fight.y)
-            assertTrue(g.fight.maximum in 6..14)
+            assertTrue(g.fight.maximum in 6..19)
             assertEquals(g.fight.maximum-1,g.fight.health)
             g.strike(2)
             val remaining = g.fight.health

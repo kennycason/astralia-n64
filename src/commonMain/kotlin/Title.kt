@@ -10,6 +10,20 @@ private fun RenderContext.twoDigits(n: Int, x: Int, y: Int) {
     drawText(hex[n%10],x+12,y,PALE,2)
 }
 
+internal fun RenderContext.runClock(ticks: Int, x: Int, y: Int) {
+    val seconds = ticks/60
+    for (i in 0..2) {
+        val n = when (i) { 0 -> seconds/3600; 1 -> seconds/60%60; else -> seconds%60 }
+        val u = x+i*18
+        drawText(hex[n/10%10],u,y,PALE,1)
+        drawText(hex[n%10],u+6,y,PALE,1)
+        if (i < 2) {
+            fillRect(u+14,y+1,2,2,VIOLET)
+            fillRect(u+14,y+5,2,2,VIOLET)
+        }
+    }
+}
+
 internal fun Astralia.runRecord(r: RenderContext) {
     val t = endingTick-Finale.RECORD
     r.clear(INK)
@@ -39,8 +53,9 @@ internal fun Astralia.runRecord(r: RenderContext) {
         div /= 10
     }
     r.fillRect(42,151,236,1,RULE)
-    r.drawText("SEED",124,168,VIOLET,1)
-    r.hexSeed(seed,156,168,PALE)
+    r.drawText("SEED",91,168,VIOLET,1)
+    r.hexSeed(seed,122,168,PALE)
+    r.drawText(if (hard) "HARD" else "CHILL",187,168,if (hard) PINK else MINT)
     r.center("DAWN APPROACHES",199,GOLD)
     if (t < 20) {
         r.fillRect(0,0,160-8*t,240,PALE)
@@ -124,14 +139,32 @@ internal fun Astralia.front(r: RenderContext) {
         r.drawText(wordmark[i],x,84,INDIGO,4)
         r.drawText(wordmark[i],x,81,PALE,4)
     }
-    r.center("BEGIN",139,if (seedFocus) LILAC else MINT,2)
+    if (runOver) {
+        r.center("GAME OVER",123,PINK,2)
+        r.center("HARD RUN   ONE LIFE",145,PALE)
+        r.runClock(runTicks,137,160)
+        for (i in 0 until Atlas.ZONES) {
+            val x = 110+i*20
+            if (world.cells[world.lairs[i]].boss) r.fillRect(x-2,177,5,3,VIOLET)
+            else r.star(x,178,6,Atlas.colors[i])
+        }
+        r.center(if (keyboardHints) "SPACE TO RETURN" else "A TO RETURN",191,MINT)
+        r.drawText("SEED",123,210,VIOLET,1)
+        r.hexSeed(seed,157,210,PALE)
+        return
+    }
+    r.fillRect(63,126,194,77,INK)
+    r.center("BEGIN",133,if (titleRow == 0) MINT else LILAC,2)
     val color = if (seedFocus) GOLD else LILAC
-    r.drawText("SEED",122,171,color,1)
-    r.hexSeed(seed,157,171,color)
-    if (seedFocus && seedDigit >= 0) r.fillRect(157+7*seedDigit,181,5,1,GOLD)
-    val y = if (seedFocus) 174 else 145
-    val d = (if (seedFocus) 51 else 43) + abs((menuTick and 63)-32)/10
-    val accent = if (seedFocus) GOLD else MINT
-    r.star(160-d,y,4,accent)
-    r.star(160+d,y,4,accent)
+    r.drawText("SEED",122,160,color,1)
+    r.hexSeed(seed,157,160,color)
+    if (seedFocus && seedDigit >= 0) r.fillRect(157+7*seedDigit,170,5,1,GOLD)
+    r.drawText("MODE",96,184,if (titleRow == 2) GOLD else LILAC,1)
+    r.drawText("CHILL",140,184,if (hard) VIOLET else MINT,1)
+    r.drawText("HARD",194,184,if (hard) PINK else VIOLET,1)
+    r.fillRect(if (hard) 194 else 140,194,if (hard) 23 else 29,1,if (hard) PINK else MINT)
+    val y = when (titleRow) { 0 -> 139; 1 -> 163; else -> 187 }
+    r.star(75,y,4,if (titleRow == 0) MINT else GOLD)
+    r.star(245,y,4,if (titleRow == 0) MINT else GOLD)
+    r.center(if (hard) "TOUGHER FOES   ONE LIFE" else "CHECKPOINTS ENABLED",216,PALE)
 }

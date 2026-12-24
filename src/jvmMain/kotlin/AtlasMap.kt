@@ -38,20 +38,20 @@ fun main(args: Array<String>) {
     val count = world.cells.count { it.zone >= 0 }
     val seed = world.seed.toString(16).uppercase().padStart(6,'0')
     text("Astralia",36,59,32,paper,true)
-    text("SEED  $seed      •      $count SCREENS",735,55,17,mist,true)
+    text("SEED  $seed      •      $count SCREENS",755,55,17,mist,true)
     for (c in world.cells) {
-        if (c.zone < 0 || c.interior) continue
-        val x = 50 + 25*c.col
-        val y = 114 + 27*(Atlas.SURFACE-1-c.row)
+        if (c.zone < 0 || c.interior || c.annex) continue
+        val x = 45 + 22*c.col
+        val y = 105 + 23*(Atlas.SURFACE-1-c.row)
         // A pale bridge marks an exit gated by a relic on a fresh run.
         if (c.links and Way.E != 0) {
             g.color = if (c.zone != world.cells[c.id+1].zone) paper else hues[c.zone]
-            g.fillRect(x+7,y-2,12,5)
+            g.fillRect(x+7,y-2,9,5)
         }
         if (c.links and Way.N != 0) {
             g.color = if (c.zone != world.cells[c.id+Atlas.COLS].zone) paper else hues[c.zone]
             if (c.wingGate > 0) g.color = mint
-            g.fillRect(x-2,y-21,5,14)
+            g.fillRect(x-2,y-18,5,11)
         }
         if (c.cracks and Way.E != 0) {
             g.color = gold
@@ -73,6 +73,8 @@ fun main(args: Array<String>) {
                 g.fillRect(x-6,y+5,13,3)
             }
             text((c.wingGate+1).toString(),x-4,y+4,12,mint,true)
+        } else if (c.id == world.guardianDoors[c.zone]) {
+            diamond(x,y)
         } else if (c.door >= 0) {
             g.color = if (world.entrances[c.zone] == c.id) paper else gold
             g.fillRoundRect(x-6,y-7,12,14,5,5)
@@ -94,15 +96,15 @@ fun main(args: Array<String>) {
         }
     }
     // Both rooms and their bridges must be in place before merging the pair.
-    for (id in world.lairs) {
-        val c = world.cells[id]
-        val x = 50 + 25*c.col
-        val y = 114 + 27*(Atlas.SURFACE-1-c.row)
+    run {
+        val c = world.cells[world.lairs[0]]
+        val x = 45 + 22*c.col
+        val y = 105 + 23*(Atlas.SURFACE-1-c.row)
         g.color = fills[c.zone]
-        g.fillRoundRect(x-9,y-9,43,18,5,5)
+        g.fillRoundRect(x-9,y-9,40,18,5,5)
         g.color = hues[c.zone]
-        g.drawRoundRect(x-9,y-9,43,18,5,5)
-        diamond(x+13,y)
+        g.drawRoundRect(x-9,y-9,40,18,5,5)
+        diamond(x+11,y)
     }
     val col = 1050
     val rewards = arrayOf("Plume  /  Two paths open","Prism  /  Double damage","Orbit  /  Three-way shot",
@@ -118,7 +120,7 @@ fun main(args: Array<String>) {
     g.fillOval(col,570,16,16)
     text("Start",col+30,584,16,paper)
     diamond(col+8,612)
-    text("Two-screen arena",col+30,618,16,paper)
+    text("Guardian entrance",col+30,618,16,paper)
     g.color = paper
     g.fillRect(col,642,16,8)
     text("Relic gate",col+30,652,16,paper)
@@ -134,7 +136,7 @@ fun main(args: Array<String>) {
     text("Coil  /  Firefly  /  Ward  /  Echo",col+30,754,16,paper)
     text("Booster  /  Slide  /  Halo  /  Lance",col+30,776,16,paper)
     text("Jets  /  Breaker  /  Pinion  /  Kinetic",col+30,798,15,paper)
-    text("R   Ripple       M   Seeker pod",col+30,820,15,paper)
+    text("R  Ripple     M  Seeker     U  High Jump",col+30,820,14,paper)
     text("Beyond the gates",36,813,26,paper,true)
     text("White doors lead to courts. Gold doors lead to vaults.  +  Map signal     ★  Memory",328,811,16,mist)
     val keys = arrayOf("Echo","Prism","Orbit","Echo","Bloom","Frost")

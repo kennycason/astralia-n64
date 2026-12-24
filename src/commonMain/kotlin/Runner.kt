@@ -48,6 +48,8 @@ internal class Runner(private val atlas: Atlas? = null) {
     private var braking = false
     private var stride = 0
     private var jumpsUsed = 0
+    private var liftTicks = 0
+    val lifting get() = liftTicks in 11..30
     var wingTicks = 0
         private set
     var gear = 0
@@ -89,6 +91,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         lastWall = 0
         jumpsUsed = 0
         wingTicks = 0
+        liftTicks = 0
         px = start * ONE
         py = floor * ONE
         vx = 0
@@ -126,9 +129,11 @@ internal class Runner(private val atlas: Atlas? = null) {
     private fun approach(value: Int, target: Int, amount: Int) =
         value + (target - value).coerceIn(-amount, amount)
 
-    fun carry(deck: Block, dy: Int) {
-        if (grounded && py == deck.top*ONE && x+RADIUS > deck.left && x-RADIUS < deck.right)
+    fun carry(deck: Block, dy: Int, dx: Int = 0) {
+        if (grounded && py == deck.top*ONE && x+RADIUS > deck.left && x-RADIUS < deck.right) {
+            px += dx*ONE
             py += dy*ONE
+        }
     }
 
     fun plantFeet() {
@@ -168,6 +173,7 @@ internal class Runner(private val atlas: Atlas? = null) {
             }
             val low = crouched && blockedAbove()
             if (launch != null && stored && !low && (launch.x != 0 || launch.y != 0)) {
+                liftTicks = 0
                 burst = 26
                 bank = 0
                 speedTicks = 0
@@ -231,6 +237,7 @@ internal class Runner(private val atlas: Atlas? = null) {
             if (press) {
                 spinning = dir != 0 && !breakSpin
                 takeOff(JUMP + (abs(vx) - WALK).coerceAtLeast(0) / 8)
+                if (gear and Gear.HIGH_JUMP != 0) liftTicks = 1
             }
         } else if (drop) {
             // Skip both the airborne extra jump and wall kick while dropping.
@@ -260,6 +267,13 @@ internal class Runner(private val atlas: Atlas? = null) {
             }
         }
         if (!hold && vy > 0) vy = 0
+        // Preserve the first ten ticks of a tap. Add lift only to a held
+        // ground jump, never to a wall kick, wing jump or stored burst.
+        if (vy <= 0 || liftTicks >= 30) liftTicks = 0
+        else if (liftTicks > 0 && !jumped) {
+            liftTicks++
+            if (lifting) vy += 18
+        }
         if (spinning) spin = (spin + 48) and 1023
         val old = px
         moveAcross(opened)
@@ -273,6 +287,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         wallTicks = 0
         landing = 0
         spin = 0
+        liftTicks = 0
         vy = speed
     }
 
@@ -349,7 +364,13 @@ internal class Runner(private val atlas: Atlas? = null) {
         }
         drop = false
         onBridge = false
-        val target = py + vy
+        var target = py + vy
+        val ramp = atlas?.cell(x,y)
+        if (ramp != null && ramp.ramp) {
+            val grade = (ramp.y+16+ramp.rampRise(x))*ONE
+            if (grounded && vy == 0 && abs(grade-py) <= 3*ONE) target = grade
+            if (py >= grade-3*ONE && vy <= 0) floor = maxOf(floor,grade)
+        }
         if (target <= floor) {
             onBridge = bridge
             landed = !grounded && vy < -ONE
@@ -364,6 +385,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         } else {
             grounded = false
             if (target + h > ceiling) {
+                liftTicks = 0
                 py = ceiling - h
                 vy = 0
             } else py = target

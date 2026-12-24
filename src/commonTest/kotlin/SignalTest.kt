@@ -87,7 +87,7 @@ class SignalTest {
     @Test fun rideAndDropFromAMovingDeck() {
         val a = Atlas()
         a.generate(42)
-        val c = a.cells.first { it.lift >= 0 && it.exits and Way.N == 0 }
+        val c = a.cells.first { it.lift >= 0 && !it.ferry && it.exits and Way.N == 0 }
         val deck = c.blocks[c.lift]
         val p = Runner(a)
         p.reset(c.x+160,deck.top)
@@ -113,10 +113,10 @@ class SignalTest {
         // Exclude the second copy of the title used for its shadow.
         val text = (0 until r.commandCount).filter { r.commandField(it,2) != 84 }
             .joinToString("") { r.commandText(it) }
-        assertEquals("ASTRALIABEGINSEED"+g.seed.toString(16).uppercase().padStart(6,'0'),text)
+        assertEquals("ASTRALIABEGINSEED"+g.seed.toString(16).uppercase().padStart(6,'0')+"MODECHILLHARDCHECKPOINTS ENABLED",text)
         assertEquals(0,r.droppedCommandCount)
         g.begin(0x1af142)
-        g.pausePage = PausePage.SURFACE
+        g.pausePage = PausePage.SETTINGS
         g.world.unlock(31)
         for (c in g.world.cells) c.seen = true
         for (confirm in listOf(false,true)) {
@@ -125,10 +125,9 @@ class SignalTest {
             g.draw(r)
             assertEquals(0,r.droppedCommandCount)
             val labels = (0 until r.commandCount).map { r.commandText(it) }
-            assertEquals(!confirm,"RESUME" in labels)
-            assertEquals(!confirm,"RETURN TO TITLE" in labels)
-            assertEquals(confirm,"CANCEL" in labels)
-            assertEquals(confirm,"END RUN" in labels)
+            assertTrue("WARP TO START" in labels && "RETURN TO TITLE" in labels)
+            assertEquals(confirm,"YES" in labels)
+            assertEquals(confirm,"NO" in labels)
         }
     }
 }

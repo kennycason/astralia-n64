@@ -122,7 +122,7 @@ class ExpeditionTest {
         assertTrue(shot.life > 0 && g.sparks.any { it.remaining > 0 })
     }
 
-    @Test fun shootingFromTheThresholdLeavesTheExitsOpenUntilTheSealBreaksInside() {
+    @Test fun theArenaStaysOpenUntilThePlayerUsesTheSeal() {
         val g = Astralia().apply { begin(1) }
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+8,c.y+16)
@@ -134,11 +134,13 @@ class ExpeditionTest {
         repeat(20) { g.update(left) }
         assertNotSame(c,g.here)
         val right = pad(InputButton.RIGHT)
-        repeat(65) { g.update(right) }
+        repeat(100) { if (!g.nearAltar) g.update(right) }
         g.update(pad(InputButton.R))
-        assertTrue(g.atAltar && !g.inBattle)
+        assertTrue(g.nearAltar && !g.inBattle)
         val x = g.body.x
         repeat(12) { g.update(fire) }
+        assertFalse(g.inBattle)
+        g.update(pad(InputButton.UP))
         assertTrue(g.inBattle)
         assertEquals(x,g.body.x)
         assertEquals(Way.E,c.exits)

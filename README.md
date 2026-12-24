@@ -16,8 +16,13 @@ The hand-built [Garden](GARDEN.md) is also playable separately.
 ## Begin a run
 
 **Begin** starts the six-digit hexadecimal seed shown on the title screen.
-The game rolls once when you reach the title. Press A or Start to begin.
-To edit the seed, move Down to **Seed**.
+The game rolls once when you reach the title. Move Down to **Seed** to
+edit it or to **Mode** to choose **CHILL** or **HARD**. Both use the same
+world for a given seed. CHILL has checkpoints. HARD gives enemies and
+guardians more life, reduces the grace period after a hit, and ends the
+run on death. Select **Begin** or press Start to play. The HARD results
+show your time and a star for each guardian defeated. The seed stays
+selected for a retry.
 
 The [N64 entry point](src/n64Main/kotlin/Cartridge.kt) seeds the title rolls
 with libdragon entropy and the cartridge clock when available. On emulators
@@ -40,7 +45,7 @@ and the shoulders to dial in **1AF142**. Values wrap from FFFFFF to 000000.
 
 **Start** pauses or resumes, even while holding Z. Pause opens the map
 for your current location. Use **L / R** to move between **Surface**,
-**Interior** and **Inventory**. From the surface, press L once for Inventory.
+**Interior**, **Settings** and **Inventory**. From the surface, press L once for Inventory.
 On Mac, use **Enter** to pause and **Q / E** to change pages.
 
 Inventory starts with Pulse and shows only what you have collected. It
@@ -52,9 +57,11 @@ Hold **Z** (Shift on Mac) in Inventory for a movement guide. Release it
 to keep browsing. Movement tips appear once per run, even across deaths.
 You can always check a locked doorway or a sealed passage again.
 
-To leave a run, choose **Return to Title** with Right or Down on either
-map and press A. The confirmation opens on **Cancel**. Choose **End Run**
-and press A again to discard the run. B backs out and Start resumes play.
+**Settings** shows your mode, gear count, elapsed time and deaths.
+Use it to warp to the starting grove or return to the title.
+Warp keeps gear, health, and the current checkpoint. Return to Title ends
+the run. Both confirm inline and open on **No**. Press Left to select
+**Yes**, then A. B backs out and Start resumes play.
 
 ## First steps
 
@@ -85,15 +92,16 @@ and press A again to discard the run. B backs out and Start resumes play.
    the big bronze wheel. Double back left through **Bell Court**, climb
    again, then head right across the rooftops. The lights in **Lantern Walk**
    lead to **The Lantern**. You can take this route with ordinary jumps
-   straight from the start. Walk well into the room and shoot the floating
-   gold seal to summon the guardian. Its name and life meter appear below.
+   straight from the start. Follow the gold guardian sign and press Up
+   at the floating seal to summon the guardian. Its name and life meter appear below.
    Face the eye and hold **R + B** to shoot diagonally up. Jump over the
    floor sweep. When the Lantern dips, release R and keep firing straight
    ahead. Step out of the marked column before the lines meet.
    Win **Plume** to open both frontiers. The air jumps come from gear.
 7. Explore **Tidal Vault → Spore Hollow** and **Cinder Wood → Rime Choir**
    in either order. Look for **Pinion** inside Undertow and **Kinetic**
-   in the Black Kiln. Bring **Bloom** and **Frost** to **Violet Deep**.
+   in the Black Kiln. For **High Jump**, climb the Foundry and follow the
+   upper hall back toward the entrance side. Bring **Bloom** and **Frost** to **Violet Deep**.
 
 ### Reading the atlas
 
@@ -106,8 +114,8 @@ The five hidden weapon paths only appear as you walk through them.
 
 White marks your position. Pale arches are open doors and pink arches are
 locked. Stand in a doorway to read which ability it needs. On the surface,
-gold marks guardians, mint crosses mark heart shrines and pink squares mark
-equipment. Each shrine refills your health and adds a heart. On the
+gold marks undefeated guardians, mint crosses mark heart shrines and pink
+squares mark equipment. A cleared guardian gate becomes a pale door. Each shrine refills your health and adds a heart. On the
 interior map, two or three pink ticks below a gear room mark the jumps
 needed to reach it. They become a connecting line once you have the wings.
 
@@ -147,6 +155,19 @@ Look out for diving wisps alone or in groups of up to three. Each takes one hit.
 You can also scatter them with a boosted run. A gold eye marks a sleeping
 guardian's lair.
 
+### Sunblades
+
+Look for a horned mask holding a spinning blade in the five districts beyond
+Lotus Dusk. Its dotted path locks in place before the throw. Leave the pink
+mark and watch for the blade on the return arc. Jump the first low cut. If
+you stay on the floor for the next throw, you can crouch under the high cut.
+Frost slows both halves of the flight.
+
+One guards the **Belfry** at the top of the Foundry. Shoot the mask, then
+double jump to the high shelf to collect **U**. A wall kick can also get
+you up there. Hold jump from the ground for a longer ascent. Look for the
+gold trails under your boots.
+
 ### Medium enemies
 
 Each district has one medium species. The first mantis is one screen east
@@ -183,23 +204,25 @@ returns at the ending.
 
 | Biome | Guardian | What to watch for | Reward |
 |---|---|---|---|
-| Lotus Dusk | The Lantern | Dodge the aimed shots, jump the low sweep and step out of the column | Plume opens Tidal Vault and Cinder Wood |
-| Tidal Vault | Tidemother | Leave the column, dodge the diving fan and watch for a delayed shot | Prism doubles shot damage |
-| Spore Hollow | The Mycelium | Slip under the arch, then sidestep the column or jump the sweep | Bloom adds healing drops while you’re hurt |
-| Cinder Wood | Ash Stag | Jump the charge. The leap alternates between a fan and a laser column | Orbit fires three shots |
-| Rime Choir | Bell Warden | Evade the slam, jump the paired waves, then duck or sidestep the beam | Frost slows hostile bullets by 25% |
-| Violet Deep | Iris, Night Hydra | Three independent heads guarding a central eye | The ending |
+| Lotus Dusk | The Lantern | Jump a low sweep, duck a high one and sidestep the column | Plume opens Tidal Vault and Cinder Wood |
+| Tidal Vault | Tidemother | Sidestep the geysers. Jump the wave coming from the arrows | Prism doubles shot damage |
+| Spore Hollow | The Mycelium | Leave the marked beds. Crouch under the descending canopy | Bloom adds healing drops while you’re hurt |
+| Cinder Wood | Ash Stag | Jump the charge and low shockwaves. Duck the flying antlers | Orbit fires three shots |
+| Rime Choir | Bell Warden | Evade the slam and falling ice. Jump as the two chimes meet | Frost slows hostile bullets by 25% |
+| Violet Deep | Iris, Night Hydra | Break all three crowns. Jump the ring or move into the mint gap | The ending |
 
 Victories outside the starting district raise the pressure on the
 remaining routes. Later enemies fire earlier, aimed shots move faster and
-the grace period after a hit falls from 90 ticks to 60. Gear and extra
-hearts never raise the difficulty. The first five guardians change attacks
-at half health. The laser's dotted center stays fixed. Its two warning lines
+the grace period after a hit falls from 90 ticks to 60 on CHILL. Gear and
+extra hearts never raise the difficulty. The first five guardians change attacks
+at half health. On HARD the four middle guardians can mix in their alternate
+specials from the first half. Release aim and fire to crouch with Down.
+The laser's dotted center stays fixed. Its two warning lines
 close in for three quarters of a second before the beam fires for a quarter
 second. You can cross the lines safely while they close. The upper right
 shows which way to dodge. Stray bullets clear when a beam is marked.
 In the second half of Spore Hollow, Rime Choir and Violet Deep fights,
-**X2** warns that a laser costs two hearts.
+**X2** warns that the marked attack costs two hearts.
 You can pass through a moving guardian safely except during the Ash Stag's
 marked charge and the Bell Warden's downward slam.
 
@@ -212,8 +235,10 @@ the ending stop the clock. Start skips ahead to the closing scene. Press
 Start there to return to the title.
 
 The guardian's gold life meter turns pink at half health.
-Walk in and look around or turn back freely. Break either gold seal with a
-shot or burst from inside to call the guardian and lock the exits. Both halves of
+The gold signs name each guardian in advance. **Final Guardian** marks
+the entrance to Iris. The five later guardians each
+have a gate you enter with Up. You can turn back through the gate. Press
+Up at the seal to call the guardian and lock the exits. Both halves of
 the 640 × 240 arena stay connected, so you can run the full width without
 resetting the fight. Each of the first five guardians bursts into its district
 color. Victory immediately reopens the doors and refills your health.
@@ -224,7 +249,7 @@ Red sparks and a flash in the heart meter signal damage. A mint ring means
 Sun Ward blocked the hit. At zero hearts, the pilgrim bursts into shards and
 a blue spark rises from the spot. The return takes about two and a half seconds.
 
-**Progress lasts for this run.** Death returns you to the last defeated guardian
+**Progress lasts for this run.** In CHILL, death returns you to the last defeated guardian
 or the start. You keep equipped weapons, relics, gear, extra hearts, cleared
 enemies, shortcuts, maps and memories. Reusing the seed recreates the
 same layout with fresh encounters. Powering off clears progress.
@@ -232,7 +257,7 @@ same layout with fresh encounters. Powering off clears progress.
 <details>
 <summary>Full map for seed 1AF142 (spoilers)</summary>
 
-<img src="docs/astralia-1AF142.png" width="100%" alt="Seed 1AF142 has 500 screens and 15 shortcuts across the surface, six courts and their vaults."/>
+<img src="docs/astralia-1AF142.png" width="100%" alt="Seed 1AF142 has 595 screens and 11 shortcuts across the surface, six courts and their vaults."/>
 
 </details>
 
@@ -275,6 +300,9 @@ same layout with fresh encounters. Powering off clears progress.
 - **Wall jump** is available from the start. Touch a wall in the air,
   release A, then press away and jump again within 12 ticks. A wall kick
   preserves any spare jumps.
+- **High Jump** extends a held ground jump from 111 to 156 pixels at rest.
+  Tap A for a short hop. Wall kicks and air jumps keep their usual height.
+  Wing locks still require Jet Wings or Pinion.
 - **Air jump** by releasing A and pressing it again. You start with one
   jump and can wall kick immediately. Jet Wings and Pinion each give one
   extra jump in either order. A winged banner announces double or triple
@@ -300,6 +328,7 @@ guard to reveal a crystal on the right. Drop back through the bridge with
 | J | Jet Wings | Star Observatory, directly above MAP | One extra jump in the air. |
 | B | Breaker | Moon Archive, upper gallery | Boosted runs and stored bursts shatter gold cracks. |
 | P | Pinion | Undertow, upper gallery | Adds another air jump. With J you can triple jump. |
+| U | High Jump | The Belfry, upper Foundry | Hold A from the ground to jump higher without spending an air jump. |
 | K | Kinetic | Black Kiln, upper gallery | Charges the booster in 12 ticks. Boost and burst hits deal eight damage instead of five. |
 | H | Halo | Orchid Court, triple jump | Spin jumps clear nearby enemy shots. Breaking spin ends the shield. |
 | L | Lance | Glass Station, triple jump | Hold R for 0.7 seconds until the reticle turns gold. Press B for five extra damage on the center shot. |
@@ -361,7 +390,7 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   `-Pastralia.stats=true` to show performance counters. The game and replay
   use Kotlin/Native optimization by default. Pass `-Pastralia.optimize=false`
   to compare an unoptimized build.
-- `build/n64/astralia-replay.z64` loops a 14,954-tick diagnostic. It collects
+- `build/n64/astralia-replay.z64` loops a 17,404-tick diagnostic. It collects
   the Speed Booster in East Tower, runs west to Star Observatory, finds
   Slide and the map, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate and slides under it. It then edits the seed,
@@ -382,19 +411,22 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
 
 ## Extending the world
 
-[Atlas.kt](src/commonMain/kotlin/Atlas.kt) uses a 39 × 24 surface grid of
-320 × 240 cells. The origin is at the lower left. Each district has four
-chambers. The opening chamber spans ten or eleven screens across three
-levels, including the two-screen arena. The others span up to four screens
-across. Each level has a mask of occupied cells. The masks can form stepped
-terraces, twin towers, recessed upper floors or a skybridge over a gap.
-The Hive and Ghost City can rise three levels. Bent tunnels connect them,
-with dead ends or breakable shortcuts branching off the shafts. Each frontier
-has a single crossing. Breaking a wall never bypasses a relic gate.
-`growBranches` adds the hidden routes first, then adds bends and loops
-inside district boundaries. On seed `1AF142` there are 355 surface screens
-and 145 interior screens. There are 177 regular enemies, 51 medium enemies
-and 266 wisps.
+[Atlas.kt](src/commonMain/kotlin/Atlas.kt) uses a 45 × 28 surface grid of
+320 × 240 cells. Each seed rearranges the districts and offsets their
+chambers. Relic gates control access at the borders. More than one route
+can link neighboring regions. Each district belongs to one connected
+surface area, with branches that can extend across its original bounds.
+
+An overlook joins six screens across two levels. Run and jump across the
+gaps above, or drop to the floor and climb the side ledges. Tidal Vault,
+Violet Deep and Rime Choir have moving ferries at the far end. Jump from
+the crest to reach the center ledge with High Jump. In Tidal Vault and
+Spore Hollow the ledge also dips within reach of an ordinary jump. Some
+upper routes loop back to another passage or a neighboring district.
+The ramps share a profile for player motion, projectile collision and
+rendering.
+The five later guardians have separate chambers reached through marked
+surface gates. The atlas marks the entrance with a gold diamond.
 
 Two more bands hold the courts (up to 5 × 3 screens plus a guarded room
 above) and vaults (up to 5 × 2). Empty rows and columns keep their edges out of the surface
@@ -435,7 +467,7 @@ to [AstraliaTest.kt](src/commonTest/kotlin/AstraliaTest.kt) or
 [atlas tests](src/jvmTest/kotlin/AtlasTest.kt) check reciprocal links,
 both progression orders and pickup landings across 10,001 sampled seeds.
 They sample movement and obstacle traversal separately. On seed `1AF142`
-there are 104 distinct interior layouts in 488 non-boss screens, comparing
+there are over 100 distinct interior layouts in the non-boss screens, comparing
 platform and obstacle bounds without the floor, ceiling, walls or scenery.
 
 [Runner.kt](src/commonMain/kotlin/Runner.kt) uses fixed-point motion at 60
@@ -452,6 +484,11 @@ hidden routes with controller inputs, homing capacity, Ripple, dormant
 arenas, one-time tips and the run clock.
 [RebirthTest.kt](src/commonTest/kotlin/RebirthTest.kt) covers damage,
 checkpoint returns, attacks across passages and missile targeting.
+[LabyrinthTest.kt](src/commonTest/kotlin/LabyrinthTest.kt) covers HARD mode,
+the Settings warp, guardian entrance input, and the overlook routes.
+[BelfryTest.kt](src/commonTest/kotlin/BelfryTest.kt) checks High Jump,
+the Sunblade’s return arc, ferry rides, second-phase attacks and dodges
+from the center and both edges of an arena.
 
 [Features.kt](src/commonMain/kotlin/Features.kt) shares hazard positions
 between the renderer and damage checks. [Hunters.kt](src/commonMain/kotlin/Hunters.kt)

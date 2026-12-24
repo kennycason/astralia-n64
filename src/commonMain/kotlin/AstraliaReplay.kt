@@ -18,7 +18,7 @@ class AstraliaReplay : PortableGame {
         private const val VISIT = 150
         private const val TOUR = VISIT*Atlas.ZONES*2
         private const val INTRO = FETCH+2220-150
-        private const val BATTLE = 1260
+        private const val BATTLE = 1750
         const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + Finale.REST + 90
     }
     internal val game = Astralia(true)
@@ -30,20 +30,33 @@ class AstraliaReplay : PortableGame {
 
     private fun fire() {
         if (!game.inBattle) {
-            if (game.atAltar) pad.set(InputButton.B)
+            if (game.nearAltar) pad.set(InputButton.UP)
+            else pad.set(if (game.body.x < game.here.altarX) InputButton.RIGHT else InputButton.LEFT)
             return
         }
         val p = game.fight
         val z = game.target.zone
         val beat = (p.time-1)%180
+        val special = p.hazard.attack
+        if ((special == GuardianAttack.GEYSERS || special == GuardianAttack.SPORES || special == GuardianAttack.ICE ||
+                special == GuardianAttack.ECLIPSE) &&
+            p.hazard.age in 0..32) {
+            val offset = p.hazard.sidestepX()-game.body.x
+            if (abs(offset) > 4) {
+                pad.set(if (offset > 0) InputButton.RIGHT else InputButton.LEFT)
+                return
+            }
+        }
+        if (special == GuardianAttack.ANTLERS || special == GuardianAttack.CANOPY ||
+            p.laser.cue == "DUCK" && p.laser.remaining > 0) {
+            pad.set(InputButton.DOWN)
+            pad.set(InputButton.B)
+            return
+        }
         if (z == 5) {
             // Let the bell commit, sidestep its slam and duck the high note.
             if (beat in 31..58) {
                 pad.set(if (p.mark < game.target.x+115) InputButton.RIGHT else InputButton.LEFT)
-                return
-            }
-            if (p.laser.cue == "DUCK" && p.laser.remaining in 1..Laser.LIVE+8) {
-                pad.set(InputButton.DOWN)
                 return
             }
         }
@@ -62,7 +75,11 @@ class AstraliaReplay : PortableGame {
         pad.set(InputButton.R)
         // Clear low attacks without dropping aim.
         if (p.laser.cue == "JUMP" && p.laser.remaining in 1..Laser.LIVE+20 ||
-            z == 2 && beat in 40..88 || z == 5 && beat in 78..100) pad.set(InputButton.A)
+            special == GuardianAttack.FAULT && p.hazard.age in 16..59 ||
+            special == GuardianAttack.SURF && p.hazard.age in 25..68 ||
+            special == GuardianAttack.CHIMES && p.hazard.age in 29..59 ||
+            special == GuardianAttack.AFTERSHOCK && p.hazard.age in 27..64 ||
+            z == 1 && beat in 134..173 || z == 2 && beat in 40..88 || z == 5 && beat in 78..100) pad.set(InputButton.A)
     }
 
     private var side = -1
@@ -100,7 +117,8 @@ class AstraliaReplay : PortableGame {
                 pad.set(InputButton.Z)
                 pad.set(InputButton.START)
             }
-            t == 790 -> pad.set(InputButton.RIGHT)
+            t == 780 || t == 790 -> pad.set(InputButton.L)
+            t == 808 -> pad.set(InputButton.DOWN)
             t == 819 -> pad.set(InputButton.A)
             t == 900 -> pad.set(InputButton.B)
         }
@@ -279,7 +297,7 @@ class AstraliaReplay : PortableGame {
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
                 if (!game.world.accessible(z,game.owned)) failed = true
-                game.body.reset(lair.x+80,lair.y+16)
+                game.body.reset(lair.altarX-27,lair.y+16)
                 game.cameraX = lair.x+160
                 game.cameraY = lair.y+102
             }
@@ -305,8 +323,8 @@ class AstraliaReplay : PortableGame {
 
 // The same controller route works without the booster or an extra jump.
 internal fun Astralia.followLanternRoute(pad: InputState, t: Int) {
-    if (atAltar) {
-        pad.set(InputButton.B)
+    if (nearAltar) {
+        pad.set(InputButton.UP)
         return
     }
     val start = world.cells[world.start]
