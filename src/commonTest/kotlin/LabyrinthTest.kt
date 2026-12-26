@@ -66,7 +66,7 @@ class LabyrinthTest {
     @Test fun theHydraAppearsOnEntryEvenWithUpHeld() {
         val g = Astralia().apply { begin(0x1af142) }
         g.owned = 31
-        g.world.unlock(31)
+        g.world.unlock(Doors.ALL)
         val west = g.world.cells[g.world.lairs[3]]
         g.body.reset(west.x-28,west.y+16)
         g.update(idle)
@@ -80,7 +80,7 @@ class LabyrinthTest {
     }
 
     @Test fun theOverlookHasARunningJumpAndLowRoute() {
-        val map = Atlas().apply { generate(0x1af142); unlock(31) }
+        val map = Atlas().apply { generate(0x1af142); unlock(Doors.ALL) }
         val high = map.cells.first { it.basin == 5 }
         val low = map.cells[high.id-Atlas.COLS]
         val runner = Runner(map).apply { gear = Gear.BOOSTER }

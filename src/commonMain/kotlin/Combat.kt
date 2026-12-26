@@ -13,10 +13,11 @@ internal class Aim {
 
     var planted = false
         private set
-    val locked get() = planted
+    var locked = false
+        private set
 
     // The preview and launch use the same vector. A centered stick leaves
-    // R available for stationary aim. A downward burst needs open air.
+    // R available to strafe. A downward burst needs open air.
     fun pointBurst(input: InputState, grounded: Boolean) {
         val sx = input.leftStickX
         val sy = input.leftStickY
@@ -34,19 +35,27 @@ internal class Aim {
         }
     }
 
-    // R owns the controls before the first shot too. Preserve the last stick
-    // vector at neutral so tapping B never changes the stationary aim.
+    // R freezes facing, leaving the stick free to backpedal. L + R keeps
+    // precision aiming available for stationary shots in any direction.
     fun focus(input: InputState, body: Runner) {
         val held = planted
-        planted = input.isPressed(InputButton.R)
-        if (!planted) return
+        locked = input.isPressed(InputButton.R)
+        planted = locked && input.isPressed(InputButton.L)
+        if (!locked) return
         val sx = input.leftStickX
         val sy = input.leftStickY
         val dx = input.axis(InputButton.LEFT, InputButton.RIGHT)
         val dy = input.axis(InputButton.DOWN, InputButton.UP)
+        if (!planted) {
+            when {
+                abs(sy) >= 250 -> point(body.face*abs(sx),sy)
+                dy != 0 -> { x = body.face*181; y = dy*181 }
+                else -> { x = body.face*256; y = 0 }
+            }
+            return
+        }
         when {
             sx*sx + sy*sy >= 250*250 -> point(sx,sy)
-            input.isPressed(InputButton.L) -> { x = (if (dx == 0) body.face else dx)*181; y = -181 }
             dx != 0 && dy != 0 -> { x = dx*181; y = dy*181 }
             dx != 0 || dy != 0 -> { x = dx*256; y = dy*256 }
             !held -> { x = body.face*181; y = 181 }
@@ -54,6 +63,7 @@ internal class Aim {
     }
 
     fun release() {
+        locked = false
         planted = false
         x = 0
         y = 0
@@ -134,7 +144,7 @@ internal class Bolt {
         py = y * 256
         dx = vx
         dy = vy
-        power = if (item == Relic.PRISM) 2 else 1
+        power = if (item == Relic.PRISM) 3 else 1
         kind = item
         life = flight
     }

@@ -149,7 +149,7 @@ class RebirthTest {
     @Test fun rapidRippleWithFourRocketsFitsBothRenderers() {
         val g = Astralia().apply { begin(0x1af142) }
         g.owned = 31
-        g.world.unlock(31,2)
+        g.world.unlock(Doors.ALL,2)
         g.body.gear = (1 shl Gear.COUNT)-1
         g.selected = Relic.RIPPLE
         val room = g.world.cells.first { it.zone == 3 && it.wisps == 7 && it.links and Way.S == 0 }

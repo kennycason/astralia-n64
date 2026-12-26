@@ -27,7 +27,7 @@ internal class CavernCamera {
         val p = g.body
         val c = g.here
         val limit = if (p.burst > 0) 10 else 6
-        val ahead = if (g.aim.locked || !p.grounded) 0 else (p.vx/16).coerceIn(-35,35)
+        val ahead = if (g.aim.planted || !p.grounded) 0 else (p.vx/16).coerceIn(-35,35)
         lead += (ahead-lead).coerceIn(-2,2)
         val wantedX = when {
             g.hydraBattle -> p.x+((g.fight.x-p.x)*3/4).coerceIn(-103,103)
@@ -75,6 +75,7 @@ internal class CavernWindow {
     private var col = 0
     private var row = 0
     private var visible = 0
+    private var lensX = 0
     private var originX = 0
     private var originY = 0
 
@@ -82,7 +83,10 @@ internal class CavernWindow {
     // there and keep every GL translation local, even at the atlas edges.
     // The parallax offset cancels on all instances except the sky itself.
     fun beginScene(r: RenderContext, cx: Int, cy: Int, zone: Int) {
-        val pan = 51-abs((cx and 1023)-512)/5
+        // A distant moon should keep drifting west as we run east, even
+        // across the old 512px turnarounds. Keep the atlas edges in view.
+        val pan = (cx-Atlas.WIDTH/2)/144
+        lensX = cx
         originX = cx-pan
         originY = cy
         r.drawWorld3D(WorldArt.SKY+zone,pan,0,300,512,0,500)
@@ -90,6 +94,17 @@ internal class CavernWindow {
 
     fun mesh(r: RenderContext, id: Int, x: Int, y: Int, z: Int, yaw: Int = 0, pitch: Int = 0, scale: Int = 1000) {
         r.drawMesh3D(id,x-originX,y-originY,z,yaw,pitch,scale)
+    }
+
+    // At depth zero the 300-unit camera projects one pixel per world unit.
+    // Recess an object for occlusion while keeping its attachment on that
+    // plane. Correct the camera-relative translation as well as the size.
+    private fun offset(n: Int, depth: Int) = (n*depth+150*n.compareTo(0))/300
+
+    fun anchored(r: RenderContext, id: Int, x: Int, y: Int, depth: Int, scale: Int = 1000,
+                 yaw: Int = 0, pitch: Int = 0) {
+        mesh(r,id,x+offset(x-lensX,depth),y+offset(y-originY,depth),
+            -depth,yaw,pitch,scale+offset(scale,depth))
     }
 
     fun update(world: Atlas, here: Chunk, cx: Int, cy: Int) {
@@ -152,5 +167,5 @@ internal class CavernWindow {
     }
 }
 
-private val rockColors = intArrayOf(0xff603565.toInt(),0xff715232.toInt(),0xff364479.toInt(),
+internal val rockColors = intArrayOf(0xff603565.toInt(),0xff715232.toInt(),0xff364479.toInt(),
     0xff753950.toInt(),0xff515b31.toInt(),0xff77452f.toInt())

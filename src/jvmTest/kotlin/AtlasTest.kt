@@ -14,7 +14,7 @@ class AtlasTest {
         val random = kotlin.random.Random(180)
         for (seed in listOf(1, 43, 873, 4019, 9999)) {
             a.generate(seed)
-            for (keys in intArrayOf(0, 1, 7, 31)) {
+            for (keys in intArrayOf(0, 1, 1 or Doors.TIDE or Doors.STAG, Doors.ALL)) {
                 a.unlock(keys)
                 for (c in a.cells) if (a.accessible(c.zone,keys)) {
                     body.reset(if (c.kind == Place.CHIMNEY || c.exits and Way.S != 0) c.x+160 else c.x+80,c.y+16)
@@ -65,7 +65,7 @@ class AtlasTest {
         var spires = 0
         for (seed in 1..16) {
             a.generate(seed)
-            a.unlock(31)
+            a.unlock(Doors.ALL)
             for (c in a.cells) {
                 if (c.zone < 0 || c.lair >= 0 || c.exits and Way.N != 0) continue
                 val rocks = c.blocks.take(c.count).filter { it.shape == WorldArt.ROCK }
@@ -87,7 +87,7 @@ class AtlasTest {
                             val gap = if (sign > 0) it.left-player.x else player.x-it.right
                             it.top > player.y && gap in 0..30
                         }
-                        player.step(sign,false,tunnel && t==47,jump,true,false)
+                        player.step(sign,false,tunnel && t==47,jump || tunnel && t==47,true,false)
                         if ((player.x-x)*sign >= distance) break
                     }
                     check((player.x-x)*sign >= distance && player.y >= c.y+16) {
@@ -108,7 +108,7 @@ class AtlasTest {
             .map { listOf(it.left-c.x,it.bottom-c.y,it.width,it.height) }
         for (seed in listOf(0,1,0x1af142,0x154fed,Atlas.MAX_SEED)) {
             a.generate(seed)
-            a.unlock(31)
+            a.unlock(Doors.ALL)
             val rooms = a.cells.filter { it.zone >= 0 && it.lair < 0 }
             val before = rooms.map(::interior)
             // Count only distinct collision layouts, ignoring scenery, exits
@@ -124,9 +124,32 @@ class AtlasTest {
                 c.chart = false
                 c.shard = false
             }
-            a.unlock(31)
+            a.unlock(Doors.ALL)
             for ((i,c) in rooms.withIndex()) {
                 check(before[i] == interior(c)) { "Terrain shifted in seed $seed, cell ${c.id}" }
+            }
+        }
+    }
+
+    @Test fun closedShaftSidesAlwaysHaveStoneOrALandingAtTheJoin() {
+        val a = Atlas()
+        for (seed in listOf(0,1,0x1af142,0x154fed,Atlas.MAX_SEED)) {
+            a.generate(seed)
+            for (keys in listOf(0,Doors.ALL)) {
+                a.unlock(keys,if (keys == 0) 0 else 2)
+                for (c in a.cells) {
+                    if (c.lair >= 0 || c.kind == Place.CHIMNEY || c.exits and Way.S == 0) continue
+                    val blocks = c.blocks.take(c.count)
+                    for (side in listOf(Way.W,Way.E)) {
+                        if (c.exits and side != 0) continue
+                        val edge = c.x+if (side == Way.W) 0 else 304
+                        val wall = blocks.single { it.shape == WorldArt.WALL && it.left == edge }
+                        check(wall.top == c.y+240)
+                        check(wall.bottom == c.y || blocks.any {
+                            it.bottom == c.y && it.top == wall.bottom && it.left <= edge && it.right >= edge+16
+                        }) { "Gap at seed $seed, cell ${c.id}, side $side" }
+                    }
+                }
             }
         }
     }
@@ -188,6 +211,14 @@ class AtlasTest {
             check(atlas.cells.count { it.trail == Trail.SPUR } >= 48)
             patrols.fill(0)
             for (c in atlas.cells) {
+                if (c.ramp) {
+                    check(!c.enemy && c.wisps == 0 && !c.shrine && c.item == 0 && !c.cache && c.door < 0)
+                    check(!c.feature && !c.secret && c.shortcutWalls == 0 && c.links and Way.S == 0)
+                    if (c.links and Way.E != 0)
+                        check(c.rampRise(c.x+320) == atlas.cells[c.id+1].rampRise(c.x+320))
+                    if (c.links and Way.W != 0)
+                        check(c.rampRise(c.x) == atlas.cells[c.id-1].rampRise(c.x))
+                }
                 if (c.wisps != 0) {
                     check(c.zone >= 0 && !c.secret && !c.feature && !c.underpass)
                     check(c.medium == null && c.lair < 0 && c.door < 0 && c.wingGate == 0)
@@ -294,8 +325,10 @@ class AtlasTest {
             val size = atlas.cells.count { it.zone >= 0 }
             small = minOf(small, size)
             large = maxOf(large, size)
-            for (keys in intArrayOf(0,1,3,5,7,11,15,21,23,31)) {
-                val jumps = (i+keys)%3
+            for (route in intArrayOf(0,1,3,5,7,11,15,21,23,31)) {
+                val keys = (route and (Relic.PLUME or Doors.BOTH)) or
+                    (if (route and 2 != 0) Doors.TIDE else 0) or (if (route and 4 != 0) Doors.STAG else 0)
+                val jumps = (i+route)%3
                 atlas.unlock(keys,airJumps=jumps)
                 var n = 1
                 var j = 0
@@ -308,7 +341,7 @@ class AtlasTest {
                     check(c.zone >= 0)
                     // Assume the booster and Echo for doors. Rotate the
                     // wing count to check both forks before and after flight.
-                    if (c.door >= 0 && Doors.open(c.lock,keys,Gear.BOOSTER or Gear.ECHO) && !seen[c.door]) {
+                    if (c.door >= 0 && Doors.open(c.lock,keys,Gear.BOOSTER) && !seen[c.door]) {
                         queue[n++] = c.door
                         seen[c.door] = true
                     }
@@ -342,14 +375,14 @@ class AtlasTest {
                     val allowed = when (c.zone) {
                         0 -> true
                         1, 2 -> keys > 0
-                        4 -> keys and 2 != 0
-                        5 -> keys and 4 != 0
-                        3 -> keys == 31
+                        4 -> route and 2 != 0
+                        5 -> route and 4 != 0
+                        3 -> route == 31
                         else -> false
                     }
                     val aboveHatch = c.id == atlas.junction+Atlas.COLS || c.id == atlas.junction+2*Atlas.COLS
                     val reachable = allowed && (!aboveHatch || keys and Relic.PLUME != 0) &&
-                        (!c.vault || Doors.open(Doors.inner[c.zone],keys,Gear.BOOSTER or Gear.ECHO)) &&
+                        (!c.vault || Doors.open(Doors.inner[c.zone],keys,Gear.BOOSTER)) &&
                         (!c.guarded || atlas.cells[c.id-Atlas.COLS].wingGate <= jumps)
                     check(seen[c.id] == reachable) { "seed $seed, keys $keys, cell ${c.id}" }
                 }

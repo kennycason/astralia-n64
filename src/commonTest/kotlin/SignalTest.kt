@@ -165,8 +165,9 @@ class SignalTest {
         assertTrue(g.gear and Gear.ECHO != 0)
         assertEquals(Relic.ECHO,g.selected)
         g.owned = Relic.PRISM or Relic.ORBIT
-        for (expected in intArrayOf(Relic.PRISM,Relic.ORBIT,Relic.ECHO)) {
-            p.set(InputButton.C_LEFT)
+        for ((button,expected) in listOf(InputButton.C_LEFT to Relic.PRISM,InputButton.C_RIGHT to Relic.ORBIT,
+            InputButton.C_UP to Relic.ECHO)) {
+            p.set(button)
             g.update(p)
             p.reset()
             g.update(p)
@@ -206,7 +207,7 @@ class SignalTest {
             room.count = 0
             room.enemy = false
             room.wisps = 0
-            room.ramp = false
+            room.contour = Contour.FLAT
         }
     }
 
@@ -222,7 +223,7 @@ class SignalTest {
             bolt.advance(g)
             assertEquals(0,bolt.life)
             assertEquals(c.centerX+9*ticks,bolt.x)
-            assertEquals(if (kind == Relic.PRISM) 2 else 1,bolt.power)
+            assertEquals(if (kind == Relic.PRISM) 3 else 1,bolt.power)
         }
     }
 
@@ -237,7 +238,7 @@ class SignalTest {
         repeat(42) { g.update(fire) }
         g.selected = Relic.ORBIT
         repeat(49) { g.update(fire) }
-        assertEquals(6,g.shots.count { it.kind == Relic.ECHO && it.life > 0 })
+        assertEquals(3,g.shots.count { it.kind == Relic.ECHO && it.life > 0 })
         assertEquals(15,g.shots.count { it.kind == Relic.ORBIT && it.life > 0 })
     }
 
@@ -266,7 +267,7 @@ class SignalTest {
             assertEquals(0,gap.exits and Way.E)
         }
         assertEquals(0,g.world.cells[gap.id+1].exits and Way.W)
-        g.world.unlock(31)
+        g.world.unlock(Doors.ALL)
         assertEquals(Way.E,gap.cracks and Way.E)
     }
 
@@ -303,7 +304,7 @@ class SignalTest {
         assertEquals(0,r.droppedCommandCount)
         g.begin(0x1af142)
         g.pausePage = PausePage.SETTINGS
-        g.world.unlock(31)
+        g.world.unlock(Doors.ALL)
         for (c in g.world.cells) c.seen = true
         for (confirm in listOf(false,true)) {
             g.confirming = confirm

@@ -72,7 +72,7 @@ class CavernTest {
     @Test fun slideIsLearnedAndWorksFromAStoppedGateOnBothSides() {
         val g = Astralia()
         g.begin(1)
-        val gate = g.world.cells.first { it.zone >= 0 && it.underpass && it.variant == 4 }
+        val gate = g.world.cells.first { it.zone >= 0 && it.underpass && it.variant == 4 && it.trail != Trail.REFUGE }
         for (direction in listOf(-1,1)) {
             val p = pad(if (direction == 1) InputButton.RIGHT else InputButton.LEFT)
             for (learned in listOf(false,true)) {
@@ -82,8 +82,10 @@ class CavernTest {
                 repeat(60) { g.update(p) }
                 assertEquals(39,(gate.centerX-g.body.x)*direction)
                 p.set(InputButton.DOWN)
+                p.set(InputButton.A,learned)
                 g.update(p)
                 assertEquals(learned,g.body.slide > 0)
+                p.set(InputButton.A,false)
                 p.set(InputButton.DOWN,false)
                 repeat(42) { g.update(p) }
                 assertEquals(learned,(g.body.x-gate.centerX)*direction > 45)
@@ -99,13 +101,14 @@ class CavernTest {
         repeat(15) { g.update(run) }
         val x = g.body.x
         run.set(InputButton.R)
+        run.set(InputButton.L)
         repeat(12) { g.update(run) }
         assertEquals(x,g.body.x)
         assertEquals(0,g.body.vx)
         assertEquals(256,g.aim.x)
         assertEquals(0,g.aim.y)
         assertTrue(g.shots.all { it.life == 0 })
-        val aim = pad(InputButton.R)
+        val aim = pad(InputButton.R,InputButton.L)
         aim.setLeftStick(-600,800)
         g.update(aim)
         aim.setLeftStick(0,0)
@@ -186,6 +189,10 @@ class CavernTest {
         }
         assertTrue(h.exposed)
         assertEquals(Hydra.CORE,h.partAt(f,f.x,f.y,4,4))
+        repeat(Patterns.PHASE_BREAK) {
+            g.update(idle)
+            assertTrue(f.petals.none { it.life > 0 })
+        }
         repeat(50) { g.update(idle) }
         assertTrue(f.petals.any { it.life > 0 })
         assertTrue(h.flash.all { it == 0 })
@@ -196,7 +203,7 @@ class CavernTest {
     @Test fun weatherAndStoneFitBothRenderersAtCorners() {
         val g = Astralia()
         g.begin(0x1af142)
-        g.world.unlock(31)
+        g.world.unlock(Doors.ALL)
         val r = RenderContext(512)
         for (c in g.world.cells) if (c.zone >= 0) {
             g.body.reset(c.centerX,c.y+16)

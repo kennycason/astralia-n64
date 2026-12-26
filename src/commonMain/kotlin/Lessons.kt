@@ -6,7 +6,7 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     SPEED("FULL SPEED   TAP DOWN TO STORE A BURST"),
     BURST("BURST READY   DIRECTION + R","BURST READY   DIRECTION + E"),
     WALL("WALL JUMP   AWAY + A","WALL JUMP   AWAY + SPACE"),
-    DROP("DOWN + A   DROP","DOWN + SPACE   DROP"),
+    DROP("HOLD DOWN + A TO KEEP DROPPING","HOLD DOWN + SPACE TO KEEP DROPPING"),
     CLIMB("CLIMB   JUMP THROUGH THE STEPS"),
     OVERLOOK("HOLD RUN AND JUMP ACROSS THE GAP"),
     BASIN("CLIMB THE SIDE LEDGES TO GO BACK UP"),
@@ -20,7 +20,6 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     TOWER("LANTERN   CLIMB THE EAST TOWER"),
     WEST("LANTERN   WEST TO THE STEPS"),
     ROOF("LANTERN   EAST ACROSS THE ROOFTOPS"),
-    SIGNAL("ECHO ABOVE   CLIMB SIGNAL SHAFT"),
     TURN("CLIMB HERE   THEN HEAD WEST"),
     RELAY("SPEED BOOSTER   WEST TO DUSK RELAY"),
     FORK("CLIMB TO THE OBSERVATORY AND TOWER"),
@@ -47,7 +46,7 @@ internal class Lessons {
     fun update(g: Astralia) {
         val c = g.here
         val next = when {
-            g.inBattle || g.jumpNotice > 0 || g.timer > 0 || g.nearDoor -> null
+            g.inBattle || g.pickupTicks > 0 || g.timer > 0 || g.nearDoor -> null
             g.target.boss -> null
             c.switchX != 0 || c.links != c.exits || c.underpass && !g.body.hasSlide -> null
             g.body.bank > 0 -> Lesson.BURST
@@ -59,7 +58,6 @@ internal class Lessons {
             c.id == g.world.ascent -> Lesson.TURN
             c.id == g.world.ascent+Atlas.COLS && !g.body.hasBooster -> Lesson.RELAY
             c.id == g.world.junction-Atlas.COLS -> Lesson.FORK
-            c.id == g.world.junction && g.gear and Gear.ECHO == 0 -> Lesson.SIGNAL
             c.room == 0 && g.owned and Relic.PLUME == 0 -> when {
                 c.id == g.world.junction+3 -> Lesson.TOWER
                 c.id == g.world.junction+3+Atlas.COLS -> Lesson.WEST
@@ -95,12 +93,15 @@ internal fun Astralia.drawMoves(r: RenderContext) {
     val keys = keyboardHints
     r.center("MOVEMENT",40,MINT,2)
     r.center(if (keys) "HOLD SHIFT TO RUN   SPACE TO JUMP" else "HOLD Z TO RUN   A TO JUMP",70,PALE)
-    r.center("JUMP THROUGH STRIPED LEDGES",89,PALE)
+    r.center("STRIPED LEDGES   HOLD TO KEEP DROPPING",89,PALE)
     r.center(if (keys) "DOWN + SPACE TO DROP" else "DOWN + A TO DROP",103,GOLD)
     r.center("WALL JUMP   ALWAYS AVAILABLE",120,MINT)
     r.center("TOUCH A WALL AND RELEASE JUMP",133,PALE)
     r.center("PRESS AWAY AND JUMP AGAIN",146,GOLD)
-    r.center("UP AT A DOOR TO ENTER",163,PALE)
-    r.center("SELECT GEAR TO REVIEW ITS MOVES",183,VIOLET)
+    r.center(if (keys) "E STRAFE   Q + E AIM IN PLACE" else "R STRAFE   L + R AIM IN PLACE",163,PALE)
+    r.center(if (body.hasSlide) {
+        if (keys) "DOWN + SPACE ON SOLID GROUND TO SLIDE" else "DOWN + A ON SOLID GROUND TO SLIDE"
+    } else "LEARN SLIDE IN STAR OBSERVATORY",178,GOLD)
+    r.center("UP AT A DOOR TO ENTER",193,PALE)
     r.center(if (keys) "RELEASE SHIFT FOR INVENTORY" else "RELEASE Z FOR INVENTORY",218,MINT)
 }

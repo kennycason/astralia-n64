@@ -19,14 +19,14 @@ private const val RED = 0xff408f
 
 fun main(args: Array<String>) {
     val room = N64World()
-    room.mesh(Art.LOTUS) { lotus() }
+    val garden = args[2] == "garden"
+    room.mesh(Art.LOTUS) { lotus(garden=garden) }
     room.mesh(Art.ROOT) { arch(AQUA) }
     room.mesh(Art.MOTH) { moth(1) }
     room.mesh(Art.FLAP) { moth(-1) }
     room.mesh(Art.PLUME) { gem(GOLD, 8, 14) }
     room.mesh(Art.PRISM) { gem(AQUA, 10, 14) }
     room.mesh(Art.ORBIT) { gem(RED, 10, 14) }
-    val garden = args[2] == "garden"
     if (garden) {
         val pilot = N64Glb(File(args[1]), unitsPerMeter = 1.0)
         println(pilot.report())
@@ -66,12 +66,8 @@ fun main(args: Array<String>) {
         room.mesh(WorldArt.GATEHOUSE) { gatehouse() }
         room.mesh(WorldArt.FLOOR) { ledge(320, false) }
         room.mesh(WorldArt.BRIDGE) { ledge(320, true) }
-        room.mesh(WorldArt.WALL) {
-            box(0,0,-9,16,224,2,SLATE)
-            panel(1,0,3,224,4,STEEL)
-            panel(13,0,15,224,4,STEEL)
-            for (y in 16..214 step 32) panel(6,y,10,y+6,6,0xa48ddc)
-        }
+        room.mesh(WorldArt.WALL) { cliff(224) }
+        room.mesh(WorldArt.SHAFT_WALL) { cliff(240) }
         room.mesh(WorldArt.STEP) { ledge(128, true) }
         room.mesh(WorldArt.TUNNEL) {
             box(0,0,-8,64,48,2,SLATE)
@@ -82,7 +78,14 @@ fun main(args: Array<String>) {
         room.mesh(WorldArt.SHELF) { ledge(96,true) }
         room.mesh(WorldArt.CRAG) { rock(128,64,true) }
         room.mesh(WorldArt.ROCK) { rock(64,48,false) }
-        room.mesh(WorldArt.CAVE) { grotto() }
+        room.mesh(WorldArt.CAVE) { grotto(false) }
+        room.mesh(WorldArt.MOUTH) { grotto(true) }
+        room.mesh(WorldArt.GROTTO_WEST) { cavern(-1) }
+        room.mesh(WorldArt.GROTTO_INNER) { cavern(0) }
+        room.mesh(WorldArt.GROTTO_EAST) { cavern(1) }
+        room.mesh(WorldArt.COAST) { coast() }
+        room.mesh(WorldArt.LANCET) { lancet(false) }
+        room.mesh(WorldArt.TRACERY) { lancet(true) }
         room.mesh(WorldArt.GEAR) { cog() }
         room.mesh(WorldArt.WORKS) { engineHouse() }
         room.mesh(WorldArt.FRONDS) { fronds() }
@@ -90,6 +93,7 @@ fun main(args: Array<String>) {
         for (z in 0 until Atlas.ZONES) {
             room.mesh(WorldArt.SKY+z) { horizon(z) }
             if (z > 0) room.mesh(WorldArt.GROWTH+z) { flora(z) }
+            room.mesh(WorldArt.SPROUT+z) { if (z == 0) lotus(single=true) else flora(z,true) }
             room.mesh(WorldArt.GUARDIAN+z) { guardian(z) }
             if (z > 0) room.mesh(WorldArt.CREATURE+z-1) { creature(z) }
         }
@@ -240,12 +244,13 @@ private fun Mesh.moth(flap: Int) {
     eye(0,0,2,GOLD)
 }
 
-private fun Mesh.lotus() {
+private fun Mesh.lotus(single: Boolean = false, garden: Boolean = false) {
     // Dark silhouettes anchor the luminous petals behind the playable plane.
-    for (i in -3..3) {
+    val spread = if (single) 0 else 3
+    for (i in -spread..spread) {
         val x = i*43
-        val y = 35+abs(i)*24
-        panel(x-4,-12,x+4,y,-10,0x331952)
+        val y = if (single) 57 else 35+abs(i)*24
+        panel(x-4,-12,x+4,y,if (garden) -10 else 0,0x331952)
         quad(0x4b2769,Point(x,y-15,0),Point(x-21,y+16,0),Point(x,y+50,0),Point(x+21,y+16,0))
         for (s in listOf(-1,1)) {
             triangle(0x752962,Point(x,y-11,2),Point(x+s*36,y+34,2),Point(x+s*7,y+19,2))
@@ -305,7 +310,10 @@ private fun Mesh.horizon(z: Int) {
     }
     val x = if (z%2 == 0) 126 else -131
     val y = 96
-    if (z == 3) {
+    if (z == 1) {
+        storm()
+        return
+    } else if (z == 3) {
         ossuary()
         return
     } else if (z == 4) {
@@ -426,8 +434,9 @@ private fun Mesh.skull(x: Int, y: Int, z: Int, scale: Int) {
     triangle(dark,p(0,-6,5),p(-3,-12,5),p(3,-12,5))
 }
 
-private fun Mesh.bones() {
-    for (i in -2..2) {
+private fun Mesh.bones(single: Boolean) {
+    val spread = if (single) 0 else 2
+    for (i in -spread..spread) {
         val x = i*73
         val h = 36+(i+2)*47%68
         if (i%2 == 0) {
@@ -447,12 +456,13 @@ private fun Mesh.bones() {
     }
 }
 
-private fun Mesh.flora(z: Int) {
-    if (z == 3) return bones()
-    for (i in -3..3) {
+private fun Mesh.flora(z: Int, single: Boolean = false) {
+    if (z == 3) return bones(single)
+    val spread = if (single) 0 else 3
+    for (i in -spread..spread) {
         val x = 45*i
-        val h = 28 + (i+3)*109%113
-        val tilt = (i%2)*12
+        val h = if (single) 77 else 28 + (i+3)*109%113
+        val tilt = if (single) 11 else (i%2)*12
         when (z) {
             1 -> { // Kelp spires and suspended air bubbles.
                 quad(0x164e65,Point(x-6,0,0),Point(x+6,0,0),Point(x+tilt+8,h,0),Point(x+tilt-7,h,0))
@@ -591,6 +601,26 @@ private fun Mesh.creature(z: Int) {
     eye(0,0,3,hue[z])
 }
 
+// Keep the boundaries on the player plane all the way to the next
+// block. The zigzag seam breaks up long uninterrupted shaft walls.
+private fun Mesh.cliff(h: Int) {
+    var a = Point(7,0,0)
+    for (i in 0..5) {
+        val lo = i*h/6
+        val hi = (i+1)*h/6
+        val b = Point(if (i == 5) 7 else if (i%2 == 0) 13 else 4,hi,0)
+        val l = Point(0,lo,0)
+        val r = Point(16,lo,0)
+        val u = Point(0,hi,0)
+        val v = Point(16,hi,0)
+        triangle(0x302444,l,a,b)
+        triangle(if (i%2 == 0) 0x695689 else 0x433963,l,b,u)
+        triangle(0x211936,a,r,v)
+        triangle(if (i%2 == 0) 0x44305d else 0x635080,a,v,b)
+        a = b
+    }
+}
+
 private fun Mesh.rock(w: Int, h: Int, roof: Boolean) {
     panel(0,0,w,h,0,0x211936)
     for (i in 0 until w/16) {
@@ -602,15 +632,68 @@ private fun Mesh.rock(w: Int, h: Int, roof: Boolean) {
     if (roof) panel(0,0,w,3,9,0x91749c) else panel(0,h-3,w,h,9,0xffb56d)
 }
 
-private fun Mesh.grotto() {
-    // Twin layers of mineral teeth behind the collision plane.
-    for (i in 0..8) {
-        val x = i*44-176
-        val h = 29+(i*91)%112
-        triangle(0x19152f,Point(x-56,282,-10),Point(x+32,282,-10),Point(x+8,227-h,-10))
-        triangle(0x2d234c,Point(x-39,273,-2),Point(x+5,264,-2),Point(x+8,227-h,-2))
-        triangle(0x191532,Point(x-65,-54,0),Point(x-8,h,0),Point(x+64,-54,0))
-        panel(x+7,203-h,x+10,209-h,8,0x7769a5)
+// Cut a ragged opening at the outside end of each cave. The continuous
+// blue seam at the back of the chamber is lit by falling water.
+private fun Mesh.cavern(open: Int) {
+    val left = if (open == -1) 0 else -160
+    val right = if (open == 1) 0 else 160
+    val rim = intArrayOf(146,110,82,59,26,14,27,39,74,108,146)
+    for (i in 0..9) {
+        val y = i*24
+        val c = when (i) {
+            0,1 -> 0x122039
+            2,3 -> 0x245577
+            4 -> 0x21476d
+            5 -> 0x20395b
+            6 -> 0x18284b
+            else -> 0x151936
+        }
+        panel(left,y,right,y+24,0,c)
+        if (open != 0) {
+            quad(c,Point(0,y,0),Point(0,y+24,0),Point(open*rim[i+1],y+24,0),Point(open*rim[i],y,0))
+        }
+    }
+    val spans = (right-left)/40
+    for (i in 0 until spans) {
+        val x = left+i*40
+        val h = 82+(i*47+open*13)%59
+        triangle(0x193552,Point(x,32,1),Point(x+26,h,1),Point(x+40,32,1))
+        triangle(0x16203b,Point(x,240,1),Point(x+32,112+i*29%74,1),Point(x+40,240,1))
+        if (i%3 == 1) {
+            panel(x+6,58,x+16,170,2,0x316f8b)
+            panel(x+7,58,x+9,167,3,0x59a7ac)
+            panel(x+21,56,x+23,175,2,0x4386a0)
+            panel(x+2,58,x+27,61,4,0x78b4c1)
+            triangle(0x141b35,Point(x-10,203,5),Point(x+34,185,5),Point(x+2,151,5))
+        }
+        val top = 58+i*17%26
+        triangle(0x10182f,Point(x,0,5),Point(x+29,top,5),Point(x+42,0,5))
+        panel(x+4,52,x+16+i*7%19,54,6,0x4583a4)
+    }
+    if (open != 0) {
+        // Taper the ceiling and the sill back toward the open sky.
+        triangle(0x14142d,Point(0,120,7),Point(open*140,240,7),Point(0,240,7))
+        triangle(0x182643,Point(0,104,7),Point(open*148,0,7),Point(0,0,7))
+        triangle(0x254066,Point(0,117,8),Point(open*39,161,8),Point(open*22,105,8))
+    }
+}
+
+// The lip hangs directly from the roof. Open up the center of a cave
+// mouth to frame the landscape behind it.
+private fun Mesh.grotto(mouth: Boolean) {
+    for (i in 0..9) {
+        val x = -160+i*32
+        val center = minOf(i,9-i)
+        val length = if (mouth) 94-center*21 else 38+(i*47)%48
+        val tip = x+6+(17*i)%20
+        val y = -length
+        triangle(0x312445,Point(x,0,0),Point(x+32,0,0),Point(tip,y,0))
+        triangle(0x473050,Point(x,0,1),Point(tip,y,1),Point(tip-4,y/2,1))
+        if (center >= 3 && mouth) continue
+        val lip = y*2/3
+        quad(0x19152f,Point(x,0,2),Point(x+32,0,2),Point(x+32,lip+14,2),Point(x,lip,2))
+        triangle(0x21182f,Point(x+3,lip+4,3),Point(x+16,lip+12,3),Point(x+10,lip-16,3))
+        if (i%3 == 0) panel(tip-2,y+7,tip+1,y+11,4,0x878bbf)
     }
 }
 
@@ -729,21 +812,127 @@ private fun Mesh.gatehouse() {
     quad(0xffe9aa,Point(0,115,16),Point(2,104,16),Point(0,93,16),Point(-2,104,16))
 }
 
+// A pearly moon behind long, torn storm clouds. The nearer basalt and
+// surf travel on a separate, repeating strip below this sky.
+private fun Mesh.storm() {
+    disk(-114,92,-411,128,0x295976)
+    disk(-114,92,-407,110,0x47929e)
+    disk(-114,92,-403,96,0x9bdee1)
+    for (i in 0..18) {
+        val x = i*157%930-520
+        val y = 28+i*43%206
+        val c = if (i%3 == 0) 0x203452 else 0x285373
+        val w = 78+i*41%148
+        quad(c,Point(x,y,-370),Point(x+w,y+3,-370),Point(x+w/2,y+19,-370),Point(x+22,y+12,-370))
+        panel(x+28,y-5,x+w/2,y-2,-369,0x548399)
+    }
+    for (i in -6..6) {
+        val x = i*78
+        val h = 14+(i+7)*43%95
+        triangle(0x153450,Point(x-115,-112,-274),Point(x,h,-274),Point(x+62,-112,-274))
+        triangle(0x275471,Point(x-108,-111,-272),Point(x,h,-272),Point(x-33,-50,-272))
+        panel(x-27,-82,x+47,-78,-270,0x4b99a6)
+    }
+}
+
+private fun Mesh.coast() {
+    panel(-240,-100,240,12,0,0x13283e)
+    panel(-240,10,240,13,1,0x478995)
+    for (i in 0..26) {
+        val x = i*71%446-230
+        val y = 7-i*17%71
+        panel(x,y,x+7+i*7%17,y+1,2,if (i%3 == 0) 0x68bfbe else 0x2d566d)
+    }
+    for (i in 0..12) {
+        val x = i*37-238
+        val h = 12+abs(i-6)*10+(i*19)%32
+        val w = 14+i*11%22
+        val a = maxOf(-240,x-w)
+        val b = minOf(240,x+w)
+        quad(0x132136,Point(a,-18,3),Point(x,h,3),Point(b-6,h-14,3),Point(b,-18,3))
+        triangle(0x255264,Point(a,-18,4),Point(x,h,4),Point(x+5,h-26,4))
+        triangle(0x497383,Point(x,h,5),Point(x+4,h-21,5),Point(b-6,h-14,5))
+        panel(a,-18,b,-16,6,0x32637c)
+    }
+    // A crooked signal mast on an outcrop with broken guy wires.
+    panel(-135,50,-130,132,7,0x11162b)
+    panel(-144,107,-121,111,8,0x32324c)
+    triangle(0x131628,Point(-133,120,8),Point(-164,69,8),Point(-162,69,8))
+    triangle(0x131628,Point(-131,124,8),Point(-98,49,8),Point(-96,49,8))
+    panel(-135,131,-130,136,9,0xff9870)
+    panel(-134,133,-131,136,10,0xffedba)
+}
+
 private fun Mesh.city() {
+    panel(-240,-88,240,9,0,0x181329)
     for (i in -4..4) {
-        val x = i*41
-        val h = 43+((i+5)*71%88)
-        panel(x-17,-32,x+17,h-7,0,0x211938)
-        panel(x-19,h-7,x+19,h,0,0x503574)
-        triangle(0x49315b,Point(x-17,h,0),Point(x,h+26,0),Point(x+17,h,0))
-        panel(x-1,h+25,x+1,h+34,0,0xefa1ff)
-        for (y in 19 until h-16 step 21) {
-            panel(x-9,y,x-5,y+7,14,0x86539f)
-            panel(x+3,y,x+7,y+7,14,if ((i+y)%3 == 0) 0xf4abbe else 0x67669e)
+        val x = i*53
+        val h = 25+(i+5)*71%78
+        val peak = h+30+(i+4)*17%51
+        panel(x-19,-42,x+19,h,1,0x281a3b)
+        panel(x-19,-42,x-14,h,2,0x523152)
+        panel(x-23,h-4,x+23,h+1,3,0x89506c)
+        triangle(0x231735,Point(x-24,h,2),Point(x,peak,2),Point(x+24,h,2))
+        triangle(0x66375c,Point(x-24,h,3),Point(x,peak,3),Point(x-10,h,3))
+        panel(x-1,peak-3,x+1,peak+12,4,0xbb7592)
+        if (i%2 == 0) triangle(0xe24e76,Point(x,peak+10,5),Point(x+20,peak+15,5),Point(x,peak+3,5))
+        for (j in -1..1) {
+            val u = x+10*j
+            panel(u-2,h-24,u+2,h-11,5,if ((i+j)%3 == 0) 0xffbc83 else 0x855879)
+        }
+        if (i < 4) {
+            panel(x+19,12,x+34,19,3,0x241a37)
+            triangle(0x241a37,Point(x+19,0,3),Point(x+19,12,3),Point(x+32,12,3))
         }
     }
-    panel(-190,30,190,35,24,0x110f29)
-    panel(-190,35,190,37,24,0x785792)
+}
+
+// A tall lancet of stained glass with a six-petal rose, framed by
+// pointed arches. The open bays on both sides reveal the moving skyline.
+private fun Mesh.lancet(hanging: Boolean) {
+    val bottom = if (hanging) 130 else 0
+    for (s in listOf(-1,1)) {
+        val x = s*117
+        panel(x-12,bottom,x+12,240,0,0x1c132e)
+        panel(x-8,bottom,x-3,226,1,0x422344)
+        panel(x+6,bottom,x+8,225,1,0x6d3657)
+        for (y in listOf(17,32,154,166)) if (y >= bottom) panel(x-17,y,x+17,y+6,2,0x513052)
+        if (hanging) {
+            triangle(0x492446,Point(x-12,bottom,3),Point(x+12,bottom,3),Point(x,104,3))
+            panel(x-2,104,x+2,111,4,0xffb672)
+        }
+        quad(0x1b132c,Point(x,148,3),Point(x,240,3),Point(0,240,3),Point(57*s,216,3))
+        quad(0x784461,Point(x,149,4),Point(x,153,4),Point(57*s,220,4),Point(57*s,216,4))
+        quad(0x784461,Point(57*s,216,4),Point(57*s,220,4),Point(0,240,4),Point(0,236,4))
+        triangle(0x25142d,Point(x,164,4),Point(x,240,4),Point(160*s,240,4))
+        panel(s*88-1,104,s*88+1,196,5,0x70465d)
+        panel(s*88-6,103,s*88+6,106,6,0x865563)
+        triangle(0xff9861,Point(s*88-3,106,7),Point(s*88,118,7),Point(s*88+4,106,7))
+    }
+    if (hanging) {
+        panel(-3,173,3,240,2,0x684462)
+        triangle(0x85527b,Point(-8,125,2),Point(8,125,2),Point(0,100,2))
+    } else {
+        panel(-44,0,44,156,1,0x19112b)
+        triangle(0x19112b,Point(-44,156,1),Point(0,213,1),Point(44,156,1))
+    }
+    if (!hanging) for (i in -2..2) {
+        val x = i*15
+        val y = 118-abs(i)*10
+        val tint = if (i%2 == 0) 0x523072 else 0x84335c
+        panel(x-6,24,x+6,y,2,tint)
+        triangle(tint,Point(x-6,y,2),Point(x,y+16,2),Point(x+6,y,2))
+        panel(x-3,47,x-1,y-9,3,0xb45577)
+    }
+    disk(0,155,3,35,0xa66873)
+    disk(0,155,4,32,0x261332)
+    for (i in 0..5) {
+        fun petal(t: Double, radius: Int) = Point((radius*cos((i+t)*PI/3)).roundToInt(),
+            155+(radius*sin((i+t)*PI/3)).roundToInt(),5)
+        quad(if (i%2 == 0) 0xf36d80 else 0x906ccb,
+            petal(0.0,5),petal(-0.4,19),petal(0.0,31),petal(0.4,19))
+    }
+    quad(0xffce7e,Point(-7,155,6),Point(0,164,6),Point(7,155,6),Point(0,146,6))
 }
 
 private fun Mesh.fronds() {

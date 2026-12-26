@@ -74,7 +74,7 @@ class PilgrimTest {
             b.step(1,true,false,false,false,false)
             checkPose(it)
         }
-        b.step(1,true,true,false,false,false)
+        b.step(1,true,true,true,true,false)
         assertTrue(b.slide > 0)
         checkPose(30)
         repeat(24) {

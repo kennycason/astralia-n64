@@ -10,7 +10,7 @@ class MediumEnemyTest {
 
     private fun Astralia.room(kind: MediumEnemy): Chunk {
         begin(1)
-        world.unlock(31)
+        world.unlock(Doors.ALL)
         return world.cells.first { c ->
             c.medium == kind && c.links == (Way.W or Way.E) &&
                 (kind != MediumEnemy.KILN_CRAB || c.blocks.take(c.count).none {

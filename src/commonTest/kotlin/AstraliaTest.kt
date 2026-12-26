@@ -56,11 +56,11 @@ class AstraliaTest {
 
     @Test fun slideStaysLowUnderARoofThenStands() {
         val a = atlas()
-        val c = a.cells.first { cell -> (0 until cell.count).any { cell.blocks[it].shape == WorldArt.TUNNEL && cell.blocks[it].bottom == cell.y+48 } }
+        val c = a.cells.first { it.trail == Trail.VENT }
         val b = Runner(a).apply { gear = Gear.BOOSTER; gear = gear or Gear.SLIDE }
         b.reset(c.x+28,c.y+16)
         repeat(17) { b.step(1,true,false,false,false,false) }
-        b.step(1,true,true,false,false,true)
+        b.step(1,true,true,true,true,true)
         assertTrue(b.slide > 0)
         assertEquals(WorldArt.SLIDE,b.pose(false))
         repeat(22) { b.step(1,false,false,false,false,false) }
@@ -76,7 +76,7 @@ class AstraliaTest {
         val a = Atlas()
         for (seed in listOf(1,0x1af142,0x154fed,0,Atlas.MAX_SEED)) {
             a.generate(seed)
-            a.unlock(31)
+            a.unlock(Doors.ALL)
             checkClimbs(a)
         }
     }
@@ -122,7 +122,7 @@ class AstraliaTest {
             }
             assertEquals(1,opened)
             assertSame(next,a.cell(b.x,b.y))
-            a.unlock(31)
+            a.unlock(Doors.ALL)
             assertTrue(c.exits and side != 0 && next.exits and back != 0)
             a.generate(1)
             assertTrue(c.cracks and side != 0 && next.cracks and back != 0)
@@ -154,17 +154,19 @@ class AstraliaTest {
         }
     }
 
-    @Test fun stationaryAimOverridesRunAndDigitalShouldersStillAim() {
+    @Test fun bothShouldersPlantForPrecisionAndSingleShouldersStillAim() {
         val g = Astralia()
         g.begin(1)
-        val fire = press(InputButton.B,InputButton.R)
+        val fire = press(InputButton.B,InputButton.R,InputButton.L)
         g.update(fire)
         assertEquals(181,g.aim.y)
         fire.set(InputButton.R,false)
+        fire.set(InputButton.L,false)
         fire.setLeftStick(800,600)
         repeat(16) { g.update(fire) }
         val x = g.body.x
         fire.set(InputButton.R)
+        fire.set(InputButton.L)
         repeat(15) { g.update(fire) }
         assertEquals(x,g.body.x)
         assertEquals(204,g.aim.x)
@@ -432,12 +434,12 @@ class AstraliaTest {
             val p = InputState()
             for (z in order) {
                 val c = g.world.cells[g.world.lairs[z]]
-                assertTrue(g.world.accessible(z,g.owned))
+                assertTrue(g.world.accessible(z,g.keys))
                 g.body.reset(c.x+80,c.y+16)
                 g.update(p)
                 g.awaitArrival()
                 var max = 0
-                repeat(155) {
+                repeat(230) {
                     render.step(p)
                     max = maxOf(max,g.fight.petals.count { it.life > 0 })
                     assertEquals(0,render.render.droppedCommandCount)
@@ -491,6 +493,6 @@ class AstraliaTest {
         g.update(press(InputButton.B))
         g.audio(audio)
         assertEquals(1,audio.commandCount)
-        assertEquals(43,audio.commandField(0,2))
+        assertEquals(57,audio.commandField(0,2))
     }
 }

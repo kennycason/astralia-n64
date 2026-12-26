@@ -36,6 +36,17 @@ internal fun Chunk.riser() {
             shelf(112,throat-16)
             shelf(112,throat+64)
         }
+        site == Site.OPEN && kind == Place.PASSAGE && variant in 3..7 &&
+            shortcutWalls == 0 && links and Way.S != 0 && links and (Way.W or Way.E) != (Way.W or Way.E) -> {
+            // A buttress grows from a continuous wall. Alternate its
+            // broad end while keeping the center and all side exits clear.
+            val west = links and Way.W == 0 && (links and Way.E != 0 || reversed)
+            val lip = 96+shift
+            vault(if (west) 0 else 192,lip)
+            pillar(if (west) 0 else 256,if (variant%2 == 0) lip-48 else lip+64)
+            step(if (west) 112 else 80,lip-16)
+            step(if (west) 64 else 128,lip+64)
+        }
         kind == Place.HIVE || zone == 4 -> {
             // Paired side cells flank a narrow central stalk.
             balcony(8,64+shift)

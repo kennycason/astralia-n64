@@ -18,6 +18,35 @@ internal val wave = intArrayOf(0,50,98,142,181,213,237,251,256,251,237,213,181,1
         0,-50,-98,-142,-181,-213,-237,-251,-256,-251,-237,-213,-181,-142,-98,-50)
 
 internal class Patterns {
+    companion object {
+        const val REST = 60
+        const val PHASE_BREAK = 120
+    }
+    // Only the attack script waits. In-flight shots and marked lanes
+    // finish at their normal speed, and the player can move and fire.
+    var patternTick = -1
+        private set
+    var recovery = 0
+        private set
+    var phaseTicks = 0
+        private set
+
+    fun recover() { recovery = REST }
+
+    fun changePhase(zone: Int) {
+        phaseTicks = PHASE_BREAK
+        recovery = 0
+        bodyAttack = false
+        warning = 0
+        windup = 0
+        for (p in petals) p.life = 0
+        laser.clear()
+        hazard.clear()
+        // Start with a complete tell, never midway through a charge.
+        val length = if (zone == 0) 540 else 180
+        patternTick = (patternTick/length+1)*length-1
+    }
+
     val hydra = Hydra()
     val petals = Array(40) { Petal() }
     var time = 0
@@ -71,6 +100,9 @@ internal class Patterns {
     fun enter(c: Chunk, body: Runner, relics: Int = 0) {
         for (p in petals) p.life = 0
         time = 0
+        patternTick = -1
+        recovery = 0
+        phaseTicks = 0
         pressure = pressureFor(c,relics)
         maximum = if (c.boss) {
             val life = when (c.zone) {
@@ -147,24 +179,25 @@ internal class Patterns {
     private fun lantern(c: Chunk, body: Runner) {
         // Start in reach of a planted diagonal. After the second volley,
         // glide down into the path of ordinary horizontal shots.
-        val beat = (time-1)%540
+        val beat = patternTick%540
         val low = minOf(beat-314,490-beat).coerceIn(0,38)
         if (body.x < c.x+100) flank = 1
         else if (body.x > c.x+540) flank = -1
         else if ((body.x-center)*flank > 16) flank = -flank
         val perch = (body.x+flank*(102+low/2)).coerceIn(c.x+64,c.x+576)
         center += (perch-center).coerceIn(-2,2)
-        x = center+drift(time,7)/12
-        y = c.y+134-low*2+drift(time,5)/(12+low)
+        x = center+drift(patternTick,7)/12
+        y = c.y+134-low*2+drift(patternTick,5)/(12+low)
         // Single shot, low sweep, another volley, then a fixed column.
         // The two different pauses leave time to land and reorient.
         when (beat) {
             in 22..51 -> windup = beat-21
             52 -> fan(body,0)
-            176 -> beam(c,false,c.y+if (secondPhase && time/540%2 == 1) 49 else 31)
+            176 -> beam(c,false,c.y+if (secondPhase && patternTick/540%2 == 1) 49 else 31)
             in 266..295 -> windup = beat-265
             296 -> fan(body,if (secondPhase) 1 else 0)
             412 -> beam(c,true,body.x)
+            236, 472 -> recover()
         }
     }
 
@@ -177,8 +210,8 @@ internal class Patterns {
         val base = c.y
         val advance = (body.x-center).coerceIn(-2,2)
         if (abs(body.x-center) > 110) center = (center+advance).coerceIn(c.x+112,c.x+528)
-        val turn = (time-1)/180
-        val beat = (time-1)%180
+        val turn = patternTick/180
+        val beat = patternTick%180
         val variation = (secondPhase || hard) && turn%2 == 1
         when (c.zone) {
             1 -> {
@@ -192,9 +225,12 @@ internal class Patterns {
                 y = base+136 - (beat-68).coerceIn(0,36)*2 + (beat-144).coerceAtLeast(0)*2
                 if (beat in 98..127) windup = beat-97
                 if (beat == 128) fan(body,if (secondPhase || pressure >= 3) 2 else 1)
+                if (beat in 134..155) windup = beat-133
                 if (beat == 156) fan(body,0)
+                if (beat == 97 || beat == 128 || beat == 179) recover()
             }
             2 -> {
+                if (beat == 103 || beat == 179) recover()
                 // Commit to the marked end of the run before lowering the antlers.
                 if (beat == 0) {
                     val direction = if (x >= body.x) -1 else 1
@@ -219,7 +255,11 @@ internal class Patterns {
                         } else {
                             if (u in 4..33) windup = u-3
                             if (u == 34) fan(body,if (secondPhase || pressure >= 3) 2 else 1)
-                            if (u == 57 && secondPhase) fan(body,0)
+                            if (secondPhase) {
+                                if (u == 34) recover()
+                                if (u in 35..56) windup = u-34
+                                if (u == 57) fan(body,0)
+                            }
                         }
                     }
                 }
@@ -231,14 +271,19 @@ internal class Patterns {
                     warning = 46-beat
                     x += (mark-x).coerceIn(-4,4)
                 }
-                y = base+83 + drift(time,6)/12
+                y = base+83 + drift(patternTick,6)/12
                 if (beat in 25..54) windup = beat-24
                 if (beat == 55) {
                     val bias = (body.x-x).coerceIn(-145,145)
                     val width = if (secondPhase || pressure >= 3) 2 else 1
                     for (i in -width..width) emit(x,y,bias+176*i,350-abs(i)*37,-22)
                 }
-                if (beat == 78 && (secondPhase || pressure > 2)) fan(body,0)
+                if (secondPhase || pressure > 2) {
+                    if (beat == 55) recover()
+                    if (beat in 56..77) windup = beat-55
+                    if (beat == 78) fan(body,0)
+                }
+                if (beat == 94 || beat == 179) recover()
                 if (beat == 115) special(if (variation) GuardianAttack.CANOPY else GuardianAttack.SPORES,c,body.x)
             }
             5 -> {
@@ -260,12 +305,13 @@ internal class Patterns {
                         if (secondPhase || pressure >= 3) emit(x+d*24,base+26,d*445,0)
                     }
                 }
+                if (beat == 100 || beat == 179) recover()
                 // The chime pulls a set of icicles loose above marked lanes.
                 if (beat == 113) special(if (variation) GuardianAttack.CHIMES else GuardianAttack.ICE,c,body.x)
             }
             3 -> {
-                x = center + drift(time,8)/18
-                y = base + if (hydra.exposed) 92 + drift(time,5)/7 else 58 + drift(time,7)/35
+                x = center + drift(patternTick,8)/18
+                y = base + if (hydra.exposed) 92 + drift(patternTick,5)/7 else 58 + drift(patternTick,7)/35
                 hydra.update(this,c,body)
             }
         }
@@ -277,7 +323,20 @@ internal class Patterns {
         hazard.step()
         if (flash > 0) flash--
         if (c.boss) {
-            guardian(c,body)
+            if (c.zone == 3) for (i in 0..2) if (hydra.flash[i] > 0) hydra.flash[i]--
+            when {
+                phaseTicks > 0 -> phaseTicks--
+                recovery > 0 -> {
+                    recovery--
+                    bodyAttack = false
+                    warning = 0
+                    windup = 0
+                }
+                else -> {
+                    patternTick++
+                    guardian(c,body)
+                }
+            }
         } else if (c.enemy) {
             hunt(c,body)
         }

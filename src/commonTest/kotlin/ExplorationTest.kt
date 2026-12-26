@@ -84,19 +84,16 @@ class ExplorationTest {
         g.visit(vault)
         g.update(up)
         assertEquals(0,g.crossing)
-        assertTrue(g.notice.contains("ECHO"))
+        assertTrue(g.notice.contains("PLUME"))
     }
 
     @Test fun allDoorPairsWorkBothWaysWithGearAndNoNewCheckpoints() {
         val g = Astralia()
         g.begin(8871)
-        g.owned = 31
-        g.world.unlock(g.owned)
-        for (item in listOf(Gear.BOOSTER,Gear.ECHO)) {
-            val c = g.world.cells.first { it.item == item }
-            g.body.reset(c.itemX,c.itemY-14)
-            g.update(idle)
-        }
+        g.owned = Relic.PLUME or Doors.BOTH
+        for (z in 1..2) g.world.cells[g.world.lairs[z]].boss = false
+        g.world.unlock(g.keys)
+        g.body.gear = Gear.BOOSTER
         val up = pad(InputButton.UP)
         for (c in g.world.cells) if (c.door >= 0) {
             g.visit(c)
@@ -134,7 +131,7 @@ class ExplorationTest {
             assertTrue(marks > 0)
             assertEquals(0,r.droppedCommandCount)
             g.pausePage = null
-            g.world.unlock(31)
+            g.world.unlock(Doors.ALL)
             for (c in g.world.cells) if (c.zone >= 0) {
                 c.seen = true
                 g.cameraX = c.centerX

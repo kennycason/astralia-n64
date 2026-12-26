@@ -72,7 +72,7 @@ class UpgradeTest {
         for (first in listOf(Gear.JETS,Gear.PINION)) {
             g.begin(0x1af142)
             g.owned = 31
-            g.world.unlock(31)
+            g.world.unlock(Doors.ALL)
             val trials = g.world.cells.filter { it.interior && it.wingGate > 0 }
             assertEquals(5,trials.size)
             for (wings in 0..2) {
@@ -138,7 +138,7 @@ class UpgradeTest {
                 assertTrue((if (keys) "PRESS SPACE AGAIN IN THE AIR" else "PRESS A AGAIN IN THE AIR") in labels)
                 assertEquals(0,r.droppedCommandCount)
                 repeat(210) { g.update(idle) }
-                assertEquals(0,g.jumpNotice)
+                assertEquals(0,g.pickupTicks)
             }
         }
     }
@@ -183,8 +183,8 @@ class UpgradeTest {
         g.update(pad)
         pad.setLeftStick(-1000,0)
         repeat(Bolt.CHARGE) { g.update(pad) }
-        assertTrue(g.aim.planted && g.body.bank > 0)
-        assertEquals(-256,g.aim.x)
+        assertTrue(g.aim.locked && !g.aim.planted && g.body.bank > 0)
+        assertEquals(256,g.aim.x)
         assertEquals(Bolt.CHARGE,g.chargeTicks)
         pad.reset()
         pad.set(InputButton.DOWN)
@@ -264,7 +264,7 @@ class UpgradeTest {
         val seen = mutableSetOf<Int>()
         for (seed in 1..20) {
             a.generate(seed)
-            a.unlock(31)
+            a.unlock(Doors.ALL)
             for (c in a.cells) if (c.feature) {
                 assertTrue(c.door < 0 && c.shortcutWalls == 0 && c.item == 0 && c.lair < 0)
                 if (!seen.add(c.zone)) continue
@@ -335,7 +335,7 @@ class UpgradeTest {
         val drift = AudioAssetId.music("drift")
         g.audio(audio)
         assertEquals(drift,audio.commandField(0,1))
-        assertEquals(106,audio.commandField(0,2))
+        assertEquals(141,audio.commandField(0,2))
         g.begin(0x1af142)
         val arrangements = mutableSetOf<List<Int>>()
         for (z in 0..5) {
@@ -351,7 +351,7 @@ class UpgradeTest {
                 for (i in 0 until audio.commandCount) {
                     val id = audio.commandField(i,1)
                     if (id == drift) {
-                        assertTrue(z == 0 && it < 7 && audio.commandField(i,2) < 106)
+                        assertTrue(z == 0 && it < 7 && audio.commandField(i,2) < 141)
                         continue
                     }
                     if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) notes.add(id)
@@ -359,6 +359,10 @@ class UpgradeTest {
                 }
             }
             assertTrue(chords.size >= 4 && notes.size >= 32)
+            for (voice in listOf("low","accent","high")) {
+                val id = AudioAssetId.sound("$voice$z")
+                assertTrue(id in notes.take(12) && notes.count { it == id } >= 2,"$voice in zone $z")
+            }
             assertTrue(arrangements.add(notes))
         }
         g.title = true
@@ -366,7 +370,7 @@ class UpgradeTest {
             audio.beginFrame()
             g.audio(audio)
             if (audio.commandCount > 0 && audio.commandField(0,1) == drift) {
-                assertEquals(106,audio.commandField(0,2))
+                assertEquals(141,audio.commandField(0,2))
                 return
             }
         }

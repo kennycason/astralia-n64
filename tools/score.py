@@ -37,7 +37,7 @@ def pad(chord):
 def voice(midi, glass):
     hz = 440 * 2 ** ((midi-69)/12)
     def pluck(t, u):
-        env = (1-math.exp(-115*t)) * (1-u)**2
+        env = (1-math.exp(-115*t)) * (1-u)**1.2
         phase = hz*t + .013*sine(4*t)
         return env * (.70*sine(phase) + .15*sine(phase*1.002) +
                       .13*sine(phase*(2.72 if glass else 2))*math.exp(-9*t))
@@ -49,11 +49,14 @@ def hit(root, bend, rate):
         .75*sine(root*t + bend*(1-math.exp(-rate*t))) + .14*sine(2*root*t))
 
 
-def accent(zone):
+def accent(zone, semitones=0):
     # A shared fifth (D/A) connects the districts. Shape the attack and
     # overtones for each room, keeping each voice short enough for the mixer.
+    ratio = 2 ** (semitones / 12)
     def sound(t, u):
-        env = (1-math.exp(-360*t)) * (1-u)**2
+        # Keep the decay independent of pitch, especially the low log drum.
+        env = (1-math.exp(-360*t)) * (1-u)**(1.4 if semitones else 2)
+        t *= ratio
         if zone == 0:  # Plucked lute with a sharp attack.
             p = 440*t + .09*(1-math.exp(-45*t))
             return env*(.55*sine(p)+.2*sine(2*p)+.16*sine(3*p)*math.exp(-20*t))
@@ -76,12 +79,19 @@ def build():
               (65,98,165,294), (49,117,147,220), (55,82,147,196), (39,117,196,293)]
     size = sum(render(f"pad{i}", 1, pad(notes)) for i, notes in enumerate(chords))
     for i, midi in enumerate([50,53,55,57,60,62,64,65,67,69,70,72]):
-        size += render(f"key{i}", .48, voice(midi, i > 5))
+        size += render(f"key{i}", .26, voice(midi, i > 5))
     for i, (length, freq, bend, speed) in enumerate([
             (.30,47,1.45,37), (.22,98,.45,55), (.26,66,2.95,19)]):
         size += render(f"drum{i}", length, hit(freq,bend,speed))
     for i, length in enumerate([.34,.21,.17,.32,.15,.47]):
         size += render(f"accent{i}", length, accent(i))
+    # Each district gets a three-note call around its existing accent.
+    # Lute and water use A as the middle note, the others use D.
+    for i, (length, lo, hi) in enumerate([
+            (.24, -7, 3), (.20, -2, 5), (.135, -5, 7),
+            (.24, -7, 1), (.125, -5, 3), (.38, -5, 7)]):
+        size += render(f"low{i}", length, accent(i, lo))
+        size += render(f"high{i}", length, accent(i, hi))
     print(f"Score bank uses {size} resident PCM bytes")
     assert size < 675_000
 

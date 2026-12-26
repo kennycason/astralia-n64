@@ -24,6 +24,15 @@ internal object WorldArt {
     const val WORKS = 85
     const val FRONDS = 86
     const val CITY = 87
+    const val SHAFT_WALL = 88
+    const val SPROUT = 89 // One narrow silhouette per district.
+    const val COAST = 95
+    const val LANCET = 96
+    const val MOUTH = 97
+    const val GROTTO_WEST = 98
+    const val GROTTO_INNER = 99
+    const val GROTTO_EAST = 100
+    const val TRACERY = 101
 }
 
 internal object Place {
@@ -91,7 +100,7 @@ internal object Gear {
 // Keep the original footprint when an unlock or a broken wall rebuilds
 // terrain after a pickup has gone or a patrol has been defeated.
 internal enum class Site { OPEN, RESERVED, LANDMARK }
-internal enum class Trail { NONE, VENT, RUNWAY, PRIZE, SPUR }
+internal enum class Trail { NONE, VENT, RUNWAY, PRIZE, SPUR, REFUGE }
 
 internal class Chunk(val id: Int) {
     val col = id % Atlas.COLS
@@ -127,20 +136,20 @@ internal class Chunk(val id: Int) {
     var wingGate = 0 // Air jumps required by the optional north exit.
     val roost get() = row == Atlas.COURT+3
     var trail = Trail.NONE
-    val secret get() = trail == Trail.VENT || trail == Trail.RUNWAY || trail == Trail.PRIZE
+    val lowGate get() = trail == Trail.VENT || trail == Trail.REFUGE
+    val secret get() = lowGate || trail == Trail.RUNWAY || trail == Trail.PRIZE
     val guarded get() = roost || trail == Trail.PRIZE
     var switchX = 0
     var wisps = 0
     var basin = 0
-    var ramp = false
-    // Both ends meet the ordinary floor. Use the same profile for feet,
-    // bullets and the visible surface.
-    val summit get() = 160+((variant+zone)%3-1)*24
-    val plateau get() = if (variant%2 == 0) 20 else 36
-    fun rampRise(u: Int): Int {
-        if (!ramp) return 0
-        return (80+plateau-abs(u-x-summit)).coerceIn(0,80)*3/10
-    }
+    var contour = Contour.FLAT
+    val ramp get() = contour != Contour.FLAT
+    val rollingCave get() = contour == Contour.CAVE_WEST || contour == Contour.CAVE_MIDDLE ||
+        contour == Contour.CAVE_EAST
+    // Offset the little takeoff mound and its matching ledge together.
+    val rampOffset get() = if (basin == 2) ((variant+zone)%3-1)*24 else 0
+    val summit get() = 160+rampOffset
+    fun rampRise(u: Int) = contour.rise(u-x-rampOffset)
     val ferry get() = basin == 6 && (zone == 1 || zone == 3 || zone == 5)
     var door = -1
     var lock = 0
@@ -152,7 +161,12 @@ internal class Chunk(val id: Int) {
     val centerX get() = x+160
     val arenaSide get() = if (id == lair) Way.W else Way.E
     // The center of a shaft always has a landing, even in a blind branch.
-    val pickupX get() = x + if (exits and Way.S != 0) 160 else 80
+    val pickupX get() = x + when {
+        trail == Trail.REFUGE && links == Way.W -> 240
+        exits and Way.S != 0 -> 160
+        else -> 80
+    }
+    val tunnelLeft get() = if (trail != Trail.REFUGE) 128 else if (links == Way.W) 64 else 192
     val itemX get() = when {
         belfry -> centerX
         item == Gear.BOOSTER -> x+120
@@ -264,7 +278,7 @@ internal class Atlas {
             c.switchX = 0
             c.wisps = 0
             c.basin = 0
-            c.ramp = false
+            c.contour = Contour.FLAT
             c.lift = -1
             c.door = -1
             c.lock = 0
@@ -382,6 +396,7 @@ internal class Atlas {
         growBranches()
         joinBorderRooms()
         buildLandscapes()
+        addRefuges()
         unlock(0)
         placePatrols()
     }
@@ -421,6 +436,29 @@ internal class Atlas {
     private fun growBranches() {
         for (z in 0 until ZONES) if (z != 3) branch(z,true)
         repeat(3) { for (z in 0 until ZONES) branch(z,false) }
+    }
+
+    // Add dead ends only after routing. A single low entrance protects
+    // the refill without changing the path to a guardian or another item.
+    private fun addRefuges() {
+        var placed = 0
+        for (c in cells) {
+            if (c.trail != Trail.SPUR || c.basin != 0 || c.ramp || placed and (1 shl c.zone) != 0) continue
+            for (dir in -1..1 step 2) {
+                if (c.col+dir !in 0 until COLS) continue
+                val room = cells[c.id+dir]
+                if (room.zone >= 0) continue
+                join(minOf(c.id,room.id),maxOf(c.id,room.id))
+                room.zone = c.zone
+                room.room = c.room
+                room.variant = 4
+                room.trail = Trail.REFUGE
+                room.site = Site.RESERVED
+                room.cache = true
+                placed = placed or (1 shl c.zone)
+                break
+            }
+        }
     }
 
     private fun branch(z: Int, hidden: Boolean) {
@@ -813,12 +851,54 @@ internal class Atlas {
             val side = if (c.links and Way.W != 0) 1 else -1
             if (!skywalk(c,side)) skywalk(cells[c.id-2*side],-side)
         }
-        for (c in cells) if (c.zone >= 0 && c.row < SURFACE && c.room != 0 && c.basin == 0 &&
-            c.site == Site.OPEN && c.door < 0 && !c.secret && !c.feature && !c.underpass &&
-            c.shortcutWalls == 0 && c.lair < 0 && c.links == (Way.W or Way.E) &&
-            (c.kind == Place.GROVE || c.kind == Place.HALL ||
-                c.kind == Place.PASSAGE && c.variant in 5..10) &&
-            (c.id+seed)%2 == 0) c.ramp = true
+        // Use clear passages and bends. Keep the plinths, spires and
+        // tunnels, with room to land on both sides of a frontier or arena.
+        for (c in cells) {
+            if (!clearGround(c)) continue
+            // Bank the closed end of a bend. Leave the middle flat for
+            // the ordinary jump sequence and the full drop back down.
+            if (c.links == (Way.N or Way.E)) c.contour = Contour.WEST_BANK
+            if (c.links == (Way.N or Way.W)) c.contour = Contour.EAST_BANK
+            if (c.links != (Way.W or Way.E)) continue
+            val east = cells[c.id+1]
+            if (east.zone == c.zone && east.links == c.links && clearGround(east) &&
+                cells[c.id-1].contour != Contour.RIDGE_EAST) {
+                // Let long caves roll from one wall of rock to the next.
+                // Leave occasional open ridges, especially in Rime Choir.
+                if (c.kind == Place.PASSAGE && east.kind == Place.PASSAGE && c.zone != 5) {
+                    c.contour = Contour.CAVE_WEST
+                    var end = east
+                    while (end.col < COLS-1) {
+                        val next = cells[end.id+1]
+                        if (next.zone != c.zone || next.kind != Place.PASSAGE ||
+                            next.links != c.links || !clearGround(next)) break
+                        end.contour = Contour.CAVE_MIDDLE
+                        end = next
+                    }
+                    end.contour = Contour.CAVE_EAST
+                } else {
+                    c.contour = Contour.RIDGE_WEST
+                    east.contour = Contour.RIDGE_EAST
+                }
+            } else {
+                c.contour = landscape((seed+c.col+3*c.row+c.variant+c.zone)%ZONES)
+            }
+        }
+    }
+
+    private fun clearGround(c: Chunk) = borderRoom(c) && !c.ramp && c.basin == 0 &&
+        c.site == Site.OPEN && c.links and Way.S == 0 &&
+        (c.links and Way.W == 0 || cells[c.id-1].lair < 0) &&
+        (c.links and Way.E == 0 || cells[c.id+1].lair < 0) &&
+        (c.kind != Place.PASSAGE || c.variant in 5..10 || c.variant == 11 && c.col%2 == 0)
+
+    private fun landscape(style: Int) = when (style) {
+        0 -> Contour.FOOTHILLS
+        1 -> Contour.SADDLE
+        2 -> Contour.SCARP
+        3 -> Contour.MESA
+        4 -> Contour.TERRACES
+        else -> Contour.PEAK
     }
 
     private fun skywalk(ledge: Chunk, d: Int): Boolean {
@@ -874,7 +954,8 @@ internal class Atlas {
                 c.room = 1700+z
                 c.kind = if (z == 4) Place.HIVE else Place.GROVE
                 c.basin = if (level == 0) i else i+3
-                c.ramp = level == 0 && i == 2
+                if (c.basin == 1) c.contour = landscape(z)
+                if (c.basin == 2) c.contour = if (c.variant%2 == 0) Contour.CREST else Contour.WIDE_CREST
                 c.site = Site.RESERVED
                 c.enemy = level == 1 && i != 2
             }
@@ -1085,7 +1166,9 @@ internal class Atlas {
             }
         }
         cells[west+1].wisps = 5
-        cells[start+2].ramp = ascent-start > 3
+        if (ascent-start > 3) cells[start+2].contour = Contour.FOOTHILLS
+        // Every opening has this clear return stretch after the Booster.
+        cells[west+2].contour = Contour.SADDLE
     }
 
     // Climb at the end of the grove, cross back west and climb again.
@@ -1190,13 +1273,19 @@ internal class Atlas {
         check(choice >= 0)
         return cells[choice]
     }
-    fun accessible(zone: Int, keys: Int) = when (zone) {
-        0 -> true
-        1,2 -> keys and Relic.PLUME != 0
-        4 -> keys and Relic.PRISM != 0
-        5 -> keys and Relic.ORBIT != 0
-        3 -> keys and (Relic.BLOOM or Relic.FROST) == (Relic.BLOOM or Relic.FROST)
-        else -> false
+    fun accessible(zone: Int, keys: Int) = zone == 0 ||
+        zone in 1 until ZONES && Doors.open(Doors.entry[zone],keys,0)
+
+    // A district may border several others. Only the closed destination
+    // determines the hint, including a missing half of the final key.
+    fun frontierHint(c: Chunk, keys: Int): String {
+        val closed = c.links and c.exits.inv()
+        for (i in 0..3) if (closed and (1 shl i) != 0) {
+            val dest = cells[c.id+when (i) { 0 -> -1; 1 -> 1; 2 -> -COLS; else -> COLS }]
+            if (dest.zone != c.zone && !accessible(dest.zone,keys))
+                return Doors.requirement(Doors.entry[dest.zone],keys)
+        }
+        return ""
     }
 
     // Reopen frontiers and wing gates without resetting defeated enemies or pickups.
@@ -1282,10 +1371,11 @@ internal class Atlas {
         val openDeck = south && c.room > 0 && cells[c.id-COLS].room == c.room
         // A shaft has a landing in the middle. Leave its sides open unless
         // the player can walk in from that side. Keep arena floors continuous.
+        val centerLanding = south && c.basin < 4 && !arena && !c.guarded && c.shortcutWalls == 0 && c.id != junction
         if (c.basin >= 4 && south) {
             c.block(WorldArt.SHELF,0,0,96,16)
             c.block(WorldArt.SHELF,224,0,96,16)
-        } else if (south && !arena && !c.guarded && c.shortcutWalls == 0 && c.id != junction) {
+        } else if (centerLanding) {
             c.step(96,0)
             // Always join a skull door to a landing, even over an open shaft.
             if (exits and Way.W != 0 && (!openDeck || cells[c.id-1].lair >= 0))
@@ -1306,8 +1396,11 @@ internal class Atlas {
             }
             return
         }
-        if (exits and Way.W == 0) c.block(WorldArt.WALL,0,16,16,224)
-        if (exits and Way.E == 0) c.block(WorldArt.WALL,304,16,16,224)
+        // A central shaft landing stops short of both walls. Carry the
+        // stone down to the next room wherever that floor strip is absent.
+        val foot = if (centerLanding) 0 else 16
+        if (exits and Way.W == 0) c.block(WorldArt.WALL,0,foot,16,240-foot)
+        if (exits and Way.E == 0) c.block(WorldArt.WALL,304,foot,16,240-foot)
         if (c.row == ROWS-1 || cells[c.id+COLS].zone < 0 || c.id == junction && !north ||
             c.guarded || c.switchX != 0 ||
             c.wingGate > 0 && !north) c.block(WorldArt.FLOOR,0,224,320,16)
@@ -1325,6 +1418,13 @@ internal class Atlas {
                     c.lift = c.count
                     c.step(96,driveY(c,motorTick))
                 } else c.block(WorldArt.SHELF,c.summit-48,168,96,16)
+            } else if (c.basin == 1) {
+                // Rise with the entry ridge. An ordinary jump from the
+                // middle reaches the first perch, then the high side decks.
+                val first = c.rampRise(c.centerX)+72
+                c.step(96,first)
+                c.block(WorldArt.SHELF,32,first+64,96,16)
+                c.block(WorldArt.SHELF,192,first+64,96,16)
             } else {
                 val high = c.zone == 2 || c.zone == 3
                 val stagger = c.zone == 1 || c.zone == 4
@@ -1342,6 +1442,11 @@ internal class Atlas {
             val u = if (c.basin == 4) 24 else 200
             if (c.zone == 3 || c.zone == 5) c.block(WorldArt.SHELF,u,104,96,16)
             if (c.zone == 1 || c.zone == 4) c.block(WorldArt.SHELF,112,56,96,16)
+        }
+        if (c.ramp && north) {
+            val west = c.contour == Contour.WEST_BANK
+            c.step(if (west) 120 else 72,80)
+            c.step(if (west) 64 else 128,160)
         }
         if (c.basin >= 4 || c.ramp) return
         if (c.wingGate > 0 || c.guarded) {
@@ -1380,7 +1485,7 @@ internal class Atlas {
                 0,4 -> if (c.underpass) {
                     // Vault the shorter lintel or slide. Deep grottoes have
                     // a solid pillar all the way to the roof.
-                    c.block(WorldArt.TUNNEL,128,48,64,if (c.variant == 4) 176 else 48)
+                    c.block(WorldArt.TUNNEL,c.tunnelLeft,48,64,if (c.variant == 4) 176 else 48)
                 }
                 1 -> c.step(96,80)
                 2 -> { c.step(48,80); c.step(144,144) }

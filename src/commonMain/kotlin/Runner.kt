@@ -117,6 +117,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         landing = 0
         braking = false
         landed = false
+        val previousX = x
         jumped = false
         shattered = false
     }
@@ -162,8 +163,9 @@ internal class Runner(private val atlas: Atlas? = null) {
 
     fun step(
         dir: Int, run: Boolean, down: Boolean, press: Boolean, hold: Boolean, breakSpin: Boolean,
-        plume: Boolean = false, opened: Boolean = false, launch: Aim? = null
+        plume: Boolean = false, opened: Boolean = false, launch: Aim? = null, strafe: Boolean = false
     ) {
+        val previousX = x
         jumped = false
         shattered = false
         landed = false
@@ -179,18 +181,18 @@ internal class Runner(private val atlas: Atlas? = null) {
             if (wallGrace > 0) wallGrace--
             val tapDown = down && !downHeld
             downHeld = down
-            if (launch == null && grounded && tapDown && boosted) {
+            val low = crouched && blockedAbove()
+            // A held drop never auto-dashes on the first solid landing.
+            // A fresh chord wins over banking, even at full speed.
+            val dash = launch == null && down && press && grounded && !onBridge && !low && hasSlide
+            if (dash) {
+                slide = if (run && abs(vx) > WALK) 27 else 21
+            } else if (launch == null && grounded && tapDown && boosted && !press) {
                 bank = bankDuration
                 speedTicks = 0
                 vx = 0
                 slide = 0
-            } else if (launch == null && hasSlide && tapDown && grounded && !press &&
-                (abs(vx) >= WALK || atLowGate(dir))) {
-                if (dir != 0) face = dir
-                slide = 21
-                vx = face * (5 * ONE)
             }
-            val low = crouched && blockedAbove()
             if (launch != null && stored && !low && (launch.x != 0 || launch.y != 0)) {
                 liftTicks = 0
                 burst = 26
@@ -207,32 +209,32 @@ internal class Runner(private val atlas: Atlas? = null) {
             }
             if (burst > 0) {
                 val rise = vy
-                val dash = vx
+                val speed = vx
                 moveAcross(opened)
-                moveVertical(opened, coast = true)
+                moveVertical(opened, previousX, coast = true)
                 burst--
-                if (vx != dash || vy != rise) burst = 0
+                if (vx != speed || vy != rise) burst = 0
                 if (burst == 0) {
                     vx /= 3
                     vy = 0
                 }
                 return
             }
-            if (press && down && grounded && onBridge && !low) {
+            if (down && (hold || press) && !low && (grounded && onBridge || !grounded && vy <= 0)) {
                 forgetWall()
                 slide = 0
                 drop = true
+                if (grounded) vy = -2 * ONE
                 grounded = false
-                vy = -2 * ONE
             }
-            if (slide > 0 && (!grounded || (press && !low))) slide = 0
+            if (slide > 0 && (!grounded || (press && !low && !dash))) slide = 0
             if (slide > 0 || low) {
                 if (slide > 0) slide--
                 crouched = true
                 speedTicks = 0
                 vx = if (slide > 0) face * (5 * ONE) else dir * WALK
                 moveAcross(opened)
-                moveVertical(opened)
+                moveVertical(opened, previousX)
                 if (vx == 0) slide = 0
                 return
             }
@@ -260,7 +262,7 @@ internal class Runner(private val atlas: Atlas? = null) {
                 else -> GROUND_ACCEL
             }
             vx = approach(vx, dir * target, accel)
-            if (dir != 0 && vx * dir >= 0) face = dir
+            if (!strafe && dir != 0 && vx * dir >= 0) face = dir
             if (press) {
                 spinning = dir != 0 && !breakSpin
                 takeOff(JUMP + (abs(vx) - WALK).coerceAtLeast(0) / 8)
@@ -271,8 +273,8 @@ internal class Runner(private val atlas: Atlas? = null) {
         } else if (kick) {
             lastWall = wall
             wallGrace = 12
-            face = -wall
-            vx = face * (2 * ONE + 0x80)
+            if (!strafe) face = -wall
+            vx = -wall * (2 * ONE + 0x80)
             kickTicks = 6
             if (redirectWing && !press) {
                 // A came first. Redirect the existing rise without a second launch.
@@ -286,7 +288,7 @@ internal class Runner(private val atlas: Atlas? = null) {
             wingTicks = 16
             spinning = dir != 0 && !breakSpin
             if (dir != 0) {
-                face = dir
+                if (!strafe) face = dir
                 if (vx * dir < WALK) vx = dir * WALK
             }
             takeOff(JUMP,keepWall = bufferPress && canKick)
@@ -294,7 +296,7 @@ internal class Runner(private val atlas: Atlas? = null) {
             // Carry launch speed while holding forward. Reverse to brake in the air.
             if (dir == 0) vx = approach(vx, 0, if (spinning) 6 else 0x18)
             else {
-                face = dir
+                if (!strafe) face = dir
                 if (vx * dir < AIR) vx = approach(vx, dir * AIR, if (vx * dir < 0) 0x38 else 0x18)
             }
         }
@@ -317,7 +319,7 @@ internal class Runner(private val atlas: Atlas? = null) {
             redirectWing = jumped
         }
         if (grounded) stride = if (vx == 0) 0 else (stride + abs(px - old)) % (64 * ONE)
-        moveVertical(opened)
+        moveVertical(opened, previousX)
     }
 
     private fun takeOff(speed: Int, keepWall: Boolean = false) {
@@ -334,17 +336,6 @@ internal class Runner(private val atlas: Atlas? = null) {
         if (atlas != null) atlas.solids(l,b,r,t,action) else Garden.solids(l,b,r,t,opened,action)
     }
 
-    // A collision with the lintel already canceled horizontal velocity.
-    // Let the player tap Down against it without backing up for a runway.
-    private fun atLowGate(dir: Int): Boolean {
-        if (dir == 0) return false
-        val edge = x+dir*(RADIUS+1)
-        solids(edge,y+CROUCH,edge,y+HEIGHT,false) { b ->
-            if (b.shape == WorldArt.TUNNEL && b.bottom >= y+CROUCH) return true
-        }
-        return false
-    }
-
     private fun blockedAbove(): Boolean {
         solids(x-RADIUS,y,x+RADIUS+1,y+HEIGHT,false) { d ->
             if (!d.oneWay && px+RADIUS*ONE > d.left*ONE && px-RADIUS*ONE < d.right*ONE &&
@@ -359,7 +350,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         var next = (px + vx).coerceIn(r, (if (atlas != null) Atlas.WIDTH else Garden.width) * ONE - r)
         val reach = RADIUS + 1 + abs(vx) / ONE
         // Crouching while coasting cannot squeeze through a slide gate.
-        val clearance = if (atlas != null && !hasSlide) HEIGHT else height
+        val clearance = if (atlas != null && crouched && slide == 0 && !blockedAbove()) HEIGHT else height
         solids(x - reach, y, x + reach, y + clearance, opened) { d ->
             if (d.oneWay || py >= d.top * ONE || py + clearance * ONE <= d.bottom * ONE) return@solids
             if (vx > 0 && px + r <= d.left * ONE) next = minOf(next, d.left * ONE - r)
@@ -390,7 +381,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         px = next
     }
 
-    private fun moveVertical(opened: Boolean, coast: Boolean = false) {
+    private fun moveVertical(opened: Boolean, previousX: Int, coast: Boolean = false) {
         val h = height * ONE
         var floor = 0
         var bridge = false
@@ -409,9 +400,19 @@ internal class Runner(private val atlas: Atlas? = null) {
         var target = py + vy
         val ramp = atlas?.cell(x,y)
         if (ramp != null && ramp.ramp) {
-            val grade = (ramp.y+16+ramp.rampRise(x))*ONE
-            if (grounded && vy == 0 && abs(grade-py) <= 3*ONE) target = grade
-            if (py >= grade-3*ONE && vy <= 0) floor = maxOf(floor,grade)
+            val base = (ramp.y+16)*ONE
+            val grade = base+ramp.rampRise(x)*ONE
+            // Only follow a descent when our feet were on this surface.
+            // Every seam has a level runout wider than a 10px burst step.
+            if (vy == 0 && (grounded || coast)) {
+                val oldX = previousX.coerceIn(ramp.x,ramp.x+320)
+                if (py == base+ramp.rampRise(oldX)*ONE) target = grade
+            }
+            // Sideways motion can overtake the incline even during a jump.
+            if (py >= base && grade > floor) {
+                floor = grade
+                bridge = false
+            }
         }
         if (target <= floor) {
             onBridge = bridge

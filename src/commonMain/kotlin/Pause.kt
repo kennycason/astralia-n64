@@ -153,7 +153,7 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
         val u = x+(width-5)/2
         val v = y+(height-4)/2
         when {
-            c.door >= 0 -> r.door(u,v,Doors.open(c.lock,owned,gear))
+            c.door >= 0 -> r.door(u,v,Doors.open(c.lock,keys,gear))
             c.chart || c.shard -> {
                 r.fillRect(u-1,v-2,7,8,INK)
                 r.cross(u,v)
@@ -181,13 +181,13 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
         local -> {
             if (here.vault || memories and (1 shl z) != 0)
                 r.center(Doors.vaults[z],93,VIOLET)
-            else if (known && !Doors.open(Doors.inner[z],owned,gear))
+            else if (known && !Doors.open(Doors.inner[z],keys,gear))
                 r.center("VAULT",93,VIOLET)
             val status = when {
                 memories and (1 shl z) != 0 -> "MEMORY RECOVERED"
                 !known -> "FIND THE MAP SIGNAL"
-                Doors.open(Doors.inner[z],owned,gear) -> "VAULT OPEN"
-                else -> Doors.requirement(Doors.inner[z])
+                Doors.open(Doors.inner[z],keys,gear) -> "VAULT OPEN"
+                else -> Doors.requirement(Doors.inner[z],keys)
             }
             r.center(status,105,MINT)
         }
@@ -195,6 +195,13 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
             r.center("EXPLORE TO REVEAL ROOMS.",92,PALE)
             r.center("FIND A MAP SIGNAL IN EACH DISTRICT.",109,VIOLET)
         }
+    }
+    if (!local && seekingEcho) {
+        val shaft = world.cells[world.junction]
+        val x = 27+shaft.col*6
+        val y = 46+(Atlas.SURFACE-1-shaft.row)*5
+        r.drawTriangle(x-4,y-4,x,y-10,x+4,y-4,MINT)
+        r.center("ECHO ABOVE THE JUNCTION",187,MINT)
     }
     if (rooms > 0) r.legend(local)
 }

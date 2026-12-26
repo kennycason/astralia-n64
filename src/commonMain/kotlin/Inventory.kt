@@ -3,7 +3,7 @@ package game.astralia
 import com.kengine.render.RenderContext
 
 // Acquisition and firing use different flags. Echo is found as gear but
-// selected as a beam. Passive relics should never enter the firing cycle.
+// selected as a beam. Passive relics should never be selectable as weapons.
 internal enum class Item(val label: String, val gear: Int = 0, val relic: Int = 0, val beam: Int = -1) {
     PULSE("PULSE",beam=0),
     ECHO("ECHO",gear=Gear.ECHO,beam=Relic.ECHO),
@@ -47,14 +47,15 @@ internal class Inventory {
         focus = Item.PULSE
     }
 
-    fun found(gear: Int = 0, relic: Int = 0) {
+    fun found(gear: Int = 0, relic: Int = 0): Item {
         for (i in Item.entries.indices) {
             val item = Item.entries[i]
             if (item.gear == gear && item.relic == relic) {
                 focus = item
-                return
+                return item
             }
         }
+        error("Unknown pickup")
     }
 
     // Rebuild only on pause. Store the item itself across pauses so adding
@@ -130,18 +131,19 @@ internal fun Astralia.drawInventory(r: RenderContext) {
     }
     r.drawText(kind,DETAIL-kind.length*3,118,tint,1)
     describe(r,item)
-    r.drawText(if (keyboardHints) "HOLD SHIFT FOR MOVES" else "HOLD Z FOR MOVES",163,199,VIOLET,1)
     if (inv.count > 1) {
-        r.drawTriangle(19,221,23,217,27,221,VIOLET)
-        r.drawTriangle(19,223,23,227,27,223,VIOLET)
-        r.drawText("BROWSE",33,218,PALE,1)
+        r.drawTriangle(15,221,19,217,23,221,VIOLET)
+        r.drawTriangle(15,223,19,227,23,223,VIOLET)
+        r.drawText("BROWSE",28,218,PALE,1)
     }
     if (item.beam >= 0 && item.beam != selected) {
-        r.key(if (keyboardHints) "SPACE" else "A",if (keyboardHints) 101 else 125,218,GOLD)
-        r.drawText("EQUIP",142,218,GOLD,1)
+        r.key(if (keyboardHints) "SPACE" else "A",if (keyboardHints) 72 else 90,218,GOLD)
+        r.drawText("EQUIP",if (keyboardHints) 112 else 106,218,GOLD,1)
     }
-    r.key(if (keyboardHints) "ENTER" else "START",221,218,VIOLET)
-    r.drawText("RESUME",264,218,PALE,1)
+    r.key(if (keyboardHints) "SHIFT" else "Z",if (keyboardHints) 150 else 153,218,MINT)
+    r.drawText("MOVES",if (keyboardHints) 190 else 170,218,PALE,1)
+    r.key(if (keyboardHints) "ENTER" else "START",228,218,VIOLET)
+    r.drawText("RESUME",268,218,PALE,1)
 }
 
 // The console font is six pixels wide. Each line has room for 27 letters.
@@ -158,19 +160,19 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
     when (item) {
         Item.PULSE -> r.lines("YOUR STARTING BEAM.",
             if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
-            if (keys) "HOLD E TO AIM IN PLACE." else "HOLD R TO AIM IN PLACE.",
-            if (keys) "PRESS I FOR PULSE." else "C-DOWN RETURNS TO PULSE.")
+            if (keys) "HOLD E TO STRAFE." else "HOLD R TO STRAFE.",
+            "RESELECT A BEAM FOR PULSE.")
         Item.ECHO -> r.lines("DIRECT HIT   1X DAMAGE",
             "EACH BOUNCE ADDS 1X.", "THREE BOUNCES DEAL 4X.",
-            "OPENS THE MOON ARCHIVE.")
-        Item.PRISM -> r.lines("SHOTS DEAL DOUBLE DAMAGE.",
-            if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
-            "OPENS SPORE HOLLOW.")
+            if (keys) "U   ECHO / PULSE" else "C-UP   ECHO / PULSE")
+        Item.PRISM -> r.lines("SLOW AND POWERFUL.",
+            "SHOTS DEAL TRIPLE DAMAGE.",
+            if (keys) "C   PRISM / PULSE" else "C-LEFT   PRISM / PULSE")
         Item.ORBIT -> r.lines("FIRES THREE SHOTS AT ONCE.",
-            if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
-            "OPENS RIME CHOIR.")
+            if (keys) "V   ORBIT / PULSE" else "C-RIGHT   ORBIT / PULSE")
         Item.RIPPLE -> r.lines("EXPANDS AS IT TRAVELS.",
-            "PIERCES SWARMS OF WISPS.", "SOLID WALLS STOP THE WAVE.")
+            "PIERCES SWARMS OF WISPS.", "SOLID WALLS STOP THE WAVE.",
+            if (keys) "I   RIPPLE / PULSE" else "C-DOWN   RIPPLE / PULSE")
         Item.SEEKER, Item.SALVO, Item.SWARM, Item.BARRAGE -> r.lines(
             if (keys) "HOLD K TO FIRE MISSILES." else "HOLD B TO FIRE MISSILES.",
             "SEEKS A NEW TARGET ON KILL.",
@@ -184,8 +186,8 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
             "TAP DOWN AT FULL SPEED.",
             "JUMP OR MOVE WHILE GOLD.",
             if (keys) "AIM AND TAP E TO BURST." else "AIM AND TAP R TO BURST.")
-        Item.SLIDE -> r.lines("MOVE AND TAP DOWN TO", "SLIDE UNDER LOW GATES.",
-            "KEEP MOVING TO CRAWL OUT.", "FULL BOOST STORES A BURST.")
+        Item.SLIDE -> r.lines(if (keys) "DOWN + SPACE ON THE FLOOR" else "DOWN + A ON THE FLOOR",
+            "DASHES UNDER LOW GATES.", "RUN TO DASH FARTHER.", "LOOK FOR A GOLD LIP.")
         Item.HIGH_JUMP -> r.lines(if (keys) "HOLD SPACE FROM THE FLOOR" else "HOLD A FROM THE FLOOR",
             "TO RISE HIGHER.", "TAP FOR A SHORT HOP.", "SAVES YOUR AIR JUMPS.")
         Item.JETS, Item.PINION -> r.lines("ADDS ONE MIDAIR JUMP.",
@@ -207,7 +209,7 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
         Item.LANCE -> r.lines(if (keys) "HOLD E UNTIL THE RETICLE" else "HOLD R UNTIL THE RETICLE",
             if (keys) "TURNS GOLD. PRESS K" else "TURNS GOLD. PRESS B",
             "TO ADD 5 DAMAGE TO", "THE CENTER SHOT.")
-        Item.PLUME -> r.lines("OPENS SIGNAL SHAFT", "EAST OF THE OBSERVATORY,", "TIDAL VAULT AND", "CINDER WOOD.")
+        Item.PLUME -> r.lines("OPENS TIDAL AND CINDER.", "ECHO IS UP SIGNAL SHAFT", "ONE SCREEN EAST OF THE", "STAR OBSERVATORY.")
         Item.BLOOM -> r.lines("WHILE YOU ARE HURT,", "EVERY ENEMY YOU DEFEAT", "DROPS A HEART.")
         Item.FROST -> r.lines("ENEMY SHOTS MOVE", "A QUARTER SLOWER.", "ALWAYS ACTIVE.")
     }

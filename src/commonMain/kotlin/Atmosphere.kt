@@ -22,7 +22,7 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
     if (x !in -120..440 || floor !in 0..412) return
     val phase = (tick/4+c.col) and 31
     if (c.door >= 0) {
-        if (r.supportsWorld3D) window.mesh(r,WorldArt.GATEHOUSE,c.centerX,c.y+16,-30,scale=1070)
+        if (r.supportsWorld3D) window.anchored(r,WorldArt.GATEHOUSE,c.centerX,c.y+16,30)
         else {
             r.fillRect(x-54,floor-97,108,97,INK)
             r.drawTriangle(x-63,floor-94,x,floor-149,x+63,floor-94,INK)
@@ -30,7 +30,7 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
             r.fillRect(x-20,floor-59,40,59,INK)
             r.spark(x,floor-101,9,GOLD)
         }
-        val open = Doors.open(c.lock,owned,gear)
+        val open = Doors.open(c.lock,keys,gear)
         val y = floor-51+wave[phase]/110
         if (open) {
             val glow = if (nearDoor && c === here) GOLD else MINT
@@ -78,6 +78,7 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
 // No particle objects, random draws or render-time string building on the N64.
 internal fun Astralia.weather(r: RenderContext) {
     val z = here.zone
+    val rain = here.kind == Place.GROTTO || z == 1 && !here.interior
     val sheltered = here.kind == Place.WORKS || here.kind == Place.CHIMNEY ||
         here.kind == Place.PASSAGE || here.vault
     if (z == 1 && here.vault) {
@@ -96,7 +97,7 @@ internal fun Astralia.weather(r: RenderContext) {
     val count = when {
         sheltered -> 8
         inBattle -> 10
-        z == 1 -> 29 + wind/32
+        rain -> 29 + wind/32
         else -> 19
     }
     for (i in 0 until count) {
@@ -113,7 +114,7 @@ internal fun Astralia.weather(r: RenderContext) {
                 y = (sy-tick/16+sway) and 255
                 r.fillRect(x,y,1,1,if (i%3 == 0) PETAL else GLASS)
             }
-            z == 1 -> {
+            rain -> {
                 // A wind-blown squall over the Tidal Vault.
                 x = (sx-tick*(near+1)/2+wind/8) and 511
                 y = (sy+tick*(near+3)) and 255
@@ -152,6 +153,18 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
     val start = c.x+160-cameraX
     val deck = cameraY+104-c.y
     val t = tick+c.id*37
+    if (c.rollingCave && r.supportsWorld3D) {
+        // Glints run down the seams in the far wall. Hide their lower
+        // ends where the walking surface rises above the waterline.
+        val left = if (c.contour == Contour.CAVE_WEST) 160 else 0
+        val count = if (c.contour == Contour.CAVE_MIDDLE) 3 else 1
+        for (i in 0 until count) {
+            val u = left+48+120*i
+            val level = 156-((t*2+i*39)%94)
+            if (level < 24+c.rampRise(c.x+u) || start+u !in 0..319) continue
+            r.fillRect(start+u,deck+16-level,2,5,GLASS)
+        }
+    }
     if (c.room == 0 && c.kind == Place.CITY) {
         // Hang the bells from the side shelves, outside the climbing lane.
         for (i in 0 until c.count) {
@@ -189,15 +202,16 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             val u = start+if (c.variant%2 == 0) 67 else 252
             if (u !in 0..319) return
             val d = t and 127
-            val height = when (c.variant) { 4,11 -> 96; 0,7,9,10 -> 144; else -> 208 }
+            val rise = c.rampRise(c.x+u-start)
+            val roof = if (c.ramp) 208 else when (c.variant) { 4,11 -> 96; 0,7,9,10 -> 144; else -> 208 }
             if (d < 52) {
-                val y = deck-height+height*d*d/(52*52)
+                val y = deck-roof+(roof-rise)*d*d/(52*52)
                 r.fillRect(u,y,1,4,GLASS)
                 r.fillRect(u-1,y+3,3,2,0xffce9672.toInt())
             } else if (d < 69) {
                 val offset = d-52
-                r.fillRect(u-offset,deck-1,3,1,GLASS)
-                r.fillRect(u+offset,deck-1,3,1,GLASS)
+                r.fillRect(u-offset,deck-rise-1,3,1,GLASS)
+                r.fillRect(u+offset,deck-rise-1,3,1,GLASS)
             }
         }
         return
@@ -208,9 +222,10 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             val x = start+49+i*99
             if (x !in 0..319 || deck !in 0..300) continue
             val d = (t+47*i) and 127
-            r.fillRect(x-8,deck+4,17,2,if (d < 42) AMBER else 0xff46418c.toInt())
+            val ground = deck-c.rampRise(c.x+x-start)
+            r.fillRect(x-8,ground+4,17,2,if (d < 42) AMBER else 0xff46418c.toInt())
             if (d < 42) for (j in 0..2) {
-                r.fillRect(x+wave[(d/3+9*j) and 31]/29,deck-2-d*(j+2)/3,1,3-j/2,
+                r.fillRect(x+wave[(d/3+9*j) and 31]/29,ground-2-d*(j+2)/3,1,3-j/2,
                     if (d < 16) GOLD else AMBER)
             }
         }
@@ -222,7 +237,7 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             for (i in 0..4) {
                 val a = (t/7+i*13) and 31
                 val u = start+42+i*58+wave[a]/15
-                val v = deck-59-i*63%85+wave[(a*2+7) and 31]/21
+                val v = deck-c.rampRise(c.x+u-start)-59-i*63%85+wave[(a*2+7) and 31]/21
                 if (u !in 0..319 || v !in 0..239) continue
                 val glow = if (c.zone == 4) 0xff8efbd1.toInt() else 0xff99cdff.toInt()
                 if (a in 11..16) r.spark(u,v,2,glow) else r.fillRect(u,v,2,1,glow)
@@ -233,9 +248,10 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             for (i in 0..6) {
                 val phase = (t/2+i*21) and 127
                 val x = start+32+i*41+wave[(phase/4+i) and 31]/27
-                val y = deck-phase
+                val ground = deck-c.rampRise(c.x+x-start)
+                val y = ground-phase
                 if (x !in 0..319 || y !in 0..239) continue
-                if (phase < 11) r.fillRect(x-phase,deck-2,phase*2+1,1,GLASS)
+                if (phase < 11) r.fillRect(x-phase,ground-2,phase*2+1,1,GLASS)
                 else {
                     r.fillRect(x-2,y,1,3,GLASS)
                     r.fillRect(x-1,y-1,3,1,MINT)
@@ -248,7 +264,7 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             for (i in 0..7) {
                 val n = (t/2+13*i) and 63
                 val x = start+22+i*39+wave[(n+i*5) and 31]/27
-                val y = deck-2-n*(1+i%3)
+                val y = deck-c.rampRise(c.x+x-start)-2-n*(1+i%3)
                 if (x !in 0..319 || y !in 0..239) continue
                 r.fillRect(x,y,1,if (n < 24) 4 else 2,if (n < 15) AMBER else 0xff4523ab.toInt())
             }

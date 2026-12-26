@@ -68,7 +68,7 @@ class BelfryTest {
             repeat(105) { g.update(if (it == 39) idle else jump) }
             assertEquals(Gear.HIGH_JUMP or Gear.JETS,g.gear)
             assertEquals(1,g.body.airJumps)
-            assertEquals(Gear.HIGH_JUMP,g.jumpPickup)
+            assertEquals("HIGH JUMP",g.pickupTitle)
             assertEquals(exits,g.world.cells.map { it.exits })
             assertEquals(c.y+176,g.body.y)
             g.update(InputState().apply { set(START) })
@@ -77,7 +77,7 @@ class BelfryTest {
     }
 
     @Test fun theFerryCarriesAnIdlePlayerBothWaysAndReleasesOnJumpOrDrop() {
-        val a = Atlas().apply { generate(0x1af142); unlock(31) }
+        val a = Atlas().apply { generate(0x1af142); unlock(Doors.ALL) }
         val player = Runner(a)
         val c = a.cells.first { it.ferry }
         val deck = c.blocks[c.lift]
@@ -108,7 +108,7 @@ class BelfryTest {
     }
 
     @Test fun theCrestShortcutWorksInBothDirections() {
-        val a = Atlas().apply { generate(0x1af142); unlock(31) }
+        val a = Atlas().apply { generate(0x1af142); unlock(Doors.ALL) }
         val b = Runner(a)
         for (c in a.cells.filter { it.basin == 2 && it.lift < 0 }) {
             val x = c.x+c.summit
@@ -205,12 +205,12 @@ class BelfryTest {
             for (z in 0..5) {
                 g.begin(0x1af142,hard)
                 g.owned = 31
-                g.world.unlock(31,2)
+                g.world.unlock(Doors.ALL,2)
                 val c = g.world.cells[g.world.lairs[z]]
                 g.body.reset(c.centerX,c.y+16)
                 g.update(idle)
                 g.awaitArrival()
-                g.grace = 1200
+                g.grace = 1800
                 val f = g.fight
                 if (z == 3) {
                     val h = f.hydra
@@ -219,7 +219,7 @@ class BelfryTest {
                     for (i in 0..2) g.strike(h.crownLife,i)
                     assertTrue(h.exposed)
                 } else g.strike(f.maximum/2+1)
-                repeat(810) {
+                repeat(1600) {
                     g.update(idle)
                     if (f.laser.remaining > 0 && f.laser.cue == "DUCK") highBeam = true
                     val kind = f.hazard.attack ?: return@repeat

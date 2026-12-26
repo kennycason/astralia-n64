@@ -134,7 +134,7 @@ class ArenaDoorsTest {
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) for (z in 0..5) for (d in listOf(1,-1)) {
             g.begin(seed)
             g.owned = 31
-            g.world.unlock(31)
+            g.world.unlock(Doors.ALL)
             val west = g.world.cells[g.world.lairs[z]]
             val east = g.world.cells[west.id+1]
             val entry = if (d == 1) west else east

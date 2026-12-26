@@ -19,11 +19,15 @@ class Astralia(
     internal val pilgrim = Pilgrim()
     internal val aim = Aim()
     internal val burstAim = Aim()
-    internal var jumpPickup = 0
+    internal var pickupTitle = ""
         private set
-    internal var jumpNotice = 0
+    internal var pickupLabel = ""
         private set
-    // Firefly can sustain five Orbit volleys while six older Echo shots are still flying.
+    internal var pickupHint = ""
+        private set
+    internal var pickupTicks = 0
+        private set
+    // Allow a switch to rapid Orbit while older Echo shots are still flying.
     internal val shots = Array(21) { Bolt() }
     internal val missiles = MissileRack()
     internal val counterfire = Counterfire()
@@ -58,6 +62,7 @@ class Astralia(
         private set
     internal val hydraBattle get() = inBattle && target.zone == 3
     internal val gear get() = body.gear
+    internal val seekingEcho get() = owned and Relic.PLUME != 0 && gear and Gear.ECHO == 0
     internal var ward = 0
     internal var chargeTicks = 0
         private set
@@ -83,6 +88,11 @@ class Astralia(
         private set
     internal var seed = 1
     internal var owned = 0
+    // The arena is the authoritative record of a kill. Equipping or
+    // acquiring a beam cannot open a frontier, even during a warp or retry.
+    internal val keys get() = (owned and (Relic.PLUME or Doors.BOTH)) or
+        (if (world.cells[world.lairs[1]].boss) 0 else Doors.TIDE) or
+        (if (world.cells[world.lairs[2]].boss) 0 else Doors.STAG)
     internal var selected = 0
     internal var capacity = 5
     internal var health = 5
@@ -249,7 +259,7 @@ class Astralia(
     private fun warpToStart() {
         val hearts = health
         val shield = ward
-        world.unlock(owned,body.airJumps)
+        world.unlock(keys,body.airJumps)
         crossing = 0
         spawn(world.start)
         health = hearts
@@ -302,7 +312,7 @@ class Astralia(
         firing = false
         aim.release()
         burstAim.release()
-        jumpNotice = 0
+        pickupTicks = 0
         chargeTicks = 0
         haloFlash = 0
         breachTicks = 0
@@ -329,7 +339,7 @@ class Astralia(
         if (!reset && next === target) return
         // A direct relocation (e.g. a diagnostic visit) must not strand a
         // sealed room. Ordinary movement is stopped by the arena terrain.
-        if (!reset && inBattle) world.unlock(owned,body.airJumps)
+        if (!reset && inBattle) world.unlock(keys,body.airJumps)
         inBattle = false
         arrivalTicks = 0
         target = next
@@ -363,46 +373,46 @@ class Astralia(
         if (item == 0 || c.enemy || c.belfry && body.y < c.y+176 || abs(body.x-c.itemX) > 19 ||
             body.y > c.itemY+12 || body.y+body.height < c.itemY-12) return
         body.gear = gear or item
-        inventory.found(gear = item)
         c.item = 0
-        val wings = item == Gear.JETS || item == Gear.PINION || item == Gear.HIGH_JUMP
-        fx = fx or if (wings) 256 else 8
-        when (item) {
-            Gear.BOOSTER -> {
-                tell("SPEED BOOSTER   HEAD WEST AND CLIMB")
-            }
-            Gear.SLIDE -> {
-                tell("SLIDE   MOVE AND TAP DOWN")
-            }
-            Gear.JETS, Gear.PINION, Gear.HIGH_JUMP -> {
-                if (item != Gear.HIGH_JUMP) world.unlock(owned,body.airJumps)
-                jumpPickup = item
-                jumpNotice = 210
-                timer = 0
-            }
-            Gear.BREAKER -> tell("BREAKER   BOOST THROUGH GOLD CRACKS")
-            Gear.KINETIC -> tell("KINETIC   FASTER CHARGE   HARDER HITS")
-            Gear.HALO -> tell("HALO   SPIN JUMPS ERASE SHOTS")
-            Gear.LANCE -> tell("LANCE   HOLD R TO CHARGE   B TO FIRE")
-            Gear.RAPID -> tell("FIREFLY   RAPID FIRE")
-            Gear.WARD -> tell("SUN WARD   ABSORBS A HIT")
-            Gear.COIL -> tell("COIL   LONGER STORED BURST")
-            Gear.RIPPLE -> {
-                selected = Relic.RIPPLE
-                tell("RIPPLE   EXPANDING WAVE BEAM")
-            }
-            Gear.SEEKER, Gear.SALVO, Gear.SWARM, Gear.BARRAGE -> tell(when (missileCount) {
-                1 -> if (keyboardHints) "SEEKER ONLINE   HOLD K FOR MISSILES"
-                    else "SEEKER ONLINE   HOLD B FOR MISSILES"
-                2 -> "SEEKER UPGRADED   TWO TARGETS"
-                3 -> "SEEKER UPGRADED   THREE TARGETS"
-                else -> "SEEKER COMPLETE   FOUR TARGETS"
-            })
-            Gear.ECHO -> {
-                selected = Relic.ECHO
-                tell("ASTRA ONLINE   ECHO BEAM LINKED")
+        val found = inventory.found(gear = item)
+        if (item == Gear.JETS || item == Gear.PINION) {
+            world.unlock(keys,body.airJumps)
+            announce(if (body.airJumps == 2) "TRIPLE JUMP" else "DOUBLE JUMP",
+                if (keyboardHints) "PRESS SPACE AGAIN IN THE AIR" else "PRESS A AGAIN IN THE AIR",
+                if (item == Gear.JETS) "JET WINGS ACQUIRED" else "PINION ACQUIRED")
+            return
+        }
+        if (found.beam >= 0) selected = found.beam
+        val hint = when (item) {
+            Gear.BOOSTER -> "HEAD WEST AND CLIMB"
+            Gear.SLIDE -> if (keyboardHints) "DOWN + SPACE   DASH UNDER LOW GATES" else "DOWN + A   DASH UNDER LOW GATES"
+            Gear.HIGH_JUMP -> if (keyboardHints) "HOLD SPACE FROM THE GROUND" else "HOLD A FROM THE GROUND"
+            Gear.BREAKER -> "BOOST THROUGH GOLD CRACKS"
+            Gear.KINETIC -> "FASTER CHARGE   HARDER HITS"
+            Gear.HALO -> "SPIN JUMPS ERASE SHOTS"
+            Gear.LANCE -> if (keyboardHints) "HOLD E TO CHARGE   K TO FIRE" else "HOLD R TO CHARGE   B TO FIRE"
+            Gear.RAPID -> "ALL BEAMS FIRE FASTER"
+            Gear.WARD -> "ABSORBS A HIT EVERY EIGHT SECONDS"
+            Gear.COIL -> "STORED BURSTS LAST SIX SECONDS"
+            Gear.RIPPLE -> if (keyboardHints) "I   EXPANDING WAVE BEAM" else "C-DOWN   EXPANDING WAVE BEAM"
+            Gear.ECHO -> if (keyboardHints) "U   BOUNCE SHOTS FOR MORE DAMAGE" else "C-UP   BOUNCE SHOTS FOR MORE DAMAGE"
+            else -> when (missileCount) {
+                1 -> if (keyboardHints) "HOLD K TO FIRE MISSILES" else "HOLD B TO FIRE MISSILES"
+                2 -> "LOCK ON TO TWO TARGETS"
+                3 -> "LOCK ON TO THREE TARGETS"
+                else -> "LOCK ON TO FOUR TARGETS"
             }
         }
+        announce(found.label,hint,if (found.beam >= 0) "BEAM EQUIPPED" else "NEW GEAR ACQUIRED")
+    }
+
+    private fun announce(title: String, hint: String, label: String, duration: Int = 210) {
+        pickupTitle = title
+        pickupHint = hint
+        pickupLabel = label
+        pickupTicks = duration
+        timer = 0
+        fx = fx or 256
     }
 
     private fun doorStep() {
@@ -438,18 +448,15 @@ class Astralia(
         if (c.chart) {
             c.chart = false
             charts = charts or (1 shl c.zone)
-            fx = fx or 256
-            tell(if (c.zone == 0 && gear and Gear.JETS == 0) "MAP FOUND   JET WINGS ABOVE"
-                else if (keyboardHints) "AREA MAP FOUND   ENTER TO VIEW" else "AREA MAP FOUND   START TO VIEW")
+            announce("AREA MAP",if (c.zone == 0 && gear and Gear.JETS == 0) "JET WINGS ABOVE"
+                else if (keyboardHints) "ENTER TO VIEW" else "START TO VIEW","SIGNAL FOUND",150)
         }
         if (c.shard) {
             c.shard = false
             memories = memories or (1 shl c.zone)
             capacity++
             health = capacity
-            fx = fx or 256
-            tell(Doors.memories[c.zone])
-            timer = 260
+            announce("MEMORY",Doors.memories[c.zone],"MAX HEALTH INCREASED",260)
         }
     }
 
@@ -465,6 +472,7 @@ class Astralia(
     internal fun strike(damage: Int, part: Int = -1, victim: Chunk = target) {
         if (victim.boss && (!inBattle || arrivalTicks > 0 || victim !== target)) return
         if (!victim.boss && !victim.enemy) return
+        val wasLate = if (hydraBattle) fight.hydra.exposed else fight.secondPhase
         val hit = if (victim.boss && hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
         if (hit == 0) return
         if (victim.boss && hydraBattle && part in 0..2 && fight.hydra.hp[part] == 0) {
@@ -481,7 +489,13 @@ class Astralia(
         if (victim === target) {
             fight.health = maxOf(0,fight.health-hit)
             fight.flash = 5
-            if (fight.health > 0) return
+            if (fight.health > 0) {
+                if (victim.boss && !wasLate && (if (hydraBattle) fight.hydra.exposed else fight.secondPhase)) {
+                    fight.changePhase(victim.zone)
+                    fx = fx or 512
+                }
+                return
+            }
             for (p in fight.petals) p.life = 0
         } else if (victim.wounds < fight.enemyLife(victim,owned)) return
         if (victim.boss) {
@@ -491,27 +505,29 @@ class Astralia(
             victim.boss = false
             checkpoint = victim.id
             health = capacity
-            fx = fx or 8
-            owned = owned or Atlas.rewards[victim.zone]
-            world.unlock(owned,body.airJumps)
-            if (Atlas.rewards[victim.zone] != 0) inventory.found(relic = Atlas.rewards[victim.zone])
-            when (victim.zone) {
-                0 -> tell("PLUME   SIGNAL SHAFT AND FRONTIERS OPEN")
-                1 -> { selected = Relic.PRISM; tell("PRISM   SPORE HOLLOW OPEN") }
-                2 -> { selected = Relic.ORBIT; tell("ORBIT   RIME CHOIR OPEN") }
-                4 -> tell("BLOOM   DEFEATED FOES CAN HEAL")
-                5 -> tell("FROST   SLOWS ENEMY SHOTS")
-                else -> {
-                    complete = true
-                    firing = false
-                    aim.release()
-                    for (b in shots) b.life = 0
-                    missiles.clear()
-                    fx = 32
-                    // Keep the dying eye in place, even in the eastern half.
-                    return
-                }
+            val reward = Atlas.rewards[victim.zone]
+            owned = owned or reward
+            world.unlock(keys,body.airJumps)
+            if (reward == 0) {
+                complete = true
+                firing = false
+                aim.release()
+                for (b in shots) b.life = 0
+                missiles.clear()
+                fx = 32
+                // Keep the dying eye in place, even in the eastern half.
+                return
             }
+            val found = inventory.found(relic = reward)
+            if (found.beam >= 0) selected = found.beam
+            val hint = when (reward) {
+                Relic.PLUME -> "ECHO ABOVE START AREA   SIGNAL SHAFT OPEN"
+                Relic.PRISM -> "UNDERTOW AND SPORE HOLLOW OPEN"
+                Relic.ORBIT -> "BLACK KILN AND RIME CHOIR OPEN"
+                Relic.BLOOM -> "DEFEATED FOES DROP HEARTS"
+                else -> "SLOWS ENEMY SHOTS"
+            }
+            announce(found.label,hint,if (found.beam >= 0) "BEAM EQUIPPED" else "RELIC ACQUIRED",260)
             guardianBurst.start(victim.zone,fight)
             if (here !== victim) enter(here,true)
         } else {
@@ -566,7 +582,7 @@ class Astralia(
                     runOver = true
                     return
                 }
-                if (inBattle) world.unlock(owned,body.airJumps)
+                if (inBattle) world.unlock(keys,body.airJumps)
                 spawn()
                 reviveTicks = 24
                 fx = 4
@@ -644,17 +660,17 @@ class Astralia(
         if (useDoor && nearDoor && !inBattle && !jump && !input.isPressed(InputButton.B) &&
             !input.isPressed(InputButton.R) &&
             body.bank == 0 && body.slide == 0 && abs(input.leftStickX) < 400) {
-            if (Doors.open(here.lock,owned,gear)) {
+            if (Doors.open(here.lock,keys,gear)) {
                 crossing = Doors.DURATION
                 fx = fx or 128
                 return
             }
-            tell(Doors.requirement(here.lock))
+            tell(Doors.requirement(here.lock,keys))
         }
         tick = (tick+1) and 8191
         world.moveLifts(tick,body)
         if (timer > 0) timer--
-        if (jumpNotice > 0) jumpNotice--
+        if (pickupTicks > 0) pickupTicks--
         if (grace > 0) grace--
         if (hitTicks > 0) hitTicks--
         if (reviveTicks > 0) reviveTicks--
@@ -671,21 +687,21 @@ class Astralia(
         }
         if (cooldown > 0) cooldown--
         if (recoil > 0) recoil--
-        if (pressed and InputState.bitFor(InputButton.C_LEFT) != 0) {
-            // Cycle every acquired beam, including the optional ones.
-            val beams = (owned and (Relic.PRISM or Relic.ORBIT)) or
-                (if (gear and Gear.ECHO != 0) Relic.ECHO else 0) or
-                (if (gear and Gear.RIPPLE != 0) Relic.RIPPLE else 0)
-            val higher = beams and (selected*2-1).inv()
-            selected = (if (higher == 0) beams else higher).takeLowestOneBit()
+        val beam = when {
+            pressed.hit(InputButton.C_UP) && gear and Gear.ECHO != 0 -> Relic.ECHO
+            pressed.hit(InputButton.C_LEFT) && owned and Relic.PRISM != 0 -> Relic.PRISM
+            pressed.hit(InputButton.C_RIGHT) && owned and Relic.ORBIT != 0 -> Relic.ORBIT
+            pressed.hit(InputButton.C_DOWN) && gear and Gear.RIPPLE != 0 -> Relic.RIPPLE
+            else -> 0
         }
-        if (pressed and InputState.bitFor(InputButton.C_DOWN) != 0) selected = 0
+        if (beam != 0) selected = if (selected == beam) 0 else beam
 
         val bank = body.bank
         if (bank > 0) burstAim.pointBurst(input,body.grounded) else burstAim.release()
         // Only a fresh R press with a direction spends the burst. Press R
         // first with the stick centered to aim the weapon as usual.
-        val burstDirection = if (bank > 0 && pressed.hit(InputButton.R) && (burstAim.x != 0 || burstAim.y != 0))
+        val burstDirection = if (bank > 0 && pressed.hit(InputButton.R) &&
+            !input.isPressed(InputButton.L) && (burstAim.x != 0 || burstAim.y != 0))
             burstAim else null
         firing = input.isPressed(InputButton.B) && body.burst == 0
         if (burstDirection != null || body.burst > 0) aim.release() else aim.focus(input,body)
@@ -697,12 +713,13 @@ class Astralia(
         }
         if (aim.planted) body.plantFeet()
         val up = !aim.locked && (input.isPressed(InputButton.UP) || input.leftStickY > 400)
-        val down = !aim.locked && (input.isPressed(InputButton.DOWN) || input.leftStickY < -400) &&
-            !(firing && input.leftStickY < -250)
+        val holdJump = input.isPressed(InputButton.A)
+        val down = !aim.planted && (input.isPressed(InputButton.DOWN) || input.leftStickY < -400) &&
+            (holdJump || !aim.locked && !(firing && input.leftStickY < -250))
         val shoulder = input.isPressed(InputButton.L) || input.isPressed(InputButton.R)
         val burst = body.burst
-        body.step(dir, run, down, jump, input.isPressed(InputButton.A),
-            firing || shoulder || dir == 0 && (up || down), launch = burstDirection)
+        body.step(dir, run, down, jump, holdJump,
+            firing || shoulder || dir == 0 && (up || down), launch = burstDirection, strafe = aim.locked)
         if (body.shattered) {
             breachTicks = 25
             breachX = (body.x+160)/320*320
@@ -729,17 +746,21 @@ class Astralia(
             c.shrine = false
             capacity++
             health = capacity
-            fx = fx or 8
-            tell("HEART SHRINE   LIFE EXTENDED")
+            announce("HEART SHRINE","HEALTH RESTORED","MAX HEALTH INCREASED")
         }
         if (c.cache && atShrine && health < capacity) {
             c.cache = false
-            health++
-            fx = fx or 4
+            if (c.trail == Trail.REFUGE) {
+                health = capacity
+                announce("REFUGE","HEALTH RESTORED","SECRET FOUND")
+            } else {
+                health++
+                fx = fx or 4
+            }
         }
         firing = firing && body.burst == 0
         aim.update(input,body,firing)
-        chargeTicks = if (aim.planted && gear and Gear.LANCE != 0)
+        chargeTicks = if (aim.locked && gear and Gear.LANCE != 0)
             minOf(Bolt.CHARGE,chargeTicks+1) else 0
         if (arrivalTicks > 0) {
             // Give the gate a downbeat of its own. Movement, aiming and
@@ -760,7 +781,12 @@ class Astralia(
                 launch((247*x-66*y)/256, (247*y+66*x)/256)
                 launch((247*x+66*y)/256, (247*y-66*x)/256)
             }
-            cooldown = if (selected == Relic.ORBIT) 15 else 10
+            cooldown = when (selected) {
+                Relic.PRISM -> 24
+                Relic.ECHO -> 17
+                Relic.ORBIT, Relic.RIPPLE -> 15
+                else -> 10
+            }
             if (gear and Gear.RAPID != 0) cooldown -= 3
             fx = fx or 2
         }
@@ -816,8 +842,8 @@ class Astralia(
 
     override fun audio(audio: AudioContext) {
         score.play(this,audio)
-        for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.playSound(sounds[i], levels[i])
-        if (fx and 512 != 0) audio.playSound(growls[target.zone],136)
+        for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.cue(sounds[i], levels[i])
+        if (fx and 512 != 0) audio.cue(growls[target.zone],136)
         fx = 0
     }
 

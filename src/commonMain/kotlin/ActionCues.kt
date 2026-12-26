@@ -36,23 +36,20 @@ internal fun Astralia.chargeLight(r: RenderContext, x: Int, y: Int) {
     r.fillRect(u-1,v-1,3,3,PALE)
 }
 
-internal fun Astralia.jumpBanner(r: RenderContext) {
-    // Keep the player visible while they try their new jump.
-    val top = if (cameraY+120-body.y < 148) 177 else if (stats) 60 else 43
+internal fun Astralia.pickupBanner(r: RenderContext) {
+    // Keep the runner visible and clear the bottom hint strip.
+    val top = if (cameraY+120-body.y < 148) 174 else if (stats) 60 else 43
     val x = 160
-    val high = jumpPickup == Gear.HIGH_JUMP
-    val title = if (high) "HIGH JUMP" else if (body.airJumps == 2) "TRIPLE JUMP" else "DOUBLE JUMP"
-    r.fillRect(x-106,top,212,45,INK)
-    r.fillRect(x-106,top,212,1,MINT)
-    r.center(if (high) "NEW GEAR ACQUIRED" else if (jumpPickup == Gear.JETS) "JET WINGS ACQUIRED" else "PINION ACQUIRED",top+4,MINT)
-    r.center(title,top+15,PALE,2)
-    val hint = if (high) {
-        if (keyboardHints) "HOLD SPACE FROM THE GROUND" else "HOLD A FROM THE GROUND"
-    } else if (keyboardHints) "PRESS SPACE AGAIN IN THE AIR" else "PRESS A AGAIN IN THE AIR"
-    r.center(hint,top+34,GOLD)
+    val half = maxOf(116,pickupHint.length*3+10)
+    r.fillRect(x-half,top,2*half,45,INK)
+    r.fillRect(x-half,top,2*half,1,MINT)
+    r.fillRect(x-half,top+44,2*half,1,RULE)
+    r.center(pickupLabel,top+4,MINT)
+    r.center(pickupTitle,top+15,PALE,2)
+    r.center(pickupHint,top+34,GOLD)
     val lift = wave[(tick/3) and 31]/55
     for (s in -1..1 step 2) for (j in 0..2) {
-        val u = x+s*74
+        val u = x+s*85
         val v = top+19+j*4
         r.drawTriangle(u,v,u+s*(25-j*5),v-9+lift,u,v+3,if (j == 0) PALE else MINT)
     }

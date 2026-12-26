@@ -29,14 +29,14 @@ class ExpeditionTest {
                 val back = if (east) InputButton.LEFT else InputButton.RIGHT
                 val wings = base.wingGate
                 g.body.gear = Gear.BOOSTER or Gear.JETS or (if (wings == 2) Gear.PINION else 0)
-                g.world.unlock(g.owned,wings)
+                g.world.unlock(Doors.ALL,wings)
                 g.body.reset(vent.x+if (east) 24 else 296,vent.y+16)
                 val walk = pad(forward)
                 repeat(80) { g.update(walk) }
                 assertEquals(39,abs(g.body.x-vent.centerX))
                 assertFalse(base.seen)
                 g.body.gear = g.gear or Gear.SLIDE
-                g.update(pad(forward,InputButton.DOWN))
+                g.update(pad(forward,InputButton.DOWN,InputButton.A))
                 assertTrue(g.body.slide > 0)
                 val sprint = pad(forward,InputButton.Z)
                 val plate = base.switchX
@@ -53,7 +53,7 @@ class ExpeditionTest {
                 assertFalse(tip.seen)
                 val retreat = pad(back)
                 repeat(74) { g.update(retreat) }
-                g.update(pad(InputButton.R))
+                g.update(pad(InputButton.L,InputButton.R))
                 assertTrue(abs(g.body.x-base.centerX) <= 8)
                 repeat(if (wings == 1) 135 else 175) { t ->
                     g.update(if (t%40 == 39 && t < wings*40) idle else jump)
@@ -91,7 +91,7 @@ class ExpeditionTest {
             g.begin(0x1af142)
             if (n > 0) pods = pods or upgrades[n-1]
             g.body.gear = pods
-            g.world.unlock(31)
+            g.world.unlock(Doors.ALL)
             val c = g.world.cells.first { it.zone == 3 && it.wisps == 7 && it.links and Way.S == 0 }
             g.body.reset(c.x+40,c.y+16)
             g.cameraX = c.centerX

@@ -36,7 +36,7 @@ class AstraliaReplay : PortableGame {
         if (game.arrivalTicks > 0) return
         val p = game.fight
         val z = game.target.zone
-        val beat = (p.time-1)%180
+        val beat = p.patternTick%180
         val special = p.hazard.attack
         if ((special == GuardianAttack.GEYSERS || special == GuardianAttack.SPORES || special == GuardianAttack.ICE ||
                 special == GuardianAttack.ECLIPSE) &&
@@ -62,7 +62,7 @@ class AstraliaReplay : PortableGame {
         }
         // Walk out of a locked column, alternating between two firing spots.
         if (p.laser.vertical && p.laser.remaining > Laser.LIVE+17) {
-            val right = (p.time-1)/180%2 == 0
+            val right = p.patternTick/180%2 == 0
             pad.set(if (right) InputButton.RIGHT else InputButton.LEFT)
             return
         }
@@ -73,6 +73,7 @@ class AstraliaReplay : PortableGame {
         pad.setLeftStick(1000*x/length,1000*y/length)
         pad.set(InputButton.B)
         pad.set(InputButton.R)
+        pad.set(InputButton.L)
         // Clear low attacks without dropping aim.
         if (p.laser.cue == "JUMP" && p.laser.remaining in 1..Laser.LIVE+20 ||
             special == GuardianAttack.FAULT && p.hazard.age in 16..59 ||
@@ -144,7 +145,10 @@ class AstraliaReplay : PortableGame {
             pad.set(if (east) InputButton.RIGHT else InputButton.LEFT)
             pad.set(InputButton.Z)
             pad.set(InputButton.B)
-        } else pad.set(InputButton.R)
+        } else {
+            pad.set(InputButton.R)
+            pad.set(InputButton.L)
+        }
     }
 
     private fun fetch(t: Int, stop: Int) {
@@ -196,7 +200,7 @@ class AstraliaReplay : PortableGame {
     private var gateX = 0
     private fun slide(t: Int) {
         if (t == 0) {
-            val gate = game.world.cells.first { it.underpass && it.variant == 4 && it.zone >= 0 }
+            val gate = game.world.cells.first { it.trail == Trail.VENT }
             gateX = gate.x
             game.body.reset(gate.x+26,gate.y+16)
             game.cameraX = gate.centerX
@@ -204,6 +208,7 @@ class AstraliaReplay : PortableGame {
         }
         pad.set(InputButton.RIGHT,t < 98)
         pad.set(InputButton.DOWN,t == 47)
+        pad.set(InputButton.A,t == 47)
         game.update(pad)
         if (t == 56 && game.body.slide == 0 || t == 120 && (game.body.x < gateX+210 || game.body.crouched))
             failed = true
@@ -312,7 +317,7 @@ class AstraliaReplay : PortableGame {
             val elapsed = (segment-INTRO)%BATTLE
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
-                if (!game.world.accessible(z,game.owned)) failed = true
+                if (!game.world.accessible(z,game.keys)) failed = true
                 // Walk in past the western skull and let the shutter close.
                 val approach = game.world.cells[lair.id-1]
                 val x = lair.x-32
@@ -358,6 +363,7 @@ internal fun Astralia.followLanternRoute(pad: InputState, t: Int) {
         if (level < 0) pad.set(InputButton.B)
     } else {
         pad.set(InputButton.R)
+        pad.set(InputButton.L)
         pad.set(InputButton.A,t%95 < 87)
     }
 }

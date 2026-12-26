@@ -2,9 +2,13 @@ package game.astralia
 
 internal object Doors {
     const val BOOST = 64
+    const val TIDE = 128
+    const val STAG = 256
+    const val BOTH = Relic.BLOOM or Relic.FROST
+    const val ALL = Relic.PLUME or TIDE or STAG or BOTH
     const val DURATION = 26
-    val entry = intArrayOf(BOOST, Relic.PLUME, Relic.PLUME, Relic.BLOOM or Relic.FROST, Relic.PRISM, Relic.ORBIT)
-    val inner = intArrayOf(Relic.ECHO, Relic.PRISM, Relic.ORBIT, Relic.ECHO, Relic.BLOOM, Relic.FROST)
+    val entry = intArrayOf(BOOST, Relic.PLUME, Relic.PLUME, BOTH, TIDE, STAG)
+    val inner = intArrayOf(Relic.PLUME, TIDE, STAG, BOTH, Relic.BLOOM, Relic.FROST)
     val courts = arrayOf("STAR OBSERVATORY","THE CISTERN","THE FOUNDRY","EMPTY CATHEDRAL","ORCHID COURT","GLASS STATION")
     val vaults = arrayOf("MOON ARCHIVE","UNDERTOW","BLACK KILN","QUIET MACHINE","ROOT MEMORY","THE STILL SEA")
     val memories = arrayOf(
@@ -15,25 +19,23 @@ internal object Doors {
         "ASTRA   THE FOREST REMEMBERS YOUR NAME",
         "ASTRA   YOU TAUGHT ME WHAT COLD MEANS"
     )
-    fun requirement(lock: Int) = when (lock) {
+    fun requirement(lock: Int, keys: Int) = when (lock and keys.inv()) {
         BOOST -> "SEALED   NEED SPEED BOOSTER"
-        Relic.ECHO -> "SEALED   FIND ECHO IN SIGNAL SHAFT"
         Relic.PLUME -> "SEALED   NEED PLUME"
-        Relic.PRISM -> "SEALED   NEED PRISM"
-        Relic.ORBIT -> "SEALED   NEED ORBIT"
+        TIDE -> "SEALED   DEFEAT TIDEMOTHER"
+        STAG -> "SEALED   DEFEAT ASH STAG"
         Relic.BLOOM -> "SEALED   NEED BLOOM"
         Relic.FROST -> "SEALED   NEED FROST"
         else -> "SEALED   NEED BLOOM AND FROST"
     }
-    fun open(lock: Int, owned: Int, gear: Int) = when (lock) {
+    fun open(lock: Int, keys: Int, gear: Int) = when (lock) {
         BOOST -> gear and Gear.BOOSTER != 0
-        Relic.ECHO -> gear and Gear.ECHO != 0
-        else -> owned and lock == lock
+        else -> keys and lock == lock
     }
 }
 
 internal fun Astralia.doorHint(c: Chunk): String {
-    if (!Doors.open(c.lock,owned,gear)) return Doors.requirement(c.lock)
+    if (!Doors.open(c.lock,keys,gear)) return Doors.requirement(c.lock,keys)
     val dest = world.cells[c.door]
     return when {
         !dest.interior -> "UP   RETURN OUTSIDE"

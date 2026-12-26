@@ -35,13 +35,14 @@ internal class Hydra {
     }
 
     fun update(p: Patterns, c: Chunk, body: Runner) {
-        val t = p.time
-        for (i in 0..2) if (flash[i] > 0) flash[i]--
+        val t = p.patternTick
         if (exposed) {
             // A fresh downbeat on exposure, even if the last crown fell mid-cast.
             if (beat in 4..33) p.windup = beat-3
             if (beat == 34) p.fan(body,2)
+            if (beat in 36..57) p.windup = beat-35
             if (beat == 58) p.fan(body,0)
+            if (beat == 34 || beat == 68 || beat == 143) p.recover()
             if (beat == 82) {
                 p.special(if (eclipse) GuardianAttack.ECLIPSE else GuardianAttack.AFTERSHOCK,c,body.x)
                 eclipse = !eclipse
@@ -71,6 +72,7 @@ internal class Hydra {
                     p.emit(x[i],y[i],j*166+(body.x-x[i]).coerceIn(-174,174),305-abs(j)*32,-12)
             }
         }
+        if (beat == 77) p.recover()
         beat = (beat+1)%78
     }
 

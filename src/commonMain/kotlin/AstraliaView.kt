@@ -11,6 +11,39 @@ internal const val VIOLET = 0xffe8a9be.toInt()
 internal fun RenderContext.center(s: String, y: Int, color: Int, size: Int = 1) =
     drawText(s, 160 - s.length * 3 * size, y, color, size)
 
+// Draw on the collision plane. Split each face into lit and shaded facets
+// and run a continuous district-colored lip across every change of grade.
+private fun RenderContext.slope(c: Chunk, x: Int, y: Int) {
+    val line = c.contour
+    val edge = Atlas.colors[c.zone]
+    for (i in 0 until line.segments) {
+        val l = x+line.x(i)
+        val r = x+line.x(i+1)
+        if (r < 0 || l >= 320) continue
+        val a = y-line.height(i)
+        val b = y-line.height(i+1)
+        if (minOf(a,b) >= 240) continue
+        val foot = y+3
+        val mid = l+(r-l)*(3+(i+c.variant)%3)/8
+        drawTriangle(l,a,r,b,mid,foot,rockColors[c.zone])
+        drawTriangle(l,a,mid,foot,l,foot,dim[c.zone])
+        drawTriangle(r,b,r,foot,mid,foot,0xff34203a.toInt())
+        // A little seam of crystals inside the deeper faces.
+        if (line.height(i)+line.height(i+1) >= 80 && (i+c.variant)%2 == 0) {
+            val v = (a+b)/2+15
+            val u = (l+r)/2
+            drawTriangle(u-6,v+5,u+4,v-7,u+2,v+5,dim[c.zone])
+            drawTriangle(u-6,v+5,u+4,v-7,u-2,v+3,edge)
+            fillRect(u+5,v+6,3,2,VIOLET)
+        }
+        if (a == b) fillRect(l,a,r-l,3,edge)
+        else {
+            drawTriangle(l,a,r,b,l,a+3,edge)
+            drawTriangle(l,a+3,r,b,r,b+3,edge)
+        }
+    }
+}
+
 private fun Astralia.scenery(r: RenderContext) {
     val z = here.zone
     if (r.supportsWorld3D) window.beginScene(r,cameraX,cameraY,z)
@@ -18,62 +51,10 @@ private fun Astralia.scenery(r: RenderContext) {
     val l = 160-cameraX
     val floor = 120+cameraY
     window.update(world,here,cameraX,cameraY)
+    panorama(r)
     world.visit(cameraX-160,cameraY-120,cameraX+159,cameraY+119) { c ->
         if (!window.shows(c)) return@visit
-        if (r.supportsWorld3D) {
-            val plant = if (c.zone == 0) Art.LOTUS else WorldArt.GROWTH+c.zone
-            val u = c.x+160
-            when {
-                c.kind == Place.WORKS -> {
-                    val angle = c.crankPhase(tick)*4
-                    window.mesh(r,WorldArt.WORKS,u,c.y,-54,scale=1200)
-                    window.mesh(r,WorldArt.GEAR,u-38,c.y+112,-25,256,angle)
-                    window.mesh(r,WorldArt.GEAR,u+38,c.y+112,-25,256,(43-angle) and 1023)
-                    val lift = c.blocks[c.lift]
-                    window.mesh(r,Art.PRISM,u,lift.top-10,-7,angle,scale=550)
-                }
-                c.kind == Place.TERRACE || c.kind == Place.CITY && c.zone < 3 ->
-                    window.mesh(r,WorldArt.CITY,u,c.y,-91,scale=1050+70*(c.col%4))
-                c.kind == Place.CHIMNEY -> window.mesh(r,WorldArt.WORKS,u,c.y+12,-38,scale=910)
-                c.eastTower || c.kind == Place.RELAY -> {
-                    window.mesh(r,WorldArt.WORKS,u,c.y,-59,scale=1200)
-                    window.mesh(r,WorldArt.GEAR,u+52,c.y+122,-32,256,(tick*2) and 1023,scale=1850)
-                    window.mesh(r,plant,u,c.y+12,-16,scale=490)
-                }
-                c.room == 0 && c.kind == Place.GROVE && c.row == world.cells[world.lairs[0]].row -> {
-                    // Looking back over Bell Court from the high path.
-                    window.mesh(r,WorldArt.CITY,u,c.y-14,-114,scale=860)
-                    window.mesh(r,plant,u-58,c.y+7,-46,scale=590)
-                }
-                c.kind == Place.PASSAGE || c.kind == Place.GROTTO -> {
-                    // Leave open shafts clear of the cave floor and roof.
-                    val shaft = c.exits and (Way.N or Way.S) != 0
-                    if (!shaft) window.mesh(r,WorldArt.CAVE,u,c.y,-112,scale=1160)
-                    if (shaft || c.variant%3 != 1) {
-                        val flank = if (c.variant%2 == 0) -48 else 48
-                        window.mesh(r,plant,u+flank,c.y+12,-63,scale=580+c.variant%4*110)
-                    }
-                }
-                else -> {
-                    val size = if (c.lair >= 0) 1000 else 790+c.variant%5*105
-                    window.mesh(r,plant,u,c.y+16,-83,scale=size)
-                    if (c.door < 0 && (c.kind == Place.GROVE || c.kind == Place.HIVE)) {
-                        val flank = if (c.variant%2 == 0) -84 else 84
-                        window.mesh(r,plant,u+flank,c.y+9,-40,scale=610)
-                        if (c.exits and Way.S == 0) {
-                            val offset = if (c.col%2 == 0) 66 else -66
-                            window.mesh(r,WorldArt.FRONDS,u+offset,c.y+6,18)
-                        }
-                    }
-                }
-            }
-        } else {
-            for (i in 0..6) {
-                val x = c.x+20+i*44+l
-                val y = floor-c.y-16
-                r.drawTriangle(x-15,y,x+15,y,x,y-40-(i*73+c.variant*11)%100,dim[c.zone])
-            }
-        }
+        surroundings(r,c)
         for (i in 0 until c.count) {
             val b = c.blocks[i]
             if (abs(b.left+b.width/2-cameraX) > 175+b.width/2 || abs(b.bottom+b.height/2-cameraY) > 135+b.height/2) continue
@@ -93,36 +74,34 @@ private fun Astralia.scenery(r: RenderContext) {
                 // Recess the shaft bridge so even the raised arrows (+6)
                 // stay behind the player and both adjoining rock faces.
                 if ((hydraBattle || complete) && b.shape == WorldArt.STEP) {
-                    // Keep the shelf behind the necks. Compensate for moving
-                    // it 10% farther from the lens so its hitbox stays exact.
-                    window.mesh(r,b.shape,b.left+(b.left-cameraX)/10,b.bottom+(b.bottom-cameraY)/10,
-                        -30,scale=1100)
+                    window.anchored(r,b.shape,b.left,b.bottom,30)
                 } else {
                     val depth = if (c.kind == Place.CHIMNEY && b.oneWay) -8 else 0
-                    window.mesh(r,b.shape,b.left,b.bottom,depth)
+                    val mesh = if (b.shape == WorldArt.WALL && b.height == 240) WorldArt.SHAFT_WALL else b.shape
+                    if (depth == 0) window.mesh(r,mesh,b.left,b.bottom,0)
+                    else window.anchored(r,mesh,b.left,b.bottom,-depth)
                 }
             } else {
-                r.fillRect(b.left+l,floor-b.top,b.width,b.height,INK)
-                r.fillRect(b.left+l,floor-b.top,b.width,3,if (b.oneWay) MINT else VIOLET)
+                val x = b.left+l
+                val y = floor-b.top
+                r.fillRect(x,y,b.width,b.height,INK)
+                if (b.shape == WorldArt.WALL) {
+                    // Carry the same broken rock seam through stacked walls.
+                    for (j in 0..5) {
+                        val a = y+b.height*j/6
+                        val z = y+b.height*(j+1)/6
+                        if (a >= 240 || z < 0) continue
+                        val tip = x+if (j%2 == 0) 4 else 13
+                        r.drawTriangle(x,a,tip,z,x,z,rockColors[c.zone])
+                        r.drawTriangle(x+16,z,tip,a,x+16,a,dim[c.zone])
+                    }
+                } else r.fillRect(x,y,b.width,3,if (b.oneWay) MINT else VIOLET)
             }
         }
         if (c.ramp) {
             val x = c.x+l
             val y = floor-c.y-16
-            val slope = 0xff453455.toInt()
-            val a = x+c.summit-c.plateau
-            val b = x+c.summit+c.plateau
-            val color = Atlas.colors[c.zone]
-            r.drawTriangle(a-80,y,a,y-24,a,y,slope)
-            r.fillRect(a,y-24,b-a,24,slope)
-            r.drawTriangle(b,y-24,b+80,y,b,y,slope)
-            r.drawTriangle(a-80,y,a,y-24,a,y-20,color)
-            r.fillRect(a,y-24,b-a,4,color)
-            r.drawTriangle(b,y-24,b+80,y,b,y-20,color)
-            for (i in 0..3) {
-                val u = c.summit-60+40*i
-                r.fillRect(x+u,y-c.rampRise(c.x+u)+8,9,2,0xff76546a.toInt())
-            }
+            r.slope(c,x+c.rampOffset,y)
             if (c.basin == 2) for (i in 0..2) {
                 val v = y-78-10*i-(tick/3)%10
                 val u = x+c.summit
@@ -152,6 +131,14 @@ private fun Astralia.scenery(r: RenderContext) {
                 if (x in -6..326 && y in -24..264) {
                     for (i in -2..2) r.fillRect(x-2+(i%2)*3,y+i*9,4,8,if (i==0) PALE else GOLD)
                 }
+            }
+        }
+        if (c.id == world.junction && seekingEcho) {
+            val x = l+c.centerX
+            for (i in 0..2) {
+                val y = floor-c.y-108-13*i-(tick/3)%13
+                for (s in -1..1 step 2)
+                    r.drawTriangle(x,y-8,x+s*11,y+2,x,y-2,if (i == 2) PALE else MINT)
             }
         }
         if (c.wingGate > 0) {
@@ -186,7 +173,7 @@ private fun Astralia.scenery(r: RenderContext) {
         }
         if (c.shrine) {
             if (r.supportsWorld3D) {
-                window.mesh(r,Art.ROOT,c.pickupX,c.y+16,-8)
+                window.anchored(r,Art.ROOT,c.pickupX,c.y+16,8)
                 window.mesh(r,Art.PRISM,c.pickupX,c.y+37+abs((tick and 63)-32)/5,2,(tick*6) and 1023)
             } else {
                 r.fillRect(l+c.pickupX-5,floor-c.y-50,10,30,MINT)
@@ -197,12 +184,16 @@ private fun Astralia.scenery(r: RenderContext) {
             if (r.supportsWorld3D) window.mesh(r,Art.PLUME,c.pickupX,c.y+34,0,(tick*8) and 1023,scale=600)
             else r.fillRect(l+c.pickupX-4,floor-c.y-38,8,8,GOLD)
         }
-        if (c.trail == Trail.VENT) {
-            val u = l+c.centerX
+        if (c.lowGate) {
+            val u = l+c.x+c.tunnelLeft+32
             val v = floor-c.y-16
             for (side in -1..1 step 2) {
-                for (j in 0..2) r.fillRect(u+side*(37+j*4),v-22-j*6,2,3,Atlas.colors[c.zone])
-                r.fillRect(u+side*28,v-12,2,8,if (tick and 32 == 0) GOLD else VIOLET)
+                // A short overhanging lip outlines the 32px dash opening.
+                val edge = u+side*32
+                r.fillRect(minOf(edge,edge+side*12),v-35,13,3,GOLD)
+                r.fillRect(edge-1,v-43,3,10,GOLD)
+                for (j in 0..2) r.fillRect(edge+side*(4+j*5),v-20,2,2,
+                    if ((tick/8)%3 == 2-j) PALE else Atlas.colors[c.zone])
             }
         }
         if (c.switchX != 0) {
@@ -241,6 +232,14 @@ private fun Astralia.scenery(r: RenderContext) {
             r.fillRect(x-2,y-11,4,9,PALE)
         }
         if (hydraBattle) drawHydra(r) else if (inBattle) creature(r,target,true)
+        if (inBattle && fight.phaseTicks > 0) {
+            val d = 34+fight.phaseTicks%40
+            val tint = if (fight.phaseTicks%40 < 20) GOLD else PINK
+            for (i in 0..31 step 2) {
+                val a = (tick/2+i) and 31
+                r.fillRect(l+fight.x+wave[a]*d/256-2,floor-fight.y+wave[(a+8) and 31]*d/256-2,4,4,tint)
+            }
+        }
         if (inBattle && fight.windup > 0) {
             val d = 52-fight.windup
             for (i in 0..31 step 4) {
@@ -319,7 +318,7 @@ private fun Astralia.actors(r: RenderContext) {
     val f = 120+cameraY
     val x = body.x+l
     val y = f-body.y
-    val point = if (firing || aim.planted) aim else null
+    val point = if (firing || aim.locked) aim else null
     val facing = if (point != null && point.x != 0) point.x.compareTo(0) else body.face
     val flash = hitTicks > 29 || grace in 1..65 && grace and 4 != 0
     pilgrim.draw(r,x,y,facing,tick,body,point,recoil,flash)
@@ -490,7 +489,7 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     r.drawText(weapon,73,top+5,if (owned and 1 == 0) GOLD else MINT,1)
     if (aim.locked && !hydraBattle) {
         r.fillRect(131,top,56,16,INK)
-        r.center("AIM",top+4,MINT)
+        r.center(if (aim.planted) "AIM" else "STRAFE",top+4,MINT)
     }
     if (gear and Gear.WARD != 0) r.fillRect(119,top+4,3,9,if (ward == 0) MINT else VIOLET)
     val charge = if (body.bank > 0) body.bank*108/body.bankDuration else body.speedTicks*108/body.chargeTime
@@ -504,6 +503,7 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     r.fillRect(181,9,130,17,INK)
     val warning = when {
         !inBattle || arrivalTicks > 0 -> ""
+        fight.phaseTicks > 0 -> if (hydraBattle) "EYE OPENING" else "PHASE TWO"
         fight.laser.remaining > 0 -> fight.laser.cue
         fight.hazard.attack != null -> fight.hazard.attack?.cue.orEmpty()
         fight.bodyAttack -> "DANGER"
@@ -515,25 +515,24 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     else r.drawText(here.placeName(),186,14,Atlas.colors[here.zone],1)
     if (inBattle && (fight.laser.remaining > 0 || fight.hazard.attack != null) && target.zone >= 3 && fight.secondPhase)
         r.drawText("X2",295,28,PINK,1)
-    if (jumpNotice > 0 && !inBattle) jumpBanner(r)
+    if (pickupTicks > 0 && !inBattle) pickupBanner(r)
     val text = when {
         hydraBattle && fight.hydra.exposed -> "IRIS   EYE EXPOSED"
         inBattle -> Atlas.guardians[target.zone]
-        jumpNotice > 0 -> ""
+        pickupTicks > 0 -> ""
         nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
         timer > 0 -> notice
+        here.id == world.start && seekingEcho -> "ECHO   CLIMB EAST THEN WEST TO THE SHAFT"
+        here.id == world.junction && seekingEcho -> "CLIMB HERE   ECHO BEAM ABOVE"
+        here.id == world.junction-Atlas.COLS && seekingEcho -> "UP TO SIGNAL SHAFT   ECHO BEAM"
         here.id == world.junction && owned and Relic.PLUME == 0 ->
             if (body.y > here.y+72) "SIGNAL SHAFT   NEED PLUME" else "WEST   OBSERVATORY     EAST   LANTERN"
         here.switchX != 0 -> "SKY LOCK   BOOST OVER THE GOLD PLATE"
         here.wingGate > body.airJumps -> if (here.wingGate == 1)
             "NEED DOUBLE JUMP   JET WINGS OR PINION" else "NEED TRIPLE JUMP   JET WINGS AND PINION"
         here.underpass && !body.hasSlide -> "SEALED   NEED SLIDE"
-        here.links != here.exits -> when (here.zone) {
-            0 -> "SEALED   SEEK THE LANTERN"
-            1 -> "SEALED   SEEK TIDEMOTHER"
-            2 -> "SEALED   SEEK ASH STAG"
-            else -> "SEALED   NEED BLOOM AND FROST"
-        }
+        here.lowGate -> if (keyboardHints) "DOWN + SPACE   LOW DASH" else "DOWN + A   LOW DASH"
+        here.links != here.exits -> world.frontierHint(here,keys)
         lessons.text.isNotEmpty() -> lessons.text
         here.cracks != 0 && !body.hasBreaker -> "SEALED   NEED BREAKER"
         else -> ""

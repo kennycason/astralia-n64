@@ -11,7 +11,7 @@ import javax.imageio.ImageIO
 fun main(args: Array<String>) {
     val world = Atlas()
     world.generate(args[1].toInt(16))
-    world.unlock(Relic.PLUME or Relic.PRISM or Relic.ORBIT or Relic.BLOOM or Relic.FROST,airJumps=2)
+    world.unlock(Doors.ALL,airJumps=2)
     val image = BufferedImage(1360, 1308, BufferedImage.TYPE_INT_RGB)
     val g = image.createGraphics()
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -64,7 +64,7 @@ fun main(args: Array<String>) {
         } else g.fillRoundRect(x-9,y-9,18,18,5,5)
         g.color = hues[c.zone]
         if (c.kind != Place.PASSAGE) g.drawRoundRect(x-9,y-9,18,18,5,5)
-        if (c.trail == Trail.VENT) {
+        if (c.lowGate) {
             g.color = gold
             g.fillRect(x-6,y-1,13,3)
         } else if (c.trail == Trail.RUNWAY) {
@@ -105,7 +105,7 @@ fun main(args: Array<String>) {
         diamond(x+11,y)
     }
     val col = 1050
-    val rewards = arrayOf("Plume  /  Shaft and frontiers","Prism  /  Double damage","Orbit  /  Three-way shot",
+    val rewards = arrayOf("Plume  /  Shaft and frontiers","Prism  /  Triple damage","Orbit  /  Three-way shot",
         "Final encounter","Bloom  /  Healing drops","Frost  /  Slower bullets")
     val order = intArrayOf(0,1,4,2,5,3)
     for ((index,i) in order.withIndex()) {
@@ -121,7 +121,7 @@ fun main(args: Array<String>) {
     text("Boss hall",col+30,618,16,paper)
     g.color = paper
     g.fillRect(col,642,16,8)
-    text("Relic gate",col+30,652,16,paper)
+    text("Frontier gate",col+30,652,16,paper)
     g.color = gold
     g.fillRect(col+6,674,4,12)
     text("Breakable wall",col+30,686,16,paper)
@@ -137,14 +137,14 @@ fun main(args: Array<String>) {
     text("R  Ripple     M  Seeker     U  High Jump",col+30,820,14,paper)
     text("Beyond the gates",36,813,26,paper,true)
     text("White doors lead to courts. Gold doors lead to vaults.  +  Map signal     ★  Memory",328,811,16,mist)
-    val keys = arrayOf("Echo","Prism","Orbit","Echo","Bloom","Frost")
+    val keys = arrayOf("Plume","Tidemother","Ash Stag","Bloom + Frost","Bloom","Frost")
     for ((index,z) in order.withIndex()) {
         val left = 36+(index%3)*436
         val top = 840+(index/3)*202
         g.color = Color(0x1c1834)
         g.fillRoundRect(left,top,416,184,18,18)
         text(Atlas.names[z],left+17,top+26,16,hues[z],true)
-        text("Vault key   /   ${keys[z]}",left+236,top+26,14,gold)
+        text("Vault   /   ${keys[z]}",left+214,top+26,14,gold)
         text(Doors.courts[z],left+17,top+55,13,paper,true)
         text(Doors.vaults[z],left+230,top+55,13,paper,true)
         for (c in world.cells) {

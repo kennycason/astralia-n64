@@ -76,19 +76,21 @@ class EncounterTest {
             var sawSweep = false
             var sawColumn = false
             var elapsed = 0
-            while (g.inBattle && elapsed < 900) {
+            while (g.inBattle && elapsed < 1500) {
                 val laser = g.fight.laser
                 pad.reset()
                 if (laser.vertical && laser.remaining > Laser.LIVE+17) {
                     sawColumn = true
                     pad.set(InputButton.RIGHT)
                 } else {
-                    pad.set(InputButton.B)
+                    // Observe a full cycle before finishing the fight.
+                    pad.set(InputButton.B,sawColumn || g.fight.health > 26)
                     pad.set(InputButton.R,g.fight.y > g.palm+31)
+                    pad.set(InputButton.UP,g.fight.y > g.palm+31)
                 }
                 val sweep = !laser.vertical && laser.remaining in 1..Laser.LIVE+20
                 if (sweep) sawSweep = true
-                pad.set(InputButton.A,sweep || elapsed in 78..119 || elapsed in 322..363)
+                pad.set(InputButton.A,sweep || g.fight.phaseTicks == 0 && (g.fight.patternTick%540 in 78..119 || g.fight.patternTick%540 in 322..363))
                 g.update(pad)
                 assertEquals(if (g.inBattle) entryHealth else g.capacity,g.health,"seed $seed frame $elapsed")
                 elapsed++
@@ -128,7 +130,7 @@ class EncounterTest {
             below.links = Way.N
             arena.links = arena.links or Way.N
             a.cells[arena.id+1].links = a.cells[arena.id+1].links or Way.S
-            a.unlock(31)
+            a.unlock(Doors.ALL)
             val original = a.cells.map { it.exits }
             for (id in a.lairs) {
                 val west = a.cells[id]
@@ -147,7 +149,7 @@ class EncounterTest {
                         assertTrue(b.y in c.y+16..c.y+224-Runner.HEIGHT)
                     }
                 }
-                a.unlock(31)
+                a.unlock(Doors.ALL)
                 assertEquals(original,a.cells.map { it.exits })
                 assertTrue(a.cells.all { it.gates == 0 })
             }
@@ -297,7 +299,7 @@ class EncounterTest {
             var casts = 0
             var marked = false
             var attacks = 0
-            repeat(720) {
+            repeat(1440) {
                 f.update(c,b,true)
                 val active = f.petals.count { it.life > 0 }
                 if (f.laser.remaining > 0) assertEquals(0,active,"zone $z at ${f.time}")
