@@ -5,6 +5,7 @@ import com.kengine.assets.PortableAssetCatalog
 import com.kengine.assets.PortableSpriteSheetAsset
 import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 
 private const val TILE = 24
 private const val SHEET = "gear"
@@ -27,12 +28,12 @@ internal fun RenderContext.gearIcon(gear: Int, x: Int, y: Int, scale: Int = 1) {
 internal fun RenderContext.itemIcon(item: Item, x: Int, y: Int, tint: Int) {
     drawTriangle(x-33,y,x,y-27,x+33,y,PANEL)
     drawTriangle(x-33,y,x,y+27,x+33,y,PANEL)
-    star(x-44,y,3,tint)
-    star(x+44,y,3,tint)
+    drawStar(x-44,y,3,tint)
+    drawStar(x+44,y,3,tint)
     when (item) {
         Item.PULSE -> {
             for (i in 0..2) fillRect(x-21+i*4,y-5+i*5,19,2,tint)
-            star(x+8,y,11,PALE)
+            drawStar(x+8,y,11,PALE)
             fillRect(x+6,y-2,5,5,tint)
         }
         Item.PRISM -> {
@@ -44,13 +45,13 @@ internal fun RenderContext.itemIcon(item: Item, x: Int, y: Int, tint: Int) {
         }
         Item.ORBIT -> for (i in -1..1) {
             drawTriangle(x-19,y,x+11,y+i*12-1,x+11,y+i*12+2,tint)
-            star(x+12,y+i*12,5,PALE)
+            drawStar(x+12,y+i*12,5,PALE)
         }
         Item.PLUME -> {
             for (s in -1..1 step 2) for (i in 0..2) {
                 drawTriangle(x+4*s,y+i*5,x+(23-4*i)*s,y-15+i*9,x+4*s,y+i*5+4,tint)
             }
-            star(x,y,13,PALE)
+            drawStar(x,y,13,PALE)
         }
         Item.BLOOM -> {
             for (i in 0..31 step 4) {
@@ -58,14 +59,14 @@ internal fun RenderContext.itemIcon(item: Item, x: Int, y: Int, tint: Int) {
                 val v = y+wave[(i+8) and 31]/14
                 drawTriangle(x,y,u-(v-y)/4,v+(u-x)/4,u+(v-y)/4,v-(u-x)/4,tint)
             }
-            star(x,y,6,GOLD)
+            drawStar(x,y,6,GOLD)
         }
         Item.FROST -> {
             for (i in -6..6) {
                 fillRect(x+2*i,y+2*i,3,3,MINT)
                 fillRect(x+2*i,y-2*i,3,3,MINT)
             }
-            star(x+1,y+1,17,PALE)
+            drawStar(x+1,y+1,17,PALE)
         }
         else -> gearIcon(item.gear,x,y,2)
     }

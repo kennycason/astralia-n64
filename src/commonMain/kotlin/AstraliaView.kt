@@ -2,6 +2,10 @@ package game.astralia
 
 import com.kengine.render.RenderContext
 import com.kengine.render.RenderAssetId
+import com.kengine.render.drawCenteredText
+import com.kengine.render.drawStar
+import com.kengine.render.elapsedTimeWidth
+import com.kengine.render.textWidth
 import kotlin.math.abs
 
 private val petals = RenderAssetId.sprite("petals")
@@ -9,7 +13,7 @@ internal val dim = intArrayOf(0xff683264.toInt(),0xff675325.toInt(),0xff334577.t
 internal const val VIOLET = 0xffe8a9be.toInt()
 
 internal fun RenderContext.center(s: String, y: Int, color: Int, size: Int = 1) =
-    drawText(s, 160 - s.length * 3 * size, y, color, size)
+    drawCenteredText(s, 160, y, color, size)
 
 // Draw on the collision plane. Split each face into lit and shaded facets
 // and run a continuous district-colored lip across every change of grade.
@@ -173,7 +177,7 @@ private fun Astralia.scenery(r: RenderContext) {
             val y = floor-c.itemY-abs((tick and 63)-32)/10
             r.gearIcon(c.item,x,y)
             val glint = 4-abs((tick and 31)-16)/2
-            if (glint > 1) r.star(x+if (tick and 32 == 0) 12 else -12,y-8,glint,PALE)
+            if (glint > 1) r.drawStar(x+if (tick and 32 == 0) 12 else -12,y-8,glint,PALE)
         }
         if (c.shrine) {
             if (r.supportsWorld3D) {
@@ -352,7 +356,7 @@ private fun Astralia.actors(r: RenderContext) {
         val u = l+impactX
         val v = f-impactY
         val d = (if (inBattle) 33 else 25)-impactTicks*2
-        if (impactTicks >= 6) r.star(u,v,2*impactTicks-6,PALE)
+        if (impactTicks >= 6) r.drawStar(u,v,2*impactTicks-6,PALE)
         for (i in 0..31 step 4) {
             val a = wave[i]
             val b = wave[(i+8) and 31]
@@ -530,7 +534,7 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     for (i in 0 until missileCount) r.fillRect(114-i*6,top+23,4,3,if (i < missiles.active) PINK else GOLD)
     r.drawText(weapon,73,top+5,if (owned and 1 == 0) GOLD else MINT,1)
     if (showTimer) {
-        val width = runClockWidth(runTicks)
+        val width = elapsedTimeWidth(runTicks)
         val panel = maxOf(50,width+6)
         // Keep the route signs and boss prompts clear even on 100-hour runs.
         val y = if (127+panel <= 191) top else top+21
@@ -610,7 +614,8 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
         r.fillRect(77,224,maxOf(1,166*fight.health/fight.maximum),4,if (fight.secondPhase) PINK else GOLD)
     } else if (text.isNotEmpty()) {
         val y = if (here.trial) top+40 else 214
-        r.fillRect(152-text.length*3,y,16+text.length*6,15,INK)
+        val width = textWidth(text)
+        r.fillRect(152-width/2,y,16+width,15,INK)
         r.center(text,y+4,if (body.bank > 0) GOLD else PALE)
     }
     if (reviveTicks > 0) drawReturn(r)

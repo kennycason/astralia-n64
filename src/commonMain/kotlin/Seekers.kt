@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 import kotlin.math.abs
 
 internal const val SEEKING = 128
@@ -175,7 +176,7 @@ internal class MissileRack {
                 val x = 160+lock.hitX-cx
                 val y = cy+120-lock.hitY
                 val d = 4+(13-lock.impact)*2
-                if (lock.impact > 6) r.star(x,y,lock.impact+3,PALE)
+                if (lock.impact > 6) r.drawStar(x,y,lock.impact+3,PALE)
                 for (i in 0..31 step 4) r.fillRect(x+wave[i]*d/256-1,y+wave[(i+8) and 31]*d/256-1,3,3,MINT)
             }
             val b = lock.bolt

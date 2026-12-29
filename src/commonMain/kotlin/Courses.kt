@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 import kotlin.math.abs
 
 // A crossing leaves 56 pixels of safe stone on both sides. Each arrangement
@@ -158,5 +159,5 @@ internal fun Astralia.drawHeartPiece(r: RenderContext, c: Chunk) {
         r.drawTriangle(x,y,x+side*8,y,x,y+8,PINK)
     }
     r.fillRect(x-1,y-1,2,5,GOLD)
-    if (tick and 31 < 12) r.star(x+11,y-6,4,GOLD)
+    if (tick and 31 < 12) r.drawStar(x+11,y-6,4,GOLD)
 }

@@ -1,6 +1,8 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
+import com.kengine.render.textWidth
 import kotlin.math.abs
 
 // A mint wake means speed. Four gold sparks mean the stored burst will
@@ -20,7 +22,7 @@ internal fun Astralia.chargeLight(r: RenderContext, x: Int, y: Int) {
                 val b = y+wave[(t+8) and 31]*radius/256
                 r.fillRect(a-1,b-1,4-trail,4-trail,color)
             }
-            r.star(u,v,if (body.bank < 45 && tick and 4 == 0) 2 else 5,color)
+            r.drawStar(u,v,if (body.bank < 45 && tick and 4 == 0) 2 else 5,color)
             r.fillRect(u-1,v-1,3,3,PALE)
         } else {
             r.fillRect(u-body.face*6,v,13,2,color)
@@ -40,7 +42,7 @@ internal fun Astralia.pickupBanner(r: RenderContext) {
     // Anchor to the bottom hint strip even while climbing or falling.
     val top = 195
     val x = 160
-    val half = maxOf(116,pickupHint.length*3+10)
+    val half = maxOf(116,textWidth(pickupHint)/2+10)
     r.fillRect(x-half,top,2*half,38,INK)
     r.fillRect(x-half,top,2*half,1,MINT)
     r.fillRect(x-half,top+37,2*half,1,RULE)

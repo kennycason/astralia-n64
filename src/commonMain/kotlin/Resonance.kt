@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 
 internal const val ARRIVAL = 54
 internal const val REVEAL = 14
@@ -43,7 +44,7 @@ internal fun Astralia.drawArrival(r: RenderContext) {
             r.drawTriangle(x-w,y,x,y+d*h,x+w,y,color)
             r.drawTriangle(x-w,y,x,y+d*h/2,x+w,y,PALE)
         }
-        r.star(x,y,h,PALE)
+        r.drawStar(x,y,h,PALE)
     }
 }
 
@@ -69,7 +70,7 @@ internal class Shards {
         if (t < 10) {
             val d = 15-t
             for (s in -1..1 step 2) r.drawTriangle(u-d,v,u,v+s*d,u+d,v,color)
-            r.star(u,v,22-2*t,PALE)
+            r.drawStar(u,v,22-2*t,PALE)
         }
         for (i in 0..7) {
             val a = (i*4+x) and 31

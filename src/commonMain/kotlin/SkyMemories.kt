@@ -2,6 +2,9 @@ package game.astralia
 
 import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderContext
+import com.kengine.render.drawDecimalRight
+import com.kengine.render.drawRightAlignedText
+import com.kengine.render.drawStar
 
 internal object Instruments {
     val sheet = RenderAssetId.sprite("instruments")
@@ -43,12 +46,12 @@ internal fun Astralia.instrument(r: RenderContext, c: Chunk) {
     r.drawSprite(Instruments.sheet,x-56,floor-114,112,112,frame=c.zone)
     if (!seen) {
         val y = peak-6+wave[t and 31]/90
-        r.star(x,y,8,MINT)
-        r.star(x,y,4,PALE)
+        r.drawStar(x,y,8,MINT)
+        r.drawStar(x,y,4,PALE)
     }
     // Keep each machine moving even after its memory has been read.
     when (c.zone) {
-        0 -> r.star(x+38,floor-96,4+wave[t and 31]/85,PALE)
+        0 -> r.drawStar(x+38,floor-96,4+wave[t and 31]/85,PALE)
         1 -> for (i in 0..3) {
             val a = (i*8+t) and 31
             r.fillRect(x+wave[a]*36/256-1,floor-69+wave[(a+8) and 31]*36/256,3,3,PALE)
@@ -62,7 +65,7 @@ internal fun Astralia.instrument(r: RenderContext, c: Chunk) {
         3 -> for (i in 0..2) {
             val a = (i*11+t) and 31
             val u = wave[a]/4
-            r.star(x+u,floor-68+wave[(a+8) and 31]/11+u/3,3,GOLD)
+            r.drawStar(x+u,floor-68+wave[(a+8) and 31]/11+u/3,3,GOLD)
         }
         5 -> for (i in 0..2) {
             val u = x-36+36*i
@@ -175,7 +178,7 @@ internal fun Astralia.skyView(r: RenderContext) {
     for (i in 0..p.lastIndex step 2) {
         val y = p[i+1]+drift
         val radius = if (t in 2*i..2*i+6) 7 else if (i%6 == 0) 4 else 2
-        r.star(kotlin.math.abs(p[i])+offset,y,radius,if (t >= 2*i) PALE else VIOLET)
+        r.drawStar(kotlin.math.abs(p[i])+offset,y,radius,if (t >= 2*i) PALE else VIOLET)
         r.fillRect(kotlin.math.abs(p[i])+offset-1,y-1,3,3,GOLD)
     }
     // Mountain silhouettes against the light of the planet.
@@ -189,7 +192,7 @@ internal fun Astralia.skyView(r: RenderContext) {
     r.fillRect(0,157,320,1,RULE)
     r.center(Doors.courts[here.zone],12,PALE)
     r.drawText("SKY",15,12,MINT,1)
-    r.healthNumber(skySeen.countOneBits(),44,12,PALE)
+    r.drawDecimalRight(skySeen.countOneBits(),44,12,PALE)
     r.drawText("/6",44,12,PALE,1)
     r.fillRect(119,151,82,13,INK)
     r.center("THE PILGRIM",154,MINT)
@@ -203,5 +206,5 @@ internal fun Astralia.skyView(r: RenderContext) {
     }
     r.drawText(status,15,219,MINT,1)
     val key = if (keyboardHints) "SPACE   BACK" else "A   BACK"
-    r.drawText(key,305-key.length*6,219,VIOLET,1)
+    r.drawRightAlignedText(key,305,219,VIOLET)
 }

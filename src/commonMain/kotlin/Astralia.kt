@@ -5,6 +5,8 @@ import com.kengine.assets.PortableAssetCatalog
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
+import com.kengine.input.InputEdges
+import com.kengine.input.InputRepeat
 import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 import kotlin.math.abs
@@ -88,7 +90,6 @@ class Astralia(
         private set
     internal var crossing = 0
         private set
-    private var stickUp = false
     internal var skySeen = 0
         private set
     internal var skyTime = -1
@@ -149,7 +150,7 @@ class Astralia(
     private var cooldown = 0
     internal var recoil = 0
         private set
-    private var previous = 0
+    private val edges = InputEdges()
     internal var titleRow = 0
         private set
     internal val seedFocus get() = titleRow == 1
@@ -163,8 +164,7 @@ class Astralia(
     internal var menuTick = 0
     internal var leaveFocus = false
     internal var confirming = false
-    private var repeatTicks = 0
-    private var repeatStep = 0
+    private val seedRepeat = InputRepeat(delayTicks=24,intervalTicks=4)
     private var fx = 0
     private val score = Score()
     private val combatSounds = CombatSounds()
@@ -185,7 +185,7 @@ class Astralia(
         titleRow = 0
         confirming = false
         leaveFocus = false
-        repeatStep = 0
+        seedRepeat.reset()
         seedDigit = -1
         menuTick = 0
         if (rollSeed) {
@@ -194,40 +194,40 @@ class Astralia(
         }
     }
 
-    private fun timerInput(pressed: Int) {
+    private fun timerInput() {
         when {
-            pressed.hit(InputButton.LEFT) -> showTimer = false
-            pressed.hit(InputButton.RIGHT) -> showTimer = true
-            pressed.hit(InputButton.A) -> showTimer = !showTimer
+            edges.justPressed(InputButton.LEFT) -> showTimer = false
+            edges.justPressed(InputButton.RIGHT) -> showTimer = true
+            edges.justPressed(InputButton.A) -> showTimer = !showTimer
         }
     }
 
-    private fun titleInput(pad: InputState, pressed: Int) {
+    private fun titleInput(pad: InputState) {
         menuTick = (menuTick+1) and 8191
         if (runOver) {
-            if (pressed.hit(InputButton.A) || pressed.hit(InputButton.START) || pressed.hit(InputButton.B)) {
+            if (edges.justPressed(InputButton.A) || edges.justPressed(InputButton.START) || edges.justPressed(InputButton.B)) {
                 runOver = false
                 menuTick = 0
             }
             return
         }
         when {
-            pressed.hit(InputButton.B) -> titleRow = 0
-            pressed.hit(InputButton.UP) -> titleRow = maxOf(0,titleRow-1)
-            pressed.hit(InputButton.DOWN) -> titleRow = minOf(3,titleRow+1)
-            titleRow == 2 && pressed.hit(InputButton.LEFT) -> hard = false
-            titleRow == 2 && pressed.hit(InputButton.RIGHT) -> hard = true
-            titleRow == 2 && pressed.hit(InputButton.A) -> hard = !hard
-            pressed.hit(InputButton.START) -> begin(seed,hard)
-            titleRow == 3 -> timerInput(pressed)
-            pressed.hit(InputButton.A) -> if (seedFocus) titleRow = 0 else begin(seed,hard)
+            edges.justPressed(InputButton.B) -> titleRow = 0
+            edges.justPressed(InputButton.UP) -> titleRow = maxOf(0,titleRow-1)
+            edges.justPressed(InputButton.DOWN) -> titleRow = minOf(3,titleRow+1)
+            titleRow == 2 && edges.justPressed(InputButton.LEFT) -> hard = false
+            titleRow == 2 && edges.justPressed(InputButton.RIGHT) -> hard = true
+            titleRow == 2 && edges.justPressed(InputButton.A) -> hard = !hard
+            edges.justPressed(InputButton.START) -> begin(seed,hard)
+            titleRow == 3 -> timerInput()
+            edges.justPressed(InputButton.A) -> if (seedFocus) titleRow = 0 else begin(seed,hard)
         }
         // Optional digit editing makes a friend's six-digit code practical
         // to enter. C always steps the full value by 1 or 100.
         if (!seedFocus) seedDigit = -1
-        else if (pressed.hit(InputButton.LEFT)) seedDigit = if (seedDigit <= 0) 5 else seedDigit-1
-        else if (pressed.hit(InputButton.RIGHT)) seedDigit = (seedDigit+1)%6
-        else if (pressed.hit(InputButton.L) || pressed.hit(InputButton.R)) {
+        else if (edges.justPressed(InputButton.LEFT)) seedDigit = if (seedDigit <= 0) 5 else seedDigit-1
+        else if (edges.justPressed(InputButton.RIGHT)) seedDigit = (seedDigit+1)%6
+        else if (edges.justPressed(InputButton.L) || edges.justPressed(InputButton.R)) {
             if (seedDigit < 0) seedDigit = 0
             val shift = (5-seedDigit)*4
             val nibble = ((seed ushr shift)+pad.axis(InputButton.L,InputButton.R)) and 15
@@ -235,27 +235,25 @@ class Astralia(
         }
         // Only the highlighted seed accepts C input. The displayed value is
         // the exact value passed to generation, including leading zeroes.
-        val step = if (!seedFocus) 0 else pad.axis(InputButton.C_DOWN,InputButton.C_UP) +
+        val held = if (!seedFocus) 0 else pad.axis(InputButton.C_DOWN,InputButton.C_UP) +
             100*pad.axis(InputButton.C_LEFT,InputButton.C_RIGHT)
-        if (step == 0) repeatStep = 0
-        else if (step != repeatStep || --repeatTicks <= 0) {
+        val step = seedRepeat.update(held)
+        if (step != 0) {
             seedDigit = -1
             seed = (seed+step) and Atlas.MAX_SEED
-            repeatTicks = if (step != repeatStep) 24 else 4
-            repeatStep = step
         }
     }
 
-    private fun pauseInput(page: PausePage, pressed: Int) {
-        showMoves = page == PausePage.INVENTORY && previous.hit(InputButton.Z)
-        val back = pressed.hit(InputButton.B)
-        val accept = pressed.hit(InputButton.A)
-        val previousPage = pressed.hit(InputButton.L)
-        val nextPage = pressed.hit(InputButton.R)
-        val before = pressed.hit(InputButton.LEFT) || pressed.hit(InputButton.UP)
-        val after = pressed.hit(InputButton.RIGHT) || pressed.hit(InputButton.DOWN)
+    private fun pauseInput(page: PausePage) {
+        showMoves = page == PausePage.INVENTORY && edges.isHeld(InputButton.Z)
+        val back = edges.justPressed(InputButton.B)
+        val accept = edges.justPressed(InputButton.A)
+        val previousPage = edges.justPressed(InputButton.L)
+        val nextPage = edges.justPressed(InputButton.R)
+        val before = edges.justPressed(InputButton.LEFT) || edges.justPressed(InputButton.UP)
+        val after = edges.justPressed(InputButton.RIGHT) || edges.justPressed(InputButton.DOWN)
         when {
-            pressed.hit(InputButton.START) || back && !confirming -> {
+            edges.justPressed(InputButton.START) || back && !confirming -> {
                 pausePage = null
                 confirming = false
                 leaveFocus = false
@@ -278,9 +276,9 @@ class Astralia(
                     leaveFocus = false
                 }
                 confirming -> Unit
-                pressed.hit(InputButton.UP) -> settingsRow = maxOf(0,settingsRow-1)
-                pressed.hit(InputButton.DOWN) -> settingsRow = minOf(2,settingsRow+1)
-                settingsRow == 2 -> timerInput(pressed)
+                edges.justPressed(InputButton.UP) -> settingsRow = maxOf(0,settingsRow-1)
+                edges.justPressed(InputButton.DOWN) -> settingsRow = minOf(2,settingsRow+1)
+                settingsRow == 2 -> timerInput()
                 accept -> confirming = true
             }
             page == PausePage.INVENTORY && !showMoves -> when {
@@ -288,7 +286,7 @@ class Astralia(
                 accept && inventory.current.beam >= 0 -> selected = inventory.current.beam
             }
             page == PausePage.INVENTORY -> Unit
-            pressed.hit(InputButton.C_RIGHT) || pressed.hit(InputButton.C_LEFT) ->
+            edges.justPressed(InputButton.C_RIGHT) || edges.justPressed(InputButton.C_LEFT) ->
                 pausePage = if (page == PausePage.SURFACE) PausePage.INTERIOR else PausePage.SURFACE
             accept -> pausePage = null
         }
@@ -317,8 +315,6 @@ class Astralia(
         reviveTicks = 24
         tell("RETURNED TO START   GEAR KEPT")
     }
-
-    private fun Int.hit(button: InputButton) = this and InputState.bitFor(button) != 0
 
     internal fun begin(value: Int, hardMode: Boolean = false) {
         hard = hardMode
@@ -724,15 +720,12 @@ class Astralia(
     override fun update(input: InputState) {
         fx = 0
         combatSounds.step()
-        val pressed = input.mask and previous.inv()
-        previous = input.mask
-        val jump = pressed and InputState.bitFor(InputButton.A) != 0
-        val start = pressed and InputState.bitFor(InputButton.START) != 0
+        edges.update(input)
+        val jump = edges.justPressed(InputButton.A)
+        val start = edges.justPressed(InputButton.START)
         val run = input.isPressed(InputButton.Z)
-        val pointUp = input.leftStickY > 650
-        val use = pressed.hit(InputButton.UP) || pointUp && !stickUp
-        stickUp = pointUp
-        if (title) return titleInput(input,pressed)
+        val use = edges.justPressed(InputButton.UP) || edges.justTilted(InputButton.UP,650)
+        if (title) return titleInput(input)
         if (complete) {
             if (start) {
                 if (endingTick >= Finale.REST) showTitle() else endingTick = Finale.REST
@@ -750,12 +743,12 @@ class Astralia(
         // The run clock includes every menu tick, even when the HUD is hidden.
         runTicks++
         if (skyTime >= 0) {
-            if (start || jump || pressed.hit(InputButton.B)) skyTime = -1
+            if (start || jump || edges.justPressed(InputButton.B)) skyTime = -1
             else skyTime = (skyTime+1) and 8191
             return
         }
         val page = pausePage
-        if (page != null) return pauseInput(page,pressed)
+        if (page != null) return pauseInput(page)
         if (deathTicks > 0) {
             deathStep()
             return
@@ -832,35 +825,30 @@ class Astralia(
         if (cooldown > 0) cooldown--
         if (recoil > 0) recoil--
         val beam = when {
-            pressed.hit(InputButton.C_UP) && gear and Gear.ECHO != 0 -> Relic.ECHO
-            pressed.hit(InputButton.C_LEFT) && owned and Relic.PRISM != 0 -> Relic.PRISM
-            pressed.hit(InputButton.C_RIGHT) && owned and Relic.ORBIT != 0 -> Relic.ORBIT
-            pressed.hit(InputButton.C_DOWN) && gear and Gear.RIPPLE != 0 -> Relic.RIPPLE
+            edges.justPressed(InputButton.C_UP) && gear and Gear.ECHO != 0 -> Relic.ECHO
+            edges.justPressed(InputButton.C_LEFT) && owned and Relic.PRISM != 0 -> Relic.PRISM
+            edges.justPressed(InputButton.C_RIGHT) && owned and Relic.ORBIT != 0 -> Relic.ORBIT
+            edges.justPressed(InputButton.C_DOWN) && gear and Gear.RIPPLE != 0 -> Relic.RIPPLE
             else -> 0
         }
         if (beam != 0) selected = if (selected == beam) 0 else beam
 
         // Read the tap before aiming or firing filters Down out of movement.
-        val downInput = input.isPressed(InputButton.DOWN) || input.leftStickY < -400
+        val downInput = input.isDirectionPressed(InputButton.DOWN,400)
         val storing = body.canStore(downInput,jump)
         val bank = body.bank
         val ready = bank > 0 || body.boosted
         if (ready) burstAim.pointBurst(input,body.grounded) else burstAim.release()
         // A new directional tap wins over strafe. Holding R at neutral first
         // still leaves the charge available while aiming or backing away.
-        val burstDirection = if (ready && !storing && pressed.hit(InputButton.R) &&
+        val burstDirection = if (ready && !storing && edges.justPressed(InputButton.R) &&
             !input.isPressed(InputButton.L) && (burstAim.x != 0 || burstAim.y != 0))
             burstAim else null
         firing = input.isPressed(InputButton.B) && body.burst == 0
         if (burstDirection != null || body.burst > 0) aim.release() else aim.focus(input,body)
-        val dir = when {
-            aim.planted -> 0
-            input.leftStickX > 300 -> 1
-            input.leftStickX < -300 -> -1
-            else -> input.axis(InputButton.LEFT,InputButton.RIGHT)
-        }
+        val dir = if (aim.planted) 0 else input.horizontalDirection(300)
         if (aim.planted && !storing) body.plantFeet()
-        val up = !aim.locked && (input.isPressed(InputButton.UP) || input.leftStickY > 400)
+        val up = !aim.locked && input.isDirectionPressed(InputButton.UP,400)
         val holdJump = input.isPressed(InputButton.A)
         val down = !aim.planted && downInput &&
             (holdJump || !aim.locked && !(firing && input.leftStickY < -250))

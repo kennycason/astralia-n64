@@ -409,6 +409,31 @@ class AstraliaTest {
         assertFalse(g.title)
     }
 
+    @Test fun seedRepeatKeepsItsCadenceAndRestartsAfterLeavingTheRow() {
+        val g = Astralia()
+        g.seed = 0xffffff
+        g.update(press(InputButton.DOWN))
+        val pad = press(InputButton.C_UP)
+        repeat(24) { g.update(pad) }
+        assertEquals(0,g.seed)
+        repeat(4) { g.update(pad) }
+        assertEquals(1,g.seed)
+        g.update(pad)
+        assertEquals(2,g.seed)
+        pad.set(InputButton.C_RIGHT)
+        g.update(pad)
+        assertEquals(103,g.seed)
+        pad.set(InputButton.UP)
+        repeat(30) { g.update(pad) }
+        assertFalse(g.seedFocus)
+        assertEquals(103,g.seed)
+        pad.set(InputButton.UP,false)
+        pad.set(InputButton.DOWN)
+        g.update(pad)
+        assertTrue(g.seedFocus)
+        assertEquals(204,g.seed)
+    }
+
     @Test fun startAndRunCanNeverDiscardASeed() {
         val g = Astralia()
         g.begin(0x1af142)

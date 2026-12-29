@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 
 internal object Finale {
     const val IRIS = 150
@@ -60,7 +61,7 @@ internal class GuardianBurst {
                     r.drawTriangle(sx-radius/2,sy,sx,sy+s*radius/2,sx+radius/2,sy,PALE)
                 }
             }
-            r.star(sx,sy,22-a,if (a < 8) PALE else color)
+            r.drawStar(sx,sy,22-a,if (a < 8) PALE else color)
             for (j in 0..31 step 4) {
                 val k = (j+phase) and 31
                 r.fillRect(sx+wave[k]*a/130,sy+wave[(k+8) and 31]*a/130,3,3,color)
@@ -74,7 +75,7 @@ internal class GuardianBurst {
                 r.drawTriangle(u-w,v,u,v+s*h,u+w,v,color)
                 r.drawTriangle(u-w/2,v,u,v+s*h/2,u+w/2,v,PALE)
             }
-            r.star(u,v,w,PALE)
+            r.drawStar(u,v,w,PALE)
         }
         for (i in 0..31 step 2) {
             val a = (i+zone*3) and 31
@@ -89,7 +90,7 @@ internal class GuardianBurst {
             if (i%4 == 0 && t < 30) {
                 val sparkX = u+dx*d/390
                 val sparkY = v+dy*d/390+t*t/20
-                r.star(sparkX,sparkY,6-t/6,color)
+                r.drawStar(sparkX,sparkY,6-t/6,color)
                 r.fillRect(sparkX-1,sparkY-1,2,2,PALE)
             }
         }
@@ -118,7 +119,7 @@ internal fun Astralia.shatter(r: RenderContext) {
         val v = if (i == 6) y else y+wave[(a+8) and 31]/12
         val d = if (i == 6) age*4 else age*2
         val color = flare[i%3]
-        if (age < 15) r.star(u,v,22-age,if (age < 8) PALE else color)
+        if (age < 15) r.drawStar(u,v,22-age,if (age < 8) PALE else color)
         for (j in 0..31 step 4) {
             val dx = wave[(j+i) and 31]
             val dy = wave[(j+i+8) and 31]
@@ -169,7 +170,7 @@ internal fun Astralia.horizon(r: RenderContext) {
         r.fillRect(x-6,y+12,13,160-y,0xff50325c.toInt())
         r.fillRect(x-1,y,3,16,INK)
         val light = if (memories and (1 shl i) == 0) GOLD else Atlas.colors[i]
-        if (t >= i*24) r.star(x,y,3+wave[(t/4+i) and 31]/148,light)
+        if (t >= i*24) r.drawStar(x,y,3+wave[(t/4+i) and 31]/148,light)
     }
     r.fillRect(0,152,320,62,0xff694763.toInt())
     for (i in 0..13) {
@@ -189,7 +190,7 @@ internal fun Astralia.horizon(r: RenderContext) {
     if (linked) {
         val x = 105+minOf(42,t/5)
         val y = 128-minOf(34,t/7)+wave[(t/5) and 31]/55
-        r.star(x,y,9,MINT)
+        r.drawStar(x,y,9,MINT)
         r.fillRect(x-5,y-4,11,9,INK)
         r.fillRect(x-4,y-3,9,7,MINT)
         r.fillRect(x+1,y-1,3,3,PALE)
@@ -241,7 +242,7 @@ internal fun Astralia.transcendence(r: RenderContext) {
             val hue = Atlas.colors[i%6]
             if (page == 3 && i%4 == 0) {
                 r.nimbus(x,y,radius/6,hue)
-                r.star(x,y,4,PALE)
+                r.drawStar(x,y,4,PALE)
             } else r.fillRect(x,y,2,2,hue)
         }
         r.nimbus(160-split,cy,radius,MINT)
@@ -286,5 +287,5 @@ internal fun Astralia.transcendence(r: RenderContext) {
             }
         }
     }
-    if (page != 2 || radius > 0) r.star(160,cy,3+radius/6,PALE)
+    if (page != 2 || radius > 0) r.drawStar(160,cy,3+radius/6,PALE)
 }

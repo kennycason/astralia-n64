@@ -21,11 +21,11 @@ internal class Aim {
     fun pointBurst(input: InputState, grounded: Boolean) {
         val sx = input.leftStickX
         val sy = input.leftStickY
-        if (sx*sx+sy*sy >= 300*300) {
+        if (input.leftStickMagnitudeSquared >= 300*300) {
             if (grounded && sy < 0) {
                 x = if (abs(sx) < 300) 0 else sx.compareTo(0)*256
                 y = 0
-            } else point(sx,sy)
+            } else point(input)
         } else {
             val dx = input.axis(InputButton.LEFT,InputButton.RIGHT)
             val dy = input.axis(InputButton.DOWN,InputButton.UP).coerceAtLeast(if (grounded) 0 else -1)
@@ -42,20 +42,22 @@ internal class Aim {
         locked = input.isPressed(InputButton.R)
         planted = locked && !input.isPressed(InputButton.Z)
         if (!locked) return
-        val sx = input.leftStickX
         val sy = input.leftStickY
         val dx = input.axis(InputButton.LEFT, InputButton.RIGHT)
         val dy = input.axis(InputButton.DOWN, InputButton.UP)
         if (!planted) {
             when {
-                abs(sy) >= 250 -> point(body.face*abs(sx),sy)
+                abs(sy) >= 250 -> {
+                    point(input)
+                    x = body.face*abs(x)
+                }
                 dy != 0 -> { x = body.face*181; y = dy*181 }
                 else -> { x = body.face*256; y = 0 }
             }
             return
         }
         when {
-            sx*sx + sy*sy >= 250*250 -> point(sx,sy)
+            input.leftStickMagnitudeSquared >= 250*250 -> point(input)
             dx != 0 && dy != 0 -> { x = dx*181; y = dy*181 }
             dx != 0 || dy != 0 -> { x = dx*256; y = dy*256 }
             !held -> { x = body.face*181; y = 181 }
@@ -69,10 +71,10 @@ internal class Aim {
         y = 0
     }
 
-    private fun point(sx: Int, sy: Int) {
-        val length = magnitude(sx, sy)
-        x = sx * 256 / length
-        y = sy * 256 / length
+    private fun point(input: InputState) {
+        val length = input.leftStickMagnitude
+        x = input.leftStickX * 256 / length
+        y = input.leftStickY * 256 / length
     }
 
     fun update(input: InputState, body: Runner, firing: Boolean) {
@@ -82,27 +84,14 @@ internal class Aim {
             y = 0
             return
         }
-        val sx = input.leftStickX
-        val sy = input.leftStickY
         val angle = input.axis(InputButton.L, InputButton.R)
         when {
             angle != 0 -> { x = body.face * 181; y = angle * 181 }
-            sx * sx + sy * sy >= 250 * 250 -> point(sx, sy)
+            input.leftStickMagnitudeSquared >= 250 * 250 -> point(input)
             input.isPressed(InputButton.UP) -> { x = 0; y = 256 }
             input.isPressed(InputButton.DOWN) && !body.grounded -> { x = 0; y = -256 }
             else -> { x = body.face * 256; y = 0 }
         }
-    }
-
-    private fun magnitude(x: Int, y: Int): Int {
-        var lo = 1
-        var hi = 1415
-        val square = x * x + y * y
-        while (hi - lo > 1) {
-            val m = (lo + hi) / 2
-            if (m * m <= square) lo = m else hi = m
-        }
-        return lo
     }
 }
 

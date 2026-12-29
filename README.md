@@ -717,6 +717,13 @@ and constellations. Run `python3 -B tools/instruments.py` with Pillow to rebuild
 [the instrument sheet](assets/instruments.png). [SkyMemoryTest.kt](src/commonTest/kotlin/SkyMemoryTest.kt)
 checks the guardian drawings across seeds, climbs, map markers, activation and one-time healing.
 
+[Title.kt](src/commonMain/kotlin/Title.kt) sets the clock colors and the
+seven-pixel spacing shared by the seed digits and their cursor. Kengine's
+`drawElapsedTime`, `drawHex` and `drawDecimalRight` reuse one string per
+glyph. Budget one text command for each digit and separator. Use
+`elapsedTimeWidth` to size the clock panel as hours accumulate. Labels
+keep N64's six-pixel cells, including spaces, on the 320 × 240 canvas.
+
 [Pause.kt](src/commonMain/kotlin/Pause.kt) draws the maps and exit prompt.
 The surface chart uses `render.budget.remaining` to simplify distant
 terrain first. Include new markers in the estimate in `surfaceTerrain`
@@ -774,6 +781,20 @@ For each seed, they also run through the three diamond-marked walls
 and check that the new passages stay open. On seed `1AF142`
 there are 159 distinct interior layouts in the non-boss screens, comparing
 platform and obstacle bounds without the floor, ceiling, walls or scenery.
+
+[Astralia.kt](src/commonMain/kotlin/Astralia.kt) and Garden's
+[MainGame.kt](src/commonMain/kotlin/MainGame.kt) sample Kengine's
+`InputEdges` at the start of each tick. Keep this ahead of early returns
+so holding Start through a pause or R through a landing never creates a
+second press. A door accepts a fresh Up or a stick crossing above 650 on
+the 0–1000 upward scale. The stick can cross that threshold while the
+N64 host already reports digital Up. The seed editor uses `InputRepeat`
+to step immediately, wait 24 ticks, then repeat every four ticks.
+
+[Combat.kt](src/commonMain/kotlin/Combat.kt) uses the stick's squared
+length for the aim and burst thresholds, then its integer length for the
+direction. Keep the facing, grounded and strafe rules here when changing
+how the pilgrim aims.
 
 [Runner.kt](src/commonMain/kotlin/Runner.kt) uses fixed-point motion at 60
 simulation ticks per second. Rendering can run slower. [Patterns.kt](src/commonMain/kotlin/Patterns.kt)

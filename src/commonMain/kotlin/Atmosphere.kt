@@ -1,6 +1,9 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawCenteredText
+import com.kengine.render.drawSpark
+import com.kengine.render.textWidth
 import kotlin.math.abs
 
 private const val AMBER = 0xff6cb6ff.toInt()
@@ -8,11 +11,6 @@ private const val GLASS = 0xffc59684.toInt()
 private const val PETAL = 0xffba81ed.toInt()
 
 private val spectrum = intArrayOf(PINK,AMBER,GOLD,MINT,0xfff7ca3b.toInt(),VIOLET,PETAL)
-
-private fun RenderContext.spark(x: Int, y: Int, size: Int, color: Int) {
-    fillRect(x-size,y,size*2+1,1,color)
-    fillRect(x,y-size-1,1,size*2+3,color)
-}
 
 // The arch is a baked mesh. Its lock and floating dial are kept on the same
 // plane as the player, so their screen position also marks the interaction.
@@ -28,18 +26,18 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
             r.drawTriangle(x-63,floor-94,x,floor-149,x+63,floor-94,INK)
             r.fillRect(x-24,floor-63,48,63,GLASS)
             r.fillRect(x-20,floor-59,40,59,INK)
-            r.spark(x,floor-101,9,GOLD)
+            r.drawSpark(x,floor-101,9,GOLD)
         }
         // Name the destination on approach, including behind a locked gate.
         val dest = world.cells[c.door]
         if (c === here && dest.interior) {
             val name = if (dest.vault) Doors.vaults[dest.zone] else Doors.courts[dest.zone]
-            val half = 5+name.length*3
+            val half = 5+textWidth(name)/2
             val u = x.coerceIn(half+10,310-half)
             val v = (floor-167).coerceIn(51,168)
             r.fillRect(u-half,v,2*half,14,INK)
             r.fillRect(u-half,v+13,2*half,1,Atlas.colors[dest.zone])
-            r.drawText(name,u-name.length*3,v+3,PALE,1)
+            r.drawCenteredText(name,u,v+3,PALE)
         }
         val open = Doors.open(c.lock,keys)
         val y = floor-51+wave[phase]/110
@@ -82,7 +80,7 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
     }
     r.drawTriangle(x-9,y,x,y-13,x+9,y,INK)
     r.drawTriangle(x-9,y,x,y+13,x+9,y,INK)
-    r.spark(x,y,5,color)
+    r.drawSpark(x,y,5,color)
     if (c.chart) {
         r.fillRect(x-13,y-29,27,11,INK)
         r.drawText("MAP",x-8,y-27,MINT,1)
@@ -155,7 +153,7 @@ internal fun Astralia.weather(r: RenderContext) {
                 x = (sx+tick/(4-near*2)+wind/6+sway) and 511
                 y = (sy+(if (z == 4) -tick/4 else tick/8)+sway) and 255
                 val tint = if (z == 4) spectrum[phase/5] else if (near == 1) PETAL else GLASS
-                if (phase == 8 && i%3 == 0) r.spark(x,y,2,PALE)
+                if (phase == 8 && i%3 == 0) r.drawSpark(x,y,2,PALE)
                 else r.fillRect(x,y,1+near,1,tint)
             }
         }
@@ -210,7 +208,7 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
             for (i in 0..4) {
                 val y = deck-20-i*40
                 val w = (t/9+i*5+side*13) and 31
-                if (w in 0..6) r.spark(u,y,if (w == 3) 3 else 1,Atlas.colors[c.zone])
+                if (w in 0..6) r.drawSpark(u,y,if (w == 3) 3 else 1,Atlas.colors[c.zone])
             }
         }
         if (c.exits and (Way.N or Way.S) == 0 && c.zone != 2) {
@@ -255,7 +253,7 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
                 val v = deck-c.rampRise(c.x+u-start)-59-i*63%85+wave[(a*2+7) and 31]/21
                 if (u !in 0..319 || v !in 0..239) continue
                 val glow = if (c.zone == 4) 0xff8efbd1.toInt() else 0xff99cdff.toInt()
-                if (a in 11..16) r.spark(u,v,2,glow) else r.fillRect(u,v,2,1,glow)
+                if (a in 11..16) r.drawSpark(u,v,2,glow) else r.fillRect(u,v,2,1,glow)
                 if (c.zone == 4) r.fillRect(u+wave[(a+8) and 31]/23,v+10,2,2,MINT)
             }
         }
@@ -292,7 +290,7 @@ internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
                 val y = deck-154+wave[a]/12
                 if (x !in 0..319 || y !in 0..239) continue
                 r.fillRect(x,y,1,8+wave[(a+8) and 31]/34,spectrum[(tick/9+i)%7])
-                if (i%4 == 0) r.spark(x,y,2,MINT)
+                if (i%4 == 0) r.drawSpark(x,y,2,MINT)
             }
         }
     }

@@ -2,6 +2,10 @@ package game.astralia
 
 import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderContext
+import com.kengine.render.drawCenteredText
+import com.kengine.render.drawDecimalRight
+import com.kengine.render.drawStar
+import com.kengine.render.textWidth
 
 internal enum class PausePage(val label: String) {
     SURFACE("SURFACE"), INTERIOR("INTERIOR"), INVENTORY("INVENTORY"), SETTINGS("SETTINGS");
@@ -16,7 +20,7 @@ internal const val PANEL = 0xff40221d.toInt()
 internal const val RULE = 0xff694039.toInt()
 
 internal fun RenderContext.key(label: String, x: Int, y: Int, color: Int) {
-    val w = label.length*6+6
+    val w = textWidth(label)+6
     fillRect(x,y-2,w,11,color)
     drawText(label,x+3,y,INK,1)
 }
@@ -26,11 +30,11 @@ private fun Astralia.settings(r: RenderContext) {
     r.drawText("TIME",131,39,VIOLET,1)
     r.runClock(runTicks,132,52)
     r.drawText("DEATHS",236,39,VIOLET,1)
-    r.healthNumber(minOf(999,deaths),260,52,PALE)
+    r.drawDecimalRight(minOf(999,deaths),260,52,PALE)
     r.drawText("GEAR",36,52,VIOLET,1)
-    r.healthNumber(gear.countOneBits(),78,52,PALE)
+    r.drawDecimalRight(gear.countOneBits(),78,52,PALE)
     r.drawText("/",78,52,VIOLET,1)
-    r.healthNumber(Gear.COUNT,96,52,VIOLET)
+    r.drawDecimalRight(Gear.COUNT,96,52,VIOLET)
     for (row in 0..1) {
         val y = 68+row*50
         val selected = row == settingsRow
@@ -65,7 +69,7 @@ internal fun Astralia.drawPause(r: RenderContext, page: PausePage) {
         val x = 69+i*62
         if (tab == page) r.fillRect(x-28,25,56,2,MINT)
         val label = if (tab == PausePage.INTERIOR && here.cosmic) "EMPYREAN" else tab.label
-        r.drawText(label,x-label.length*3,14,if (tab == page) MINT else VIOLET,1)
+        r.drawCenteredText(label,x,14,if (tab == page) MINT else VIOLET)
     }
     r.fillRect(18,211,284,1,RULE)
     if (page == PausePage.INVENTORY) {
@@ -398,7 +402,7 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
         local -> {
             r.drawText("SKY",19,160,VIOLET,1)
             r.drawText("MEMORIES",19,170,VIOLET,1)
-            r.healthNumber(skySeen.countOneBits(),25,183,MINT)
+            r.drawDecimalRight(skySeen.countOneBits(),25,183,MINT)
             r.drawText("/6",25,183,PALE,1)
             if (here.vault || memories and (1 shl z) != 0)
                 r.center(Doors.vaults[z],93,VIOLET)
@@ -443,7 +447,7 @@ private fun Astralia.surfaceQuest(r: RenderContext) {
     }
     r.drawText("CRYSTALS",19,187,VIOLET,1)
     if (world.ascended) {
-        r.healthNumber(6,79,187,PALE)
+        r.drawDecimalRight(6,79,187,PALE)
         r.drawText("/6",79,187,PALE,1)
         for (i in 0..5) r.crystal(100+i*11,190,if (i == 5) 3 else crystalZone(i),true,4)
         val iris = world.cells[world.lairs[3]]
@@ -453,7 +457,7 @@ private fun Astralia.surfaceQuest(r: RenderContext) {
         r.drawText("EMPYREAN ABOVE IRIS",167,187,MINT,1)
         return
     }
-    r.healthNumber(wins.countOneBits(),79,187,PALE)
+    r.drawDecimalRight(wins.countOneBits(),79,187,PALE)
     r.drawText("/5",79,187,PALE,1)
     for (i in 0..4) {
         val district = crystalZone(i)
@@ -500,7 +504,7 @@ private fun Astralia.skyChart(r: RenderContext) {
         when {
             c.portal -> r.door(x-11,y-2,true)
             c.boss -> r.mapSkull(x-9,y,true)
-            c.id == Empyrean.REST -> r.star(x-9,y,5,GOLD)
+            c.id == Empyrean.REST -> r.drawStar(x-9,y,5,GOLD)
         }
         if (c === here) r.position(x+5,y-2)
     }

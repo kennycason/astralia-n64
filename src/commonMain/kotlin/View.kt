@@ -1,6 +1,8 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawCenteredText
+import com.kengine.render.textWidth
 import kotlin.math.abs
 
 internal const val INK = 0xff251211.toInt()
@@ -133,7 +135,7 @@ internal fun MainGame.drawHud(r: RenderContext) {
         r.fillRect(42, 56, 236, 59, INK)
         r.fillRect(42, 56, 236, 2, light)
         val title = if (ending == Mark.ROOT) "THE ROOT WAKES" else "THE CROWN WAKES"
-        r.drawText(title, 160 - title.length * 6, 68, light, 2)
+        r.drawCenteredText(title, 160, 68, light, 2)
         r.drawText("START TO BEGIN AGAIN", 100, 95, PALE, 1)
         return
     }
@@ -147,7 +149,7 @@ internal fun MainGame.drawHud(r: RenderContext) {
         intro > 0 -> "SEEK THE GOLDEN PLUME"
         else -> Garden.area(body.x, body.y)?.name ?: return
     }
-    val x = 160 - prompt.length * 3
-    r.fillRect(x - 7, 214, prompt.length * 6 + 14, 15, INK)
-    r.drawText(prompt, x, 218, if (notice > 0) GOLD else PALE, 1)
+    val width = textWidth(prompt)
+    r.fillRect(153 - width / 2, 214, width + 14, 15, INK)
+    r.drawCenteredText(prompt, 160, 218, if (notice > 0) GOLD else PALE)
 }

@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 import kotlin.math.abs
 
 internal enum class GuardianAttack(val cue: String, val windup: Int, val duration: Int) {
@@ -177,7 +178,7 @@ internal class GuardianHazard {
                     r.drawTriangle(x-w,y0-15,x+w,y0-15,x,y0-15+d*15,color)
                     r.drawTriangle(x-9,y0-15,x+9,y0-15,x,y0-15+d*9,INK)
                 }
-                r.star(x,y0-15,6,PALE)
+                r.drawStar(x,y0-15,6,PALE)
                 continue
             }
             if (kind == GuardianAttack.ANTLERS) {

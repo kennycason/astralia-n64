@@ -82,6 +82,25 @@ class ExplorationTest {
         assertTrue(g.notice.contains("DEFEAT THE LANTERN"))
     }
 
+    @Test fun aDeeperFlickCanOpenTheDoorAfterAimingWithDigitalUpHeld() {
+        val g = Astralia().apply { begin(0x1af142) }
+        g.visit(g.world.cells[g.world.entrances[0]])
+        val input = pad(InputButton.UP,InputButton.R)
+        input.setLeftStick(0,450)
+        g.update(input)
+        assertEquals(0,g.crossing)
+        input.set(InputButton.R,false)
+        input.setLeftStick(0,650)
+        g.update(input)
+        assertEquals(0,g.crossing)
+        input.setLeftStick(0,651)
+        g.update(input)
+        assertEquals(Doors.DURATION,g.crossing)
+        repeat(Doors.DURATION+5) { g.update(input) }
+        assertTrue(g.here.interior)
+        assertEquals(0,g.crossing)
+    }
+
     @Test fun allDoorPairsWorkBothWaysAfterVictoriesWithoutAnyGear() {
         val g = Astralia()
         g.begin(8871)

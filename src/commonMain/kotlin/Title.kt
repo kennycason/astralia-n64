@@ -1,50 +1,20 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawDecimalRight
+import com.kengine.render.drawElapsedTime
+import com.kengine.render.drawHex
+import com.kengine.render.drawStar
+import com.kengine.render.elapsedTimeWidth
 import kotlin.math.abs
 
-private val hex = arrayOf("0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F")
+private const val SEED_ADVANCE = 7
 
-// The N64 font advances six pixels per digit. Give punctuation half a cell.
-internal fun runClockWidth(ticks: Int): Int {
-    var hours = ticks/60/3600
-    var width = 42 // MM:SS.XX
-    if (hours > 0) width += 3
-    while (hours > 0) {
-        width += 6
-        hours /= 10
-    }
-    return width
-}
+internal fun RenderContext.hexSeed(seed: Int, x: Int, y: Int, color: Int) =
+    drawHex(seed,x,y,color,digitCount=6,advance=SEED_ADVANCE)
 
-private fun RenderContext.clockPair(value: Int, x: Int, y: Int, scale: Int, color: Int) {
-    drawText(hex[value/10],x,y,color,scale)
-    drawText(hex[value%10],x+6*scale,y,color,scale)
-}
-
-internal fun RenderContext.runClock(ticks: Int, x: Int, y: Int, scale: Int = 1) {
-    val seconds = ticks/60
-    val hours = seconds/3600
-    val accent = if (scale == 2) GOLD else VIOLET
-    var u = x
-    if (hours > 0) {
-        var divisor = 1
-        while (hours/divisor >= 10) divisor *= 10
-        while (divisor > 0) {
-            drawText(hex[hours/divisor%10],u,y,PALE,scale)
-            u += 6*scale
-            divisor /= 10
-        }
-        drawText(":",u-scale,y,accent,scale)
-        u += 3*scale
-    }
-    clockPair(seconds/60%60,u,y,scale,PALE)
-    drawText(":",u+11*scale,y,accent,scale)
-    clockPair(seconds%60,u+15*scale,y,scale,PALE)
-    drawText(".",u+26*scale,y,accent,scale)
-    // Use the tick remainder so the fractional part never rounds up or drifts.
-    clockPair(ticks%60*100/60,u+30*scale,y,scale,accent)
-}
+internal fun RenderContext.runClock(ticks: Int, x: Int, y: Int, scale: Int = 1) =
+    drawElapsedTime(ticks,x,y,PALE,scale,accentColor=if (scale == 2) GOLD else VIOLET)
 
 internal fun Astralia.timerOption(r: RenderContext, x: Int, y: Int, selected: Boolean) {
     r.drawText("SHOW TIMER",x,y,if (selected) GOLD else PALE,1)
@@ -62,18 +32,13 @@ internal fun Astralia.runRecord(r: RenderContext) {
         val y = (i*i*9+17*i+240-t/4)%240
         if (x !in 35..285 || y !in 33..210) r.fillRect(x,y,2,2,VIOLET)
     }
-    for (i in 0..5) r.star(100+i*24,38,5+wave[(t/4+i*4) and 31]/100,Atlas.colors[i])
+    for (i in 0..5) r.drawStar(100+i*24,38,5+wave[(t/4+i*4) and 31]/100,Atlas.colors[i])
     r.center("GUARDIANS AT REST",58,PALE,2)
     r.fillRect(42,85,236,1,RULE)
     r.drawText("CLEAR TIME",54,100,MINT,1)
     r.drawText("DEATHS",215,100,PINK,1)
     r.runClock(runTicks,54,119,2)
-    val count = minOf(9999,deaths)
-    var div = 1000
-    for (i in 0..3) {
-        if (count >= div || div == 1) r.drawText(hex[count/div%10],213+i*12,119,PALE,2)
-        div /= 10
-    }
+    r.drawDecimalRight(minOf(9999,deaths),261,119,PALE,2)
     r.fillRect(42,151,236,1,RULE)
     r.drawText("SEED",91,168,VIOLET,1)
     r.hexSeed(seed,122,168,PALE)
@@ -85,26 +50,10 @@ internal fun Astralia.runRecord(r: RenderContext) {
     }
 }
 
-internal fun RenderContext.hexSeed(seed: Int, x: Int, y: Int, color: Int) {
-    for (i in 0..5) drawText(hex[(seed ushr (20-i*4)) and 15],x+i*7,y,color,1)
-}
-
-// Reuse the atlas glyphs. Never format a fresh string in the frame loop.
-internal fun RenderContext.healthNumber(value: Int, right: Int, y: Int, tint: Int) {
-    if (value >= 100) drawText(hex[value/100],right-18,y,tint,1)
-    if (value >= 10) drawText(hex[value/10%10],right-12,y,tint,1)
-    drawText(hex[value%10],right-6,y,tint,1)
-}
-
 private const val INDIGO = 0xff311316.toInt()
 private const val NIGHT = 0xff1e0b0c.toInt()
 private const val LILAC = 0xfff4c7d9.toInt()
 private val wordmark = arrayOf("A","S","T","R","A","L","I","A")
-internal fun RenderContext.star(x: Int,y: Int,r: Int,color: Int) {
-    drawTriangle(x,y-r,x-2,y,x+2,y,color)
-    drawTriangle(x-2,y,x+2,y,x,y+r,color)
-    fillRect(x-r,y,r*2+1,1,color)
-}
 
 // The warm and cool halves of the same eclipse meet over the machine valley.
 internal fun Astralia.front(r: RenderContext) {
@@ -130,9 +79,9 @@ internal fun Astralia.front(r: RenderContext) {
         r.drawTriangle(160,43,160+22*wave[(i+8) and 31]/256,43+22*wave[i]/256,
             160+22*wave[(i+9) and 31]/256,43+22*wave[(i+1) and 31]/256,INDIGO)
     }
-    r.star(160,45,9+abs((menuTick and 127)-64)/21,GOLD)
-    r.star(110,32,3,MINT)
-    r.star(214,59,3,PINK)
+    r.drawStar(160,45,9+abs((menuTick and 127)-64)/21,GOLD)
+    r.drawStar(110,32,3,MINT)
+    r.drawStar(214,59,3,PINK)
     // Mountains behind two opposing skylines. Keep the title and menu clear.
     for (i in 0..12) {
         val x = i*26
@@ -164,11 +113,11 @@ internal fun Astralia.front(r: RenderContext) {
     if (runOver) {
         r.center("GAME OVER",123,PINK,2)
         r.center("HARD RUN   ONE LIFE",145,PALE)
-        r.runClock(runTicks,160-runClockWidth(runTicks)/2,160)
+        r.runClock(runTicks,160-elapsedTimeWidth(runTicks)/2,160)
         for (i in 0 until Atlas.ZONES) {
             val x = 110+i*20
             if (world.cells[world.lairs[i]].boss) r.fillRect(x-2,177,5,3,VIOLET)
-            else r.star(x,178,6,Atlas.colors[i])
+            else r.drawStar(x,178,6,Atlas.colors[i])
         }
         r.center(if (keyboardHints) "SPACE TO RETURN" else "A TO RETURN",191,MINT)
         r.drawText("SEED",123,210,VIOLET,1)
@@ -183,15 +132,15 @@ internal fun Astralia.front(r: RenderContext) {
     val color = if (seedFocus) GOLD else LILAC
     r.drawText("SEED",122,160,color,1)
     r.hexSeed(seed,157,160,color)
-    if (seedFocus && seedDigit >= 0) r.fillRect(157+7*seedDigit,170,5,1,GOLD)
+    if (seedFocus && seedDigit >= 0) r.fillRect(157+SEED_ADVANCE*seedDigit,170,5,1,GOLD)
     r.drawText("MODE",96,179,if (titleRow == 2) GOLD else LILAC,1)
     r.drawText("CHILL",140,179,if (hard) VIOLET else MINT,1)
     r.drawText("HARD",194,179,if (hard) PINK else VIOLET,1)
     r.fillRect(if (hard) 194 else 140,189,if (hard) 23 else 29,1,if (hard) PINK else MINT)
     timerOption(r,96,197,titleRow == 3)
     val y = when (titleRow) { 0 -> 139; 1 -> 163; 2 -> 182; else -> 200 }
-    r.star(75,y,4,if (titleRow == 0) MINT else GOLD)
-    r.star(245,y,4,if (titleRow == 0) MINT else GOLD)
+    r.drawStar(75,y,4,if (titleRow == 0) MINT else GOLD)
+    r.drawStar(245,y,4,if (titleRow == 0) MINT else GOLD)
     r.center(when {
         titleRow == 3 -> "RUN TIME ALWAYS ON PAUSE MAP"
         hard -> "TOUGHER FOES   ONE LIFE"

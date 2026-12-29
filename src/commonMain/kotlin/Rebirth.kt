@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 
 internal const val DEATH_DURATION = 150
 private const val CRIMSON = 0xff493bff.toInt()
@@ -26,7 +27,7 @@ internal fun Astralia.drawReturn(r: RenderContext) {
         val v = y+wave[(a+8) and 31]*reviveTicks/160
         r.fillRect(u-1,v-2,2,5,MINT)
     }
-    r.star(x,y,reviveTicks,PALE)
+    r.drawStar(x,y,reviveTicks,PALE)
     r.shutters(120-10*t)
 }
 
@@ -46,7 +47,7 @@ internal fun Astralia.hitFeedback(r: RenderContext) {
             r.fillRect(i*(320-h),j*(240-w),h,w,tint)
         }
     }
-    if (t < 7) r.star(x,y,23-t*2,PALE)
+    if (t < 7) r.drawStar(x,y,23-t*2,PALE)
     for (a in 0..31 step 4) {
         val u = wave[a]
         val v = wave[(a+8) and 31]
@@ -72,7 +73,7 @@ internal fun Astralia.drawDeath(r: RenderContext) {
     val y = cameraY+120-body.y-body.height/2
     if (t < 9) {
         pilgrim.draw(r,x,y+body.height/2,body.face,tick,body,flash=true,collapse=t)
-        r.star(x,y,13+t*3,PALE)
+        r.drawStar(x,y,13+t*3,PALE)
         for (a in 0..31 step 4) {
             r.fillRect(x+wave[a]*(45-4*t)/256-2,y+wave[(a+8) and 31]*(45-4*t)/256-2,4,4,PINK)
         }
@@ -87,7 +88,7 @@ internal fun Astralia.drawDeath(r: RenderContext) {
             r.drawTriangle(x-w*2/3,y,x,y+d*h*2/3,x+w*2/3,y,GOLD)
             r.drawTriangle(x-w/2,y,x,y+d*h/2,x+w/2,y,PALE)
         }
-        r.star(x,y,w,PALE)
+        r.drawStar(x,y,w,PALE)
     }
     if (age < 76) for (i in 0..31) {
         val a = age-(i%4)*3
@@ -101,7 +102,7 @@ internal fun Astralia.drawDeath(r: RenderContext) {
         val len = (66-a)/3
         val tint = when (i%4) { 0 -> PINK; 1 -> EMBER; 2 -> GOLD; else -> MINT }
         r.drawTriangle(sx-v/89,sy+u/89,sx+v/89,sy-u/89,sx-u*len/256,sy-v*len/256-(a-20)/3,tint)
-        if (i%3 == 0) r.star(sx,sy,6-a/12,PALE)
+        if (i%3 == 0) r.drawStar(sx,sy,6-a/12,PALE)
     }
     if (age in 18..75) {
         val d = (age-18)*2
@@ -118,8 +119,8 @@ internal fun Astralia.drawDeath(r: RenderContext) {
             val a = (i*5+age/2) and 31
             r.fillRect(x+wave[a]/22,sy+rise*i/10+wave[(a+8) and 31]/20,2,3,MINT)
         }
-        r.star(x,sy,13+wave[(age/2) and 31]/48,MINT)
-        r.star(x,sy,7,PALE)
+        r.drawStar(x,sy,13+wave[(age/2) and 31]/48,MINT)
+        r.drawStar(x,sy,7,PALE)
     }
     if (t >= 95) r.shutters((t-95)*3)
 }

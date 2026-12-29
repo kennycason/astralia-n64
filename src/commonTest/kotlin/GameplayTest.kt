@@ -8,6 +8,7 @@ import com.kengine.input.InputButton.*
 import com.kengine.input.InputState
 import com.kengine.render.RenderCommandType
 import com.kengine.render.RenderContext
+import com.kengine.render.elapsedTimeWidth
 import kotlin.test.*
 
 class GameplayTest {
@@ -27,7 +28,7 @@ class GameplayTest {
         return r
     }
 
-    private fun RenderContext.clock(x: Int, y: Int): String = buildString {
+    private fun RenderContext.textAt(x: Int, y: Int): String = buildString {
         for (i in 0 until commandCount) {
             if (commandField(i,0) == RenderCommandType.DRAW_TEXT &&
                 commandField(i,1) in x..x+47 && commandField(i,2) == y) append(commandText(i))
@@ -43,7 +44,7 @@ class GameplayTest {
                 val text = (0 until r.commandCount).joinToString("") { r.commandText(it) }
                 assertEquals(value,text)
                 val last = r.commandCount-1
-                assertEquals(runClockWidth(ticks)*scale,r.commandField(last,1)+6*scale)
+                assertEquals(elapsedTimeWidth(ticks,scale),r.commandField(last,1)+6*scale)
             }
         }
         val hour = 3600*60
@@ -57,6 +58,44 @@ class GameplayTest {
         check(100*hour,"100:00:00.00")
     }
 
+    @Test fun seedEditorUnderlineTracksEachPaddedHexDigit() {
+        val g = Astralia()
+        g.tap(DOWN)
+        g.seed = 0xabc
+        for (digit in 0..5) {
+            g.tap(RIGHT)
+            val r = g.frame()
+            val x = 157+7*digit
+            assertEquals("000ABC",r.textAt(157,160))
+            assertTrue((0 until r.commandCount).any {
+                r.commandField(it,0) == RenderCommandType.FILL_RECT &&
+                    r.commandField(it,1) == x && r.commandField(it,2) == 170 &&
+                    r.commandField(it,3) == 5 && r.commandField(it,5) == GOLD
+            })
+            assertTrue((0 until r.commandCount).any {
+                r.commandField(it,1) == x && r.commandField(it,2) == 160 &&
+                    r.commandText(it) == "000ABC"[digit].toString()
+            })
+        }
+    }
+
+    @Test fun recordUsesGoldHundredthsAndRightAlignsZeroDeaths() {
+        val g = Astralia().apply { begin(0xabc) }
+        repeat(63) { g.update(idle) }
+        g.complete = true
+        repeat(Finale.RECORD+40) { g.update(idle) }
+        val r = g.frame()
+        val row = (0 until r.commandCount).filter {
+            r.commandField(it,0) == RenderCommandType.DRAW_TEXT && r.commandField(it,2) == 119
+        }
+        assertEquals("00:01.05",row.dropLast(1).joinToString("") { r.commandText(it) })
+        assertEquals(54,r.commandField(row.first(),1))
+        assertEquals(GOLD,r.commandField(row[7],5))
+        assertEquals("0",r.commandText(row.last()))
+        assertEquals(249,r.commandField(row.last(),1))
+        assertEquals("000ABC",r.textAt(122,168))
+    }
+
     @Test fun titleAndSettingsShareOneSessionClockAndBothMapsAlwaysShowIt() {
         val g = Astralia()
         assertTrue(g.showTimer)
@@ -66,12 +105,12 @@ class GameplayTest {
         assertFalse(g.showTimer)
         g.tap(START)
         repeat(60) { g.update(idle) }
-        assertEquals("",g.frame().clock(131,15))
+        assertEquals("",g.frame().textAt(131,15))
         val ticks = g.runTicks
         g.tap(START)
         val worldTick = g.tick
         for (time in listOf("00:01.05","00:01.08")) {
-            assertEquals(time,g.frame().clock(50,218))
+            assertEquals(time,g.frame().textAt(50,218))
             g.tap(C_RIGHT)
         }
         assertEquals(PausePage.SURFACE,g.pausePage)
@@ -86,7 +125,7 @@ class GameplayTest {
         g.tap(START)
         g.update(pad(Z,R,LEFT))
         val frame = g.frame()
-        assertEquals("00:01.30",frame.clock(131,15))
+        assertEquals("00:01.30",frame.textAt(131,15))
         assertFalse((0 until frame.commandCount).any {
             frame.commandField(it,0) == RenderCommandType.FILL_RECT &&
                 frame.commandField(it,1) == 131 && frame.commandField(it,2) == 24

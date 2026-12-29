@@ -4,6 +4,7 @@ import com.kengine.PortableGame
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
+import com.kengine.input.InputEdges
 import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 import kotlin.math.abs
@@ -46,7 +47,7 @@ class MainGame(internal val diagnostics: Boolean = false) : PortableGame {
         private set
     internal val palm get() = body.y + if (body.crouched) 15 else 24
     internal val pose get() = if (ending != 0) Art.KNEEL else body.pose(firing)
-    private var previous = 0
+    private val edges = InputEdges()
     private var cooldown = 0
     private var fx = 0
     private val sounds = intArrayOf(AudioAssetId.sound("spring"), AudioAssetId.sound("pulse"),
@@ -95,9 +96,8 @@ class MainGame(internal val diagnostics: Boolean = false) : PortableGame {
 
     override fun update(input: InputState) {
         fx = 0
-        val pressed = input.mask and previous.inv()
-        previous = input.mask
-        if (pressed and InputState.bitFor(InputButton.START) != 0) {
+        edges.update(input)
+        if (edges.justPressed(InputButton.START)) {
             reset()
             return
         }
@@ -107,18 +107,17 @@ class MainGame(internal val diagnostics: Boolean = false) : PortableGame {
         if (notice > 0) notice--
         if (cooldown > 0) cooldown--
         if (invulnerable > 0) invulnerable--
-        if (pressed and InputState.bitFor(InputButton.C_LEFT) != 0) nextItem()
-        if (pressed and InputState.bitFor(InputButton.C_DOWN) != 0) selected = 0
+        if (edges.justPressed(InputButton.C_LEFT)) nextItem()
+        if (edges.justPressed(InputButton.C_DOWN)) selected = 0
 
-        var dir = input.axis(InputButton.LEFT, InputButton.RIGHT)
-        if (abs(input.leftStickX) > 300) dir = if (input.leftStickX > 0) 1 else -1
+        val dir = input.horizontalDirection(300)
         firing = input.isPressed(InputButton.B)
-        val down = input.isPressed(InputButton.DOWN) || input.leftStickY < -400
+        val down = input.isDirectionPressed(InputButton.DOWN,400)
         val angle = input.isPressed(InputButton.L) || input.isPressed(InputButton.R)
-        val look = dir == 0 && (down || input.isPressed(InputButton.UP) || input.leftStickY > 400)
+        val look = dir == 0 && (down || input.isDirectionPressed(InputButton.UP,400))
         val crouch = down && !(firing && input.leftStickY < -250)
         body.step(dir, input.isPressed(InputButton.Z), crouch,
-            pressed and InputState.bitFor(InputButton.A) != 0, input.isPressed(InputButton.A),
+            edges.justPressed(InputButton.A), input.isPressed(InputButton.A),
             firing || angle || look, has(Relic.PLUME), opened)
         if (body.jumped) fx = fx or 1
         aim.update(input, body, firing)
@@ -150,7 +149,7 @@ class MainGame(internal val diagnostics: Boolean = false) : PortableGame {
                 }
             }
         }
-        if (near != 0 && !firing && pressed and InputState.bitFor(InputButton.UP) != 0) {
+        if (near != 0 && !firing && edges.justPressed(InputButton.UP)) {
             val key = if (near == Mark.ROOT) Relic.PRISM else Relic.ORBIT
             if (selected == key) {
                 ending = near

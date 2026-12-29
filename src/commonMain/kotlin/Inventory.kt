@@ -1,6 +1,9 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawCenteredText
+import com.kengine.render.drawDecimalRight
+import com.kengine.render.drawStar
 
 // Acquisition and firing use different flags. Echo is found as gear but
 // selected as a beam. Passive relics should never be selectable as weapons.
@@ -87,9 +90,9 @@ internal fun Astralia.drawInventory(r: RenderContext) {
     val last = minOf(first+ROWS,inv.count)
     r.fillRect(131,36,1,166,RULE)
     r.drawText("ITEM",19,37,VIOLET,1)
-    r.healthNumber(inv.cursor+1,99,37,PALE)
+    r.drawDecimalRight(inv.cursor+1,99,37,PALE)
     r.drawText("/",99,37,VIOLET,1)
-    r.healthNumber(inv.count,if (inv.count >= 10) 117 else 111,37,VIOLET)
+    r.drawDecimalRight(inv.count,if (inv.count >= 10) 117 else 111,37,VIOLET)
     for (i in first until last) {
         val row = inv[i]
         val y = 56+19*(i-first)
@@ -99,7 +102,7 @@ internal fun Astralia.drawInventory(r: RenderContext) {
             r.fillRect(16,y-4,2,15,MINT)
         }
         when {
-            row.beam == selected -> r.star(26,y+3,4,GOLD)
+            row.beam == selected -> r.drawStar(26,y+3,4,GOLD)
             row.gear != 0 -> r.drawText(Gear.letter(row.gear),24,y,if (active) MINT else VIOLET,1)
             else -> r.fillRect(25,y+2,3,3,if (row.beam >= 0) GOLD else PINK)
         }
@@ -118,7 +121,7 @@ internal fun Astralia.drawInventory(r: RenderContext) {
         else -> MINT
     }
     r.itemIcon(item,DETAIL,64,tint)
-    r.drawText(item.label,DETAIL-item.label.length*6,94,PALE,2)
+    r.drawCenteredText(item.label,DETAIL,94,PALE,2)
     val kind = when {
         item.beam == selected -> "EQUIPPED BEAM"
         item.beam >= 0 -> "BEAM"
@@ -129,10 +132,10 @@ internal fun Astralia.drawInventory(r: RenderContext) {
         item == Item.KINETIC || item == Item.RAPID || item == Item.COIL || item == Item.HALO -> "PASSIVE GEAR"
         else -> "GEAR"
     }
-    r.drawText(kind,DETAIL-kind.length*3,118,tint,1)
+    r.drawCenteredText(kind,DETAIL,118,tint)
     describe(r,item)
     r.drawText("HEART PIECES",158,200,VIOLET,1)
-    r.healthNumber(heartPieces,250,200,PINK)
+    r.drawDecimalRight(heartPieces,250,200,PINK)
     r.drawText("/12",250,200,PALE,1)
     if (inv.count > 1) {
         r.drawTriangle(15,221,19,217,23,221,VIOLET)
@@ -152,10 +155,10 @@ internal fun Astralia.drawInventory(r: RenderContext) {
 // The console font is six pixels wide. Each line has room for 27 letters.
 // Keep the instructions as literals, including alternative keyboard bindings.
 private fun RenderContext.lines(a: String, b: String, c: String = "", d: String = "") {
-    drawText(a,DETAIL-a.length*3,139,PALE,1)
-    drawText(b,DETAIL-b.length*3,154,PALE,1)
-    if (c.isNotEmpty()) drawText(c,DETAIL-c.length*3,169,PALE,1)
-    if (d.isNotEmpty()) drawText(d,DETAIL-d.length*3,184,PALE,1)
+    drawCenteredText(a,DETAIL,139,PALE)
+    drawCenteredText(b,DETAIL,154,PALE)
+    if (c.isNotEmpty()) drawCenteredText(c,DETAIL,169,PALE)
+    if (d.isNotEmpty()) drawCenteredText(d,DETAIL,184,PALE)
 }
 
 private fun Astralia.describe(r: RenderContext, item: Item) {

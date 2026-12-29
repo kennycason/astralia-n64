@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 
 // The five outer victories are also the five sockets, in district order.
 // Iris is beyond the gate. Its own instrument is in the Empty Cathedral.
@@ -50,7 +51,7 @@ internal fun Astralia.sleepingDoor(r: RenderContext, c: Chunk, side: Int) {
             r.fillRect(if (wall) x-2 else x+d-2,if (wall) y+d-2 else y-2,4,4,pulse)
         }
     }
-    r.star(x,y-7,4,PALE)
+    r.drawStar(x,y-7,4,PALE)
 }
 
 // Keep the sockets visible after opening, clear of the travel lane.
@@ -102,6 +103,6 @@ internal fun Astralia.hellGate(r: RenderContext, side: Int, x: Int, y: Int, clos
         val z = crystalZone(i)
         val lit = wins and Doors.inner[z] != 0
         r.crystal(px,py,z,lit,if (closed) 8 else 6)
-        if (lit && (tick/8)%5 == i) r.star(px+4,py-5,4,PALE)
+        if (lit && (tick/8)%5 == i) r.drawStar(px+4,py-5,4,PALE)
     }
 }

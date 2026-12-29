@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.render.RenderContext
+import com.kengine.render.drawStar
 import kotlin.math.abs
 
 private const val IVORY = 0xffcfffff.toInt()
@@ -32,7 +33,7 @@ internal fun Astralia.skyGate(r: RenderContext, c: Chunk) {
         val t = tick+i*48
         r.crystal(x+fight.drift(t,9)/5,y+fight.drift(t+72,9)/5,i,true,5)
     }
-    r.star(x,y,9+wave[(tick/3) and 31]/70,PALE)
+    r.drawStar(x,y,9+wave[(tick/3) and 31]/70,PALE)
 }
 
 // The sky changes as the climb turns back across itself. The lowest
@@ -82,7 +83,7 @@ private fun Astralia.firmament(r: RenderContext) {
     for (i in 0..21) {
         val u = (i*139+cameraX/7+tick/9)%338-9
         val v = (i*71+i*i*5+cameraY/9)%167
-        if (i%7 == 0) r.star(u,v,3+wave[(turn+i) and 31]/150,IVORY)
+        if (i%7 == 0) r.drawStar(u,v,3+wave[(turn+i) and 31]/150,IVORY)
         else r.fillRect(u,v,2,2,PALE)
     }
     // Distant floating islands and long reflections.
@@ -147,15 +148,15 @@ internal fun Astralia.drawEmpyrean(r: RenderContext) {
             r.nimbus(x,y,27,INDIGO_SKY)
             r.nimbus(x,y,25,GOLD)
             for (s in -1..1 step 2) r.drawTriangle(x-15,y,x,y+s*22,x+15,y,INDIGO_SKY)
-            r.star(x,y,15,IVORY)
+            r.drawStar(x,y,15,IVORY)
         }
         if (c.lair == c.id) {
             val x = c.x-cameraX+168
             val y = cameraY+4-c.y
             r.fillRect(x-8,y-124,16,144,INK)
             r.fillRect(x-1,y-124,2,144,GOLD)
-            r.star(x,y-8,18,GOLD)
-            r.star(x,y-8,9,IVORY)
+            r.drawStar(x,y-8,18,GOLD)
+            r.drawStar(x,y-8,9,IVORY)
         }
     }
     if (arrivalTicks > 0) drawArrival(r)
