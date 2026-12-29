@@ -10,7 +10,7 @@ import javax.imageio.ImageIO
 /** Draw the same generated links and optional shortcuts the ROM uses. */
 fun main(args: Array<String>) {
     val world = Atlas()
-    world.generate(args[1].toInt(16))
+    world.generate(Atlas.seedCode.parse(args[1]))
     world.unlock(Doors.ALL)
     val image = BufferedImage(1360, 1308, BufferedImage.TYPE_INT_RGB)
     val g = image.createGraphics()
@@ -58,7 +58,7 @@ fun main(args: Array<String>) {
     g.color = ink
     g.fillRect(0,0,image.width,image.height)
     val count = world.cells.count { it.zone >= 0 }
-    val seed = world.seed.toString(16).uppercase().padStart(6,'0')
+    val seed = Atlas.seedCode.format(world.seed)
     text("Astralia",36,59,32,paper,true)
     text("SEED  $seed      •      $count SCREENS",755,55,17,mist,true)
     for (c in world.cells) {

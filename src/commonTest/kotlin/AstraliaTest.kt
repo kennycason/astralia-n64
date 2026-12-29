@@ -357,6 +357,43 @@ class AstraliaTest {
         assertEquals(480,g.ward)
     }
 
+    @Test fun sharedCodesKeepTheirOriginalLayoutsAcrossRerolls() {
+        val world = Atlas()
+        // Captured before moving the generator into Kengine. Update these
+        // only when intentionally changing which world a player code means.
+        fun check(code: String, start: Int, booster: Int, layout: Int) {
+            val seed = Atlas.seedCode.parse(code)
+            world.generate(seed)
+            assertEquals(seed,world.seed)
+            assertEquals(start,world.start,code)
+            assertEquals(Atlas.startZone(seed),world.cells[start].zone,code)
+            assertEquals(Gear.BOOSTER,world.cells[booster].item,code)
+            var hash = 1
+            fun add(value: Int) { hash = hash*31+value }
+            for (c in world.cells) if (c.zone >= 0) {
+                add(c.id)
+                add(c.zone)
+                add(c.room)
+                add(c.links)
+                add(c.exits)
+                add(c.gates)
+                add(c.kind)
+                add(c.variant)
+                add(c.door)
+                add(c.item)
+                add(if (c.enemy) 1 else 0)
+                add(c.lair)
+            }
+            assertEquals(layout,hash,code)
+        }
+        check("000000",61,107,1363047976)
+        check("000002",434,344,-197250714)
+        check("1AF142",6,52,1841952527)
+        check("FFFFFF",247,294,-377327622)
+        check("0D49F6",426,337,1687230036) // Five rejected layouts before success.
+        check("000000",61,107,1363047976)
+    }
+
     @Test fun bootRandomnessOnlySelectsTheSuggestedWorld() {
         val first = Astralia(rolls = kotlin.random.Random(15))
         val second = Astralia(rolls = kotlin.random.Random(16))

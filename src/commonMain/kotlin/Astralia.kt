@@ -188,10 +188,7 @@ class Astralia(
         seedRepeat.reset()
         seedDigit = -1
         menuTick = 0
-        if (rollSeed) {
-            val roll = rolls.nextInt(Atlas.MAX_SEED+1)
-            seed = if (roll == seed) (roll+1) and Atlas.MAX_SEED else roll
-        }
+        if (rollSeed) seed = Atlas.seedCode.suggest(rolls,seed)
     }
 
     private fun timerInput() {
@@ -224,14 +221,13 @@ class Astralia(
         }
         // Optional digit editing makes a friend's six-digit code practical
         // to enter. C always steps the full value by 1 or 100.
+        val code = Atlas.seedCode
         if (!seedFocus) seedDigit = -1
-        else if (edges.justPressed(InputButton.LEFT)) seedDigit = if (seedDigit <= 0) 5 else seedDigit-1
-        else if (edges.justPressed(InputButton.RIGHT)) seedDigit = (seedDigit+1)%6
+        else if (edges.justPressed(InputButton.LEFT)) seedDigit = if (seedDigit <= 0) code.digits-1 else seedDigit-1
+        else if (edges.justPressed(InputButton.RIGHT)) seedDigit = (seedDigit+1)%code.digits
         else if (edges.justPressed(InputButton.L) || edges.justPressed(InputButton.R)) {
             if (seedDigit < 0) seedDigit = 0
-            val shift = (5-seedDigit)*4
-            val nibble = ((seed ushr shift)+pad.axis(InputButton.L,InputButton.R)) and 15
-            seed = (seed and (15 shl shift).inv()) or (nibble shl shift)
+            seed = code.stepDigit(seed,seedDigit,pad.axis(InputButton.L,InputButton.R))
         }
         // Only the highlighted seed accepts C input. The displayed value is
         // the exact value passed to generation, including leading zeroes.
@@ -240,7 +236,7 @@ class Astralia(
         val step = seedRepeat.update(held)
         if (step != 0) {
             seedDigit = -1
-            seed = (seed+step) and Atlas.MAX_SEED
+            seed = code.step(seed,step)
         }
     }
 

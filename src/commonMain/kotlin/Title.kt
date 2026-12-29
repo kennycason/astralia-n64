@@ -11,7 +11,7 @@ import kotlin.math.abs
 private const val SEED_ADVANCE = 7
 
 internal fun RenderContext.hexSeed(seed: Int, x: Int, y: Int, color: Int) =
-    drawHex(seed,x,y,color,digitCount=6,advance=SEED_ADVANCE)
+    drawHex(seed,x,y,color,digitCount=Atlas.seedCode.digits,advance=SEED_ADVANCE)
 
 internal fun RenderContext.runClock(ticks: Int, x: Int, y: Int, scale: Int = 1) =
     drawElapsedTime(ticks,x,y,PALE,scale,accentColor=if (scale == 2) GOLD else VIOLET)

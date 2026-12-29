@@ -1,5 +1,7 @@
 package game.astralia
 
+import com.kengine.random.HexSeedCode
+import com.kengine.random.XorShift32
 import kotlin.math.abs
 
 internal object WorldArt {
@@ -208,10 +210,16 @@ internal class Chunk(val id: Int) {
     }
 }
 
+// Keep the mixing constants outside the companion. On N64 the next
+// object size class would cost a separate 128 KiB allocator page.
+private const val SEED_MULTIPLIER = 0x41c64e6d
+private const val RETRY_STEP = 0x61c88647
+
 /** The atlas, generation stack, terrain and encounters reuse their storage on every roll. */
 internal class Atlas {
     companion object {
-        const val MAX_SEED = 0xFFFFFF
+        val seedCode = HexSeedCode(6)
+        val MAX_SEED get() = seedCode.mask
         const val COLS = 45
         const val SURFACE = 28
         // Empty rows and columns isolate the doorways from ordinary scrolling.
@@ -230,7 +238,7 @@ internal class Atlas {
         // Independent of retries so the title can preview the district.
         // Violet Deep remains behind the five guardian seals.
         fun startZone(seed: Int): Int {
-            val index = ((seed * 0x41c64e6d) ushr 6) % (ZONES-1)
+            val index = ((seed * SEED_MULTIPLIER) ushr 6) % (ZONES-1)
             return if (index < 3) index else index+1
         }
 
@@ -267,14 +275,8 @@ internal class Atlas {
     val relay get() = junction-COLS+3
     var seed = 1
         private set
-    private var rng = 1
-    private fun choose(n: Int): Int {
-        var r = rng
-        r = r xor (r shl 13)
-        r = r xor (r ushr 17)
-        rng = r xor (r shl 5)
-        return (rng ushr 1) % n
-    }
+    private val rng = XorShift32()
+    private fun choose(n: Int) = rng.nextInt(n)
 
     fun cell(x: Int, y: Int) = cells[y.coerceIn(0, HEIGHT-1)/240 * COLS + x.coerceIn(0, WIDTH-1)/320]
 
@@ -289,10 +291,13 @@ internal class Atlas {
         motorTick = 0
         seed = number
         // A crowded roll may leave no safe approach to a protected reward.
-        // Retry deterministically from this seed, reusing the same buffers.
+        // Each attempt starts from the displayed code, independent of how
+        // many choices the previous attempt used. 000000 is a valid code.
         for (attempt in 0 until 16) {
-            rng = (number + 1) * 0x41c64e6d + attempt * 0x61c88647
-            if (rng != 0 && roll()) return
+            val state = (number + 1) * SEED_MULTIPLIER + attempt * RETRY_STEP
+            if (state == 0) continue
+            rng.reset(state)
+            if (roll()) return
         }
         error("Unable to place districts")
     }

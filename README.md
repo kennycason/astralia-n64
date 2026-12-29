@@ -17,9 +17,11 @@ The hand-built [Garden](GARDEN.md) is also playable separately.
 ## Begin a run
 
 **Begin** starts the six-digit hexadecimal seed shown on the title screen.
-The district above **Begin** shows where you’ll start and changes as you
-edit the seed. The game rolls once when you reach the title. Move Down to **Seed** to
-edit it or to **Mode** to choose **CHILL** or **HARD**. Both use the same
+The district above **Begin** previews where you’ll start. Two codes can
+start in the same district and give you different maps. Try `000000` and
+`000001` for two versions of Lotus Dusk. The game rolls once when you
+reach the title. Move Down to **Seed** to edit it or to **Mode** to
+choose **CHILL** or **HARD**. Both use the same
 world for a given seed. CHILL has checkpoints. HARD gives enemies and
 guardians more life, reduces the grace period after a hit, and ends the
 run on death. Select **Begin** or press Start to play. The HARD results
@@ -639,8 +641,18 @@ before the enemy tour and before the boss route. Watch for changes in
 
 ## Extending the world
 
-[Atlas.kt](src/commonMain/kotlin/Atlas.kt) uses a 45 × 28 surface grid of
-320 × 240 cells. Each seed places six clusters of chambers with varying
+[Atlas.kt](src/commonMain/kotlin/Atlas.kt) shares one Kengine `HexSeedCode(6)`
+between the title editor and map exporter. The title gets its suggestions
+from a separate session stream. Each generation attempt resets the atlas's
+`XorShift32` from the displayed code and the attempt number. This keeps
+`000000` playable and makes retries independent of earlier runs. Preserve
+the order of `choose` calls when a change should keep existing layouts.
+Even `choose(1)` advances the stream. [AstraliaTest.kt](src/commonTest/kotlin/AstraliaTest.kt)
+checks layouts from before the migration, including `0D49F6`, which takes
+five retries.
+
+The surface uses a 45 × 28 grid of 320 × 240 cells.
+Each seed places six clusters of chambers with varying
 widths and heights. Tunnels grow through free cells from the reachable
 side of the network. A live arena stops that search so no guardian blocks
 the path to another first fight. Later passes add longer branches,
