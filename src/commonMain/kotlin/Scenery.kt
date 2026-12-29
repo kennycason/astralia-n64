@@ -7,7 +7,7 @@ import com.kengine.render.RenderContext
 internal fun Astralia.panorama(r: RenderContext) {
     val c = here
     val landscape = when {
-        c.zone == 1 && !c.interior || c.room == 0 && c.row == world.cells[world.start].row -> WorldArt.COAST
+        c.zone == 1 && !c.interior || c.room == 0 && c.row == world.cells[world.coast].row -> WorldArt.COAST
         c.room == 0 || c.kind == Place.CITY || c.kind == Place.TERRACE ||
             c.interior && !c.vault && (c.zone == 0 || c.zone == 3) -> WorldArt.CITY
         else -> return

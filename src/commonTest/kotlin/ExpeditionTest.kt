@@ -29,7 +29,7 @@ class ExpeditionTest {
                 val back = if (east) InputButton.LEFT else InputButton.RIGHT
                 val wings = base.wingGate
                 g.body.gear = Gear.BOOSTER or Gear.JETS or (if (wings == 2) Gear.PINION else 0)
-                g.world.unlock(Doors.ALL,wings)
+                g.world.unlock(Doors.ALL)
                 g.body.reset(vent.x+if (east) 24 else 296,vent.y+16)
                 val walk = pad(forward)
                 repeat(80) { g.update(walk) }
@@ -158,7 +158,7 @@ class ExpeditionTest {
         }
     }
 
-    @Test fun arrivalRestartsAfterDeathAndTheClockStopsForMenusAndTheFinale() {
+    @Test fun arrivalFreezesInMenusWhileTheClockRunsUntilTheFinale() {
         val g = Astralia().apply { begin(1) }
         val c = g.world.cells[g.world.lairs[0]]
         fun visit() {
@@ -171,7 +171,8 @@ class ExpeditionTest {
         g.update(pause)
         repeat(100) { g.update(idle) }
         g.update(pause)
-        assertEquals(1,g.runTicks)
+        assertEquals(103,g.runTicks)
+        assertEquals(ARRIVAL-1,g.arrivalTicks)
         g.awaitArrival()
         g.health = 1
         g.grace = 0

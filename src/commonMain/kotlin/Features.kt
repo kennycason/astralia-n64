@@ -108,3 +108,88 @@ internal fun Astralia.drawFeature(r: RenderContext, c: Chunk) {
         }
     }
 }
+
+// A stationary vent in a few later, flat passages. Its timing and location
+// come from existing room data, without consuming a new generator roll.
+internal fun Chunk.canPlaceVent(): Boolean {
+    if (zone !in 2..5 || interior || links != (Way.W or Way.E) ||
+        feature || underpass || ramp || basin != 0 || trail != Trail.NONE || seals != 0 ||
+        shortcutWalls != 0 || lair >= 0 || medium != null || sunblade || item != 0 ||
+        door >= 0 || shrine || cache || chart || shard || lift >= 0) return false
+    // Leave room for a full jump above the vent, including in a low gallery.
+    for (i in 0 until count) {
+        val b = blocks[i]
+        if (!b.oneWay && b.top > y+16 && b.bottom < y+144 &&
+            b.left < ventX+36 && b.right > ventX-36) return false
+    }
+    return true
+}
+
+private val Chunk.ventX get() = centerX+if (variant and 1 == 0) 35 else -35
+private fun Chunk.ventAge(tick: Int) = (tick+id*19) and 127
+
+internal const val RISE = 34
+private fun eruption(age: Int) = when (age) {
+    in RISE..57 -> minOf(64,(age-RISE+1)*9,(58-age)*6)
+    else -> 0
+}
+
+private fun Runner.inVent(x0: Int, ground: Int, age: Int): Boolean {
+    val h = eruption(age)
+    return h > 0 && abs(x-x0) < 21 && y < ground+h && y+height > ground
+}
+
+internal fun Chunk.erupting(tick: Int) = floorVent && ventAge(tick) == RISE
+internal fun Chunk.ventHits(b: Runner, tick: Int) = floorVent && b.inVent(ventX,y+16,ventAge(tick))
+internal fun Patterns.trapHits(c: Chunk, b: Runner) = b.inVent(trapX,c.y+16,trapAge)
+
+internal fun Astralia.drawTraps(r: RenderContext, c: Chunk) {
+    val floor = cameraY+104-c.y
+    val left = 160-cameraX+c.x
+    if (c.trial) {
+        val side = if (c.shielded) c.exits else c.gates
+        val color = if (c.shielded) GOLD else PINK
+        if (side == Way.S) {
+            r.fillRect(left+16,floor,288,3,color)
+            for (s in -1..1 step 2) {
+                val u = left+160+s*53
+                r.drawTriangle(u-7,floor+11,u,floor+4,u+7,floor+11,color)
+            }
+        } else {
+            val u = left+if (side == Way.W) 9 else 311
+            r.fillRect(u-2,floor-80,4,80,color)
+        }
+        if (c.shielded || c !== target) return
+    }
+    val u = 160-cameraX+if (c.trial) fight.trapX else c.ventX
+    if (u !in -26..346 || floor !in 0..312) return
+    val age = if (c.trial) fight.trapAge else c.ventAge(tick)
+    if (age < 0 || c.trial && age > 57) return
+    val hot = c.zone == 2 || c.zone == 3
+    val color = if (hot) PINK else Atlas.colors[c.zone]
+    r.fillRect(u-18,floor-3,36,6,INK)
+    r.fillRect(u-16,floor-1,32,3,if (age < RISE) GOLD else color)
+    if (age < RISE) {
+        val gap = (RISE-age)/3
+        for (s in -1..1 step 2) {
+            val x = u+s*(12+gap)
+            r.drawTriangle(x-s*7,floor-8,x,floor-13,x,floor-3,if (gap < 4) PINK else GOLD)
+        }
+        for (i in 1..4) r.fillRect(u-1,floor-i*15,2,4,GOLD)
+        val tip = floor-67
+        r.fillRect(u-4,tip-10,9,15,INK)
+        val flash = if (gap < 4) PINK else GOLD
+        r.fillRect(u-1,tip-8,3,6,flash)
+        r.fillRect(u-1,tip,3,3,flash)
+    } else {
+        val h = eruption(age)
+        if (h == 0) return
+        for (i in -1..1) {
+            val x = u+i*10
+            val tip = floor-h+abs(i)*h/3
+            val dx = if (hot) wave[(age*2+i*6) and 31]/52 else i*2
+            r.drawTriangle(x-7,floor,x+7,floor,x+dx,tip,color)
+            r.drawTriangle(x-4,floor,x+2,floor,x+dx,tip+h/6,if (hot) GOLD else PALE)
+        }
+    }
+}

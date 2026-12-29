@@ -12,7 +12,11 @@ class CavernTest {
 
     private fun Astralia.take(item: Int) {
         val c = world.cells.first { it.item == item }
-        if (c.enemy) strike(99,victim=c)
+        if (c.enemy) {
+            body.reset(c.centerX,c.y+16)
+            update(idle)
+            strike(fight.health)
+        }
         body.reset(c.itemX,c.itemY-15)
         update(idle)
         assertTrue(gear and item != 0)
@@ -21,7 +25,7 @@ class CavernTest {
     @Test fun bothArmsOfTheJunctionStayVisibleBelowTheShaft() {
         val g = Astralia()
         g.begin(0x1af142)
-        g.world.unlock(Relic.PLUME)
+        g.world.unlock(Doors.LANTERN)
         val root = g.world.cells[g.world.junction]
         val shaft = g.world.cells[root.id+Atlas.COLS]
         for (sign in listOf(-1,1)) {
@@ -42,7 +46,7 @@ class CavernTest {
     @Test fun climbingAndDroppingDoesNotSnapOrLoseThePlayer() {
         val g = Astralia()
         g.begin(0x1af142)
-        g.world.unlock(Relic.PLUME)
+        g.world.unlock(Doors.LANTERN)
         val c = g.world.cells[g.world.junction]
         g.cameraX = c.centerX
         g.cameraY = c.y+105
@@ -101,14 +105,14 @@ class CavernTest {
         repeat(15) { g.update(run) }
         val x = g.body.x
         run.set(InputButton.R)
-        run.set(InputButton.L)
+        run.set(InputButton.Z,false)
         repeat(12) { g.update(run) }
         assertEquals(x,g.body.x)
         assertEquals(0,g.body.vx)
         assertEquals(256,g.aim.x)
         assertEquals(0,g.aim.y)
         assertTrue(g.shots.all { it.life == 0 })
-        val aim = pad(InputButton.R,InputButton.L)
+        val aim = pad(InputButton.R)
         aim.setLeftStick(-600,800)
         g.update(aim)
         aim.setLeftStick(0,0)

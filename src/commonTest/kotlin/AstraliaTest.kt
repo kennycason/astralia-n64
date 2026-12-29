@@ -5,6 +5,7 @@ import com.kengine.audio.AudioCommandType
 import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
+import com.kengine.render.RenderCommandType
 import kotlin.test.*
 
 class AstraliaTest {
@@ -84,7 +85,7 @@ class AstraliaTest {
     private fun checkClimbs(a: Atlas) {
         val types = mutableSetOf<Int>()
         val b = Runner(a)
-        for (c in a.cells) if (c.exits and Way.N != 0 && c.kind != Place.CHIMNEY && c.basin == 0) {
+        for (c in a.cells) if (c.exits and Way.N != 0 && c.kind != Place.CHIMNEY && c.basin == 0 && c.wingGate == 0) {
             types.add(c.variant)
             b.reset(c.x+160,c.y+16)
             val heights = listOf(c.y+16, c.blocks[c.count-2].top, c.blocks[c.count-1].top, c.y+256)
@@ -154,10 +155,10 @@ class AstraliaTest {
         }
     }
 
-    @Test fun bothShouldersPlantForPrecisionAndSingleShouldersStillAim() {
+    @Test fun holdingRWhileTogglingZSwitchesBetweenFreeAimAndStrafe() {
         val g = Astralia()
         g.begin(1)
-        val fire = press(InputButton.B,InputButton.R,InputButton.L)
+        val fire = press(InputButton.B,InputButton.R)
         g.update(fire)
         assertEquals(181,g.aim.y)
         fire.set(InputButton.R,false)
@@ -166,7 +167,6 @@ class AstraliaTest {
         repeat(16) { g.update(fire) }
         val x = g.body.x
         fire.set(InputButton.R)
-        fire.set(InputButton.L)
         repeat(15) { g.update(fire) }
         assertEquals(x,g.body.x)
         assertEquals(204,g.aim.x)
@@ -177,11 +177,15 @@ class AstraliaTest {
         fire.set(InputButton.Z)
         fire.setLeftStick(-900,0)
         repeat(15) { g.update(fire) }
-        assertEquals(x,g.body.x)
-        assertTrue(g.aim.planted)
-        assertEquals(-256,g.aim.x)
+        val stop = g.body.x
+        assertTrue(stop < x && g.body.vx < 0)
+        assertTrue(g.aim.locked && !g.aim.planted)
+        assertEquals(256,g.aim.x)
         fire.set(InputButton.Z,false)
         g.update(fire)
+        assertTrue(g.aim.planted)
+        assertEquals(stop,g.body.x)
+        assertEquals(0,g.body.vx)
         assertEquals(-256,g.aim.x)
         fire.setLeftStick(0,-1000)
         g.update(fire)
@@ -270,7 +274,11 @@ class AstraliaTest {
         val p = InputState()
         for (i in intArrayOf(Gear.BOOSTER,Gear.COIL,Gear.RAPID,Gear.WARD,Gear.ECHO)) {
             val c = g.world.cells.first { it.item == i }
-            if (c.enemy) g.strike(99,victim=c)
+            if (c.enemy) {
+                g.body.reset(c.centerX,c.y+16)
+                g.update(InputState())
+                g.strike(g.fight.health)
+            }
             g.body.reset(c.itemX,c.itemY-20)
             g.update(p)
             assertEquals(0,c.item)
@@ -292,7 +300,11 @@ class AstraliaTest {
         assertEquals(1,g.shots.count { it.life > 0 })
         for (item in intArrayOf(Gear.BOOSTER,Gear.COIL,Gear.RAPID,Gear.WARD)) {
             val c = g.world.cells.first { it.item == item }
-            if (c.enemy) g.strike(99,victim=c)
+            if (c.enemy) {
+                g.body.reset(c.centerX,c.y+16)
+                g.update(InputState())
+                g.strike(g.fight.health)
+            }
             g.body.reset(c.itemX,c.itemY-20)
             g.update(idle)
         }
@@ -426,8 +438,8 @@ class AstraliaTest {
         assertNotEquals(0x1af142,g.seed)
     }
 
-    @Test fun guardiansFireAndKeysWorkInEitherOrder() {
-        for (order in listOf(listOf(0,1,4,2,5,3),listOf(0,2,5,1,4,3))) {
+    @Test fun guardiansFireAndOpenVioletInDifferentOrders() {
+        for (order in listOf(listOf(0,1,4,2,5,3),listOf(0,2,5,1,4,3),listOf(5,4,2,1,0,3))) {
             val g = Astralia()
             g.begin(257)
             val render = PortableFrameDriver(g,supportsWorld3D=true,renderCapacity=512)
@@ -447,6 +459,10 @@ class AstraliaTest {
                 assertTrue(max in 1..6,"zone $z max $max")
                 g.strike(g.fight.maximum)
                 assertFalse(c.boss)
+                if (z != 3) {
+                    assertTrue(Doors.open(Doors.inner[z],g.keys))
+                    assertEquals(g.keys == Doors.ALL,g.pickupLabel == "VIOLET DEEP OPEN")
+                }
                 assertTrue(g.fight.petals.none { it.life > 0 })
             }
             assertTrue(g.complete)
@@ -469,6 +485,34 @@ class AstraliaTest {
                 assertEquals(g.capacity,g.health)
                 assertFalse(c.shrine)
             }
+        }
+    }
+
+    @Test fun seedTwoNorthwestCrossingsWithLanternGear() {
+        val replay = CrossingReplay()
+        val host = PortableFrameDriver(replay,supportsWorld3D=true,renderCapacity=512,audioCapacity=16)
+        val pad = InputState()
+        val game = replay.game
+        assertEquals(2,game.world.seed)
+        assertEquals(Doors.LANTERN,game.keys)
+        assertEquals(Relic.PLUME,game.owned)
+        assertTrue(game.body.hasSlide && game.body.airJumps == 1)
+        repeat(3) {
+            val visits = mutableListOf<Int>()
+            var slides = 0
+            repeat(CrossingReplay.LENGTH) { tick ->
+                host.step(pad)
+                val zone = game.here.zone
+                if (visits.lastOrNull() != zone) visits.add(zone)
+                if (game.body.slide > 0) slides++
+                val r = host.render
+                val world = (0 until r.commandCount).first { r.commandField(it,0) == RenderCommandType.DRAW_WORLD_3D }
+                assertEquals(WorldArt.SKY+zone,r.commandField(world,6))
+                assertEquals(0,host.audio.droppedCommandCount)
+                assertFalse(replay.failed,"tick $tick, cell ${game.here.id}")
+            }
+            assertEquals(listOf(0,2,0,4,0),visits)
+            assertTrue(slides > 0)
         }
     }
 

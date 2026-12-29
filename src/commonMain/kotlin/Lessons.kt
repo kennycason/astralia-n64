@@ -3,7 +3,7 @@ package game.astralia
 import com.kengine.render.RenderContext
 
 private enum class Lesson(val pad: String, val keys: String = pad) {
-    SPEED("FULL SPEED   TAP DOWN TO STORE A BURST"),
+    SPEED("FULL SPEED   R TO BURST   DOWN TO STORE","FULL SPEED   E TO BURST   DOWN TO STORE"),
     BURST("BURST READY   DIRECTION + R","BURST READY   DIRECTION + E"),
     WALL("WALL JUMP   AWAY + A","WALL JUMP   AWAY + SPACE"),
     DROP("HOLD DOWN + A TO KEEP DROPPING","HOLD DOWN + SPACE TO KEEP DROPPING"),
@@ -11,11 +11,10 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     OVERLOOK("HOLD RUN AND JUMP ACROSS THE GAP"),
     BASIN("CLIMB THE SIDE LEDGES TO GO BACK UP"),
     CREST("HIGH JUMP   HOLD A ON THE CREST","HIGH JUMP   HOLD SPACE ON THE CREST"),
-    DOUBLE("DOUBLE JUMP TO THE HIGH LEDGE"),
-    TRIPLE("TRIPLE JUMP TO THE BRIDGE"),
+    DOUBLE("HIGH LEDGE   TRY A DOUBLE JUMP OR BURST"),
+    TRIPLE("HIGH BRIDGE   TRY A TRIPLE JUMP OR BURST"),
     SHRINE("HEART SHRINE   TOUCH THE MINT GEM"),
     MEMORY("MEMORY   GAIN ONE HEART"),
-    TRIAL("DEFEAT THE GUARD FOR GEAR"),
     MAP("STEP INTO THE SIGNAL   AREA MAP"),
     TOWER("LANTERN   CLIMB THE EAST TOWER"),
     WEST("LANTERN   WEST TO THE STEPS"),
@@ -24,6 +23,7 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     RELAY("SPEED BOOSTER   WEST TO DUSK RELAY"),
     FORK("CLIMB TO THE OBSERVATORY AND TOWER"),
     WINGS("JET WINGS   ONE FLOOR UP"),
+    SLIDE("SLIDE   ONE FLOOR UP"),
     CRYSTAL("JUMP FOR THE SPEED BOOSTER")
 }
 
@@ -51,20 +51,20 @@ internal class Lessons {
             c.switchX != 0 || c.links != c.exits || c.underpass && !g.body.hasSlide -> null
             g.body.bank > 0 -> Lesson.BURST
             c.wingGate > 0 && c.exits and Way.N != 0 -> if (c.wingGate == 1) Lesson.DOUBLE else Lesson.TRIPLE
-            (c.guarded || c.belfry) && c.enemy -> Lesson.TRIAL
             c.item == Gear.BOOSTER -> Lesson.CRYSTAL
             g.body.boosted -> Lesson.SPEED
             c.kind == Place.CHIMNEY -> Lesson.WALL
-            c.id == g.world.ascent -> Lesson.TURN
-            c.id == g.world.ascent+Atlas.COLS && !g.body.hasBooster -> Lesson.RELAY
+            c.id == g.world.ascent && g.world.start == g.world.coast -> Lesson.TURN
+            c.id == g.world.ascent+Atlas.COLS && g.world.start == g.world.coast && !g.body.hasBooster -> Lesson.RELAY
             c.id == g.world.junction-Atlas.COLS -> Lesson.FORK
-            c.room == 0 && g.owned and Relic.PLUME == 0 -> when {
+            c.room == 0 && g.keys and Doors.LANTERN == 0 -> when {
                 c.id == g.world.junction+3 -> Lesson.TOWER
                 c.id == g.world.junction+3+Atlas.COLS -> Lesson.WEST
                 c.row == g.world.cells[g.world.lairs[0]].row -> Lesson.ROOF
                 else -> null
             }
             c.row == Atlas.COURT+1 && g.world.cells[c.id+Atlas.COLS].item == Gear.JETS -> Lesson.WINGS
+            c.row == Atlas.COURT+1 && g.world.cells[c.id+Atlas.COLS].item == Gear.SLIDE -> Lesson.SLIDE
             c.chart -> Lesson.MAP
             c.shard -> Lesson.MEMORY
             c.shrine -> Lesson.SHRINE
@@ -89,6 +89,12 @@ internal class Lessons {
     }
 }
 
+internal val Astralia.slideHint get() = when (world.skillRoute.item) {
+    Gear.SLIDE -> "SLIDE   FOLLOW S FROM START"
+    Gear.JETS -> "SLIDE   ABOVE MAP IN STAR OBSERVATORY"
+    else -> "SLIDE   WEST OF STAR OBSERVATORY"
+}
+
 internal fun Astralia.drawMoves(r: RenderContext) {
     val keys = keyboardHints
     r.center("MOVEMENT",40,MINT,2)
@@ -98,10 +104,10 @@ internal fun Astralia.drawMoves(r: RenderContext) {
     r.center("WALL JUMP   ALWAYS AVAILABLE",120,MINT)
     r.center("TOUCH A WALL AND RELEASE JUMP",133,PALE)
     r.center("PRESS AWAY AND JUMP AGAIN",146,GOLD)
-    r.center(if (keys) "E STRAFE   Q + E AIM IN PLACE" else "R STRAFE   L + R AIM IN PLACE",163,PALE)
+    r.center(if (keys) "E AIM IN PLACE   SHIFT + E STRAFE" else "R AIM IN PLACE   Z + R STRAFE",163,PALE)
     r.center(if (body.hasSlide) {
         if (keys) "DOWN + SPACE ON SOLID GROUND TO SLIDE" else "DOWN + A ON SOLID GROUND TO SLIDE"
-    } else "LEARN SLIDE IN STAR OBSERVATORY",178,GOLD)
+    } else slideHint,178,GOLD)
     r.center("UP AT A DOOR TO ENTER",193,PALE)
     r.center(if (keys) "RELEASE SHIFT FOR INVENTORY" else "RELEASE Z FOR INVENTORY",218,MINT)
 }

@@ -160,7 +160,7 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
     when (item) {
         Item.PULSE -> r.lines("YOUR STARTING BEAM.",
             if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
-            if (keys) "HOLD E TO STRAFE." else "HOLD R TO STRAFE.",
+            if (keys) "E AIM   SHIFT + E STRAFE." else "R AIM   Z + R STRAFE.",
             "RESELECT A BEAM FOR PULSE.")
         Item.ECHO -> r.lines("DIRECT HIT   1X DAMAGE",
             "EACH BOUNCE ADDS 1X.", "THREE BOUNCES DEAL 4X.",
@@ -183,8 +183,8 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
                 else -> "CAPACITY   4 OF 4"
             })
         Item.BOOSTER -> r.lines(if (keys) "HOLD SHIFT WHILE MOVING." else "HOLD Z WHILE MOVING.",
-            "TAP DOWN AT FULL SPEED.",
-            "JUMP OR MOVE WHILE GOLD.",
+            "TAP DOWN TO STORE SPEED.",
+            if (keys) "SHIFT + E CAN STAY HELD." else "Z AND R CAN STAY HELD.",
             if (keys) "AIM AND TAP E TO BURST." else "AIM AND TAP R TO BURST.")
         Item.SLIDE -> r.lines(if (keys) "DOWN + SPACE ON THE FLOOR" else "DOWN + A ON THE FLOOR",
             "DASHES UNDER LOW GATES.", "RUN TO DASH FARTHER.", "LOOK FOR A GOLD LIP.")
@@ -209,7 +209,7 @@ private fun Astralia.describe(r: RenderContext, item: Item) {
         Item.LANCE -> r.lines(if (keys) "HOLD E UNTIL THE RETICLE" else "HOLD R UNTIL THE RETICLE",
             if (keys) "TURNS GOLD. PRESS K" else "TURNS GOLD. PRESS B",
             "TO ADD 5 DAMAGE TO", "THE CENTER SHOT.")
-        Item.PLUME -> r.lines("OPENS TIDAL AND CINDER.", "ECHO IS UP SIGNAL SHAFT", "ONE SCREEN EAST OF THE", "STAR OBSERVATORY.")
+        Item.PLUME -> r.lines("LANTERN DEFEATED.", "ECHO IS UP SIGNAL SHAFT", "ONE SCREEN EAST OF THE", "STAR OBSERVATORY.")
         Item.BLOOM -> r.lines("WHILE YOU ARE HURT,", "EVERY ENEMY YOU DEFEAT", "DROPS A HEART.")
         Item.FROST -> r.lines("ENEMY SHOTS MOVE", "A QUARTER SLOWER.", "ALWAYS ACTIVE.")
     }

@@ -30,7 +30,18 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
             r.fillRect(x-20,floor-59,40,59,INK)
             r.spark(x,floor-101,9,GOLD)
         }
-        val open = Doors.open(c.lock,keys,gear)
+        // Name the destination on approach, including behind a locked gate.
+        val dest = world.cells[c.door]
+        if (c === here && dest.interior) {
+            val name = if (dest.vault) Doors.vaults[dest.zone] else Doors.courts[dest.zone]
+            val half = 5+name.length*3
+            val u = x.coerceIn(half+10,310-half)
+            val v = (floor-167).coerceIn(51,168)
+            r.fillRect(u-half,v,2*half,14,INK)
+            r.fillRect(u-half,v+13,2*half,1,Atlas.colors[dest.zone])
+            r.drawText(name,u-name.length*3,v+3,PALE,1)
+        }
+        val open = Doors.open(c.lock,keys)
         val y = floor-51+wave[phase]/110
         if (open) {
             val glow = if (nearDoor && c === here) GOLD else MINT
@@ -44,10 +55,14 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
                 r.fillRect(x+wave[a]/15,floor-5-((i*7+tick/3)%40),1,2,if (i%2 == 0) MINT else PETAL)
             }
         } else {
-            r.fillRect(x-5,y-5,10,8,PINK)
-            r.fillRect(x-3,y-3,6,6,INK)
-            r.fillRect(x-7,y,14,9,PINK)
-            r.fillRect(x-1,y+2,2,5,INK)
+            // Bars retract completely after the district guardian falls.
+            for (i in -2..2) {
+                r.fillRect(x+7*i-2,floor-60,5,60,INK)
+                r.fillRect(x+7*i-1,floor-58,2,58,Atlas.colors[c.zone])
+            }
+            r.fillRect(x-19,floor-38,38,8,INK)
+            r.fillRect(x-18,floor-35,36,2,PINK)
+            r.padlock(x,floor-34,PALE)
         }
         return
     }

@@ -48,8 +48,8 @@ class EncounterTest {
         val a = Atlas().apply { generate(1) }
         val b = Runner(a)
         val f = Patterns()
-        val early = intArrayOf(42,82,88,184,132,136)
-        val later = intArrayOf(42,102,108,184,156,160)
+        val early = intArrayOf(42,90,96,324,180,186)
+        val later = intArrayOf(42,114,120,324,216,222)
         for (z in 0..5) {
             val c = a.cells[a.lairs[z]]
             f.enter(c,b)
@@ -87,6 +87,7 @@ class EncounterTest {
                     pad.set(InputButton.B,sawColumn || g.fight.health > 26)
                     pad.set(InputButton.R,g.fight.y > g.palm+31)
                     pad.set(InputButton.UP,g.fight.y > g.palm+31)
+                    pad.set(InputButton.RIGHT,g.fight.y > g.palm+31)
                 }
                 val sweep = !laser.vertical && laser.remaining in 1..Laser.LIVE+20
                 if (sweep) sawSweep = true
@@ -181,7 +182,8 @@ class EncounterTest {
     @Test fun firingUpTheShaftWoundsTheVisibleSentryBeforeEntry() {
         val g = Astralia().apply { begin(1) }
         g.owned = Relic.PLUME
-        g.world.unlock(g.owned)
+        g.world.cells[g.world.lairs[0]].boss = false
+        g.world.unlock(g.keys)
         val root = g.world.cells[g.world.junction]
         val upper = g.world.cells[root.id+Atlas.COLS]
         upper.enemy = true
@@ -223,7 +225,8 @@ class EncounterTest {
     @Test fun wallsAndClosedPassagesStillBlockDistantShots() {
         val g = Astralia().apply { begin(1) }
         g.owned = Relic.PLUME
-        g.world.unlock(g.owned)
+        g.world.cells[g.world.lairs[0]].boss = false
+        g.world.unlock(g.keys)
         val root = g.world.cells[g.world.junction]
         val upper = g.world.cells[root.id+Atlas.COLS]
         upper.enemy = true
@@ -381,6 +384,37 @@ class EncounterTest {
         }
     }
 
+    @Test fun exposedEyeWeavesAndAlternatesDodgesWithFullWarnings() {
+        val a = Atlas().apply { generate(42) }
+        val c = a.cells[a.lairs[3]]
+        val body = Runner(a).apply { reset(c.centerX,c.y+16) }
+        val p = Patterns()
+        p.enter(c,body,31)
+        for (i in 0..2) p.hydra.damage(i,Hydra.CROWN_HP)
+        p.health = Hydra.CORE_HP
+        val cues = mutableListOf<String>()
+        var lo = p.x
+        var hi = p.x
+        var rests = 0
+        repeat(2*(200+3*p.restTicks)) {
+            val x = p.x
+            val y = p.y
+            p.update(c,body,true)
+            assertTrue(kotlin.math.abs(x-p.x) <= 3 && kotlin.math.abs(y-p.y) <= 3)
+            hi = maxOf(hi,p.x)
+            lo = minOf(lo,p.x)
+            if (p.recovery == p.restTicks) rests++
+            val attack = p.hazard.attack
+            if (attack != null && p.hazard.age == 0) cues.add(attack.cue)
+            if (p.laser.remaining == Laser.WARNING+Laser.LIVE) cues.add(p.laser.cue)
+            if (attack != null || p.laser.remaining > 0) assertTrue(p.petals.none { it.life > 0 })
+            if (attack != null) assertEquals(0,p.laser.remaining)
+        }
+        assertEquals(listOf("JUMP THE RING","STEP ASIDE","FIND THE GAP","DUCK"),cues)
+        assertEquals(6,rests)
+        assertTrue(hi-lo >= 100)
+    }
+
     @Test fun irisBreaksApartInTheEastHalfThenRevealsTheSky() {
         val g = Astralia().apply { begin(1) }
         val c = g.world.cells[g.world.lairs[3]]
@@ -392,7 +426,7 @@ class EncounterTest {
         g.awaitArrival()
         for (i in 0..2) g.strike(99,i)
         val x = g.fight.x
-        g.strike(99,Hydra.CORE)
+        g.strike(Hydra.CORE_HP,Hydra.CORE)
         assertTrue(g.complete)
         assertEquals(x,g.fight.x)
         val r = RenderContext(512)

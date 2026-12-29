@@ -3,6 +3,7 @@ package game.astralia
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
 import com.kengine.input.InputState
+import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderCommandType
 import com.kengine.render.RenderContext
 import kotlin.test.*
@@ -41,6 +42,46 @@ class InventoryTest {
             text.add(line)
         }
         return text
+    }
+
+    private fun gearSprites() = (0 until r.commandCount).filter {
+        r.commandField(it,0) == RenderCommandType.DRAW_SPRITE &&
+            r.commandField(it,6) == RenderAssetId.sprite("gear")
+    }
+
+    private fun checkGear(gear: Int, size: Int) {
+        val sprite = gearSprites().single()
+        assertEquals(gear.countTrailingZeroBits(),r.commandField(sprite,7))
+        assertEquals(size,r.commandField(sprite,3))
+        assertEquals(size,r.commandField(sprite,4))
+    }
+
+    @Test fun pickupArtAppearsAtTheItemOnlyAfterItsGuardFalls() {
+        val g = Astralia().apply { begin(1) }
+        val rooms = g.world.cells.filter { it.item != 0 }
+        assertEquals(Gear.COUNT,rooms.map { it.item }.distinct().size)
+        for (c in rooms) {
+            val gear = c.item
+            g.body.reset(if (c.enemy) c.centerX else c.itemX+48,c.y+16)
+            g.update(idle)
+            g.cameraX = c.centerX
+            g.cameraY = c.y+110
+            if (c.enemy) {
+                r.beginFrame(320,240,true)
+                g.draw(r)
+                assertTrue(gearSprites().isEmpty())
+                g.strike(g.fight.health)
+            }
+            for (mesh in listOf(true,false)) {
+                r.beginFrame(320,240,mesh)
+                g.draw(r)
+                assertEquals(0,r.droppedCommandCount)
+                checkGear(gear,24)
+                val sprite = gearSprites().single()
+                assertEquals(c.itemX-g.cameraX+160,r.commandField(sprite,1)+12)
+                assertTrue(r.commandField(sprite,2)+12 in (g.cameraY+117-c.itemY)..(g.cameraY+120-c.itemY))
+            }
+        }
     }
 
     @Test fun newRunShowsOnlyPulseAndNewestPickupGetsFocus() {
@@ -93,10 +134,13 @@ class InventoryTest {
                 assertTrue(seen.add(item))
                 val labels = g.labels()
                 assertTrue(item.label in labels)
+                if (item.gear != 0) checkGear(item.gear,48)
+                else assertTrue(gearSprites().isEmpty())
                 assertTrue((if (keys) "ENTER" else "START") in labels)
                 assertEquals(item.beam > 0,"EQUIP" in labels)
                 if (item == Item.BOOSTER) {
                     assertTrue(labels.any { it.contains(if (keys) "SHIFT" else "HOLD Z") })
+                    assertTrue((if (keys) "SHIFT + E CAN STAY HELD." else "Z AND R CAN STAY HELD.") in labels)
                     assertTrue((if (keys) "AIM AND TAP E TO BURST." else "AIM AND TAP R TO BURST.") in labels)
                 }
                 if (item == Item.JETS) assertTrue("YOU CAN NOW TRIPLE JUMP." in labels)
@@ -173,7 +217,7 @@ class InventoryTest {
                 assertTrue("YES" in text && "NO" in text)
                 val lines = (0 until r.commandCount).filter {
                     r.commandField(it,0) == RenderCommandType.FILL_RECT &&
-                        r.commandField(it,2) == 99+row*64 && r.commandField(it,4) == 11
+                        r.commandField(it,2) == 93+row*50 && r.commandField(it,4) == 11
                 }
                 assertEquals(1,lines.size)
                 assertEquals(if (yes) 187 else 239,r.commandField(lines.single(),1))

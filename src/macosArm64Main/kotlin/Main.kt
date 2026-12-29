@@ -8,6 +8,7 @@ import com.kengine.PortableGame
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
 import com.kengine.input.keyboard.useKeyboardContext
+import com.kengine.render.PortableSpriteRegistry
 
 // The stock desktop adapter aliases Shift to L/R. Keep it as run here, reserving Q/E for aim.
 private class MacControls(private val game: PortableGame) : PortableGame by game {
@@ -33,7 +34,9 @@ fun main(args: Array<String>) {
     createGameContext(title = title, width = 320, height = 240) {
         if (smoke) {
             // Drive the adapter directly so failures propagate to the test process.
-            val adapter = PortableGameAdapter(game(), commandCapacity = 512)
+            val preview = game()
+            val sprites = PortableSpriteRegistry().registerAssetsFromFilePaths(preview.assets)
+            val adapter = PortableGameAdapter(preview, spriteRegistry = sprites, commandCapacity = 512)
             var presented = false
             try {
                 GameLoop(

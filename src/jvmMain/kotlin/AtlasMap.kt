@@ -11,7 +11,7 @@ import javax.imageio.ImageIO
 fun main(args: Array<String>) {
     val world = Atlas()
     world.generate(args[1].toInt(16))
-    world.unlock(Doors.ALL,airJumps=2)
+    world.unlock(Doors.ALL)
     val image = BufferedImage(1360, 1308, BufferedImage.TYPE_INT_RGB)
     val g = image.createGraphics()
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -27,11 +27,17 @@ fun main(args: Array<String>) {
         g.font = Font("SansSerif", if (bold) Font.BOLD else Font.PLAIN, size)
         g.drawString(s,x,y)
     }
-    fun diamond(x: Int, y: Int) {
-        g.color = gold
-        g.fillPolygon(intArrayOf(x-8,x,x+8,x),intArrayOf(y,y-8,y,y+8),4)
+    fun skull(x: Int, y: Int) {
         g.color = ink
-        g.fillOval(x-3,y-3,6,6)
+        g.fillRect(x-9,y-8,18,16)
+        g.color = Color.WHITE
+        g.fillRect(x-5,y-7,10,14)
+        g.fillRect(x-7,y-5,14,8)
+        g.color = ink
+        for (d in listOf(-1,1)) {
+            g.fillRect(x+d*3-2,y-3,4,4)
+            g.fillRect(x+d*2-1,y+4,2,3)
+        }
     }
     g.color = ink
     g.fillRect(0,0,image.width,image.height)
@@ -43,13 +49,13 @@ fun main(args: Array<String>) {
         if (c.zone < 0 || c.interior) continue
         val x = 45 + 22*c.col
         val y = 105 + 23*(Atlas.SURFACE-1-c.row)
-        // A pale bridge marks an exit gated by a relic on a fresh run.
+        // Pale bridges are guardian seals, including the five-boss final border.
         if (c.links and Way.E != 0) {
-            g.color = if (c.zone != world.cells[c.id+1].zone) paper else hues[c.zone]
+            g.color = if (c.seals and Way.E != 0) paper else hues[c.zone]
             g.fillRect(x+7,y-2,9,5)
         }
         if (c.links and Way.N != 0) {
-            g.color = if (c.id == world.junction || c.zone != world.cells[c.id+Atlas.COLS].zone) paper else hues[c.zone]
+            g.color = if (c.seals and Way.N != 0) paper else hues[c.zone]
             if (c.wingGate > 0) g.color = mint
             g.fillRect(x-2,y-18,5,11)
         }
@@ -67,7 +73,7 @@ fun main(args: Array<String>) {
         if (c.lowGate) {
             g.color = gold
             g.fillRect(x-6,y-1,13,3)
-        } else if (c.trail == Trail.RUNWAY) {
+        } else if (c.trail == Trail.RUNWAY || c.trail == Trail.BREACH) {
             if (c.switchX != 0) {
                 g.color = gold
                 g.fillRect(x-6,y+5,13,3)
@@ -102,11 +108,11 @@ fun main(args: Array<String>) {
         g.fillRoundRect(x-9,y-9,40,18,5,5)
         g.color = hues[c.zone]
         g.drawRoundRect(x-9,y-9,40,18,5,5)
-        diamond(x+11,y)
+        skull(x+11,y)
     }
     val col = 1050
-    val rewards = arrayOf("Plume  /  Shaft and frontiers","Prism  /  Triple damage","Orbit  /  Three-way shot",
-        "Final encounter","Bloom  /  Healing drops","Frost  /  Slower bullets")
+    val rewards = arrayOf("Plume  /  Signal Shaft opens","Prism  /  Triple damage","Orbit  /  Three-way shot",
+        "Defeat all five to enter","Bloom  /  Healing drops","Frost  /  Slower bullets")
     val order = intArrayOf(0,1,4,2,5,3)
     for ((index,i) in order.withIndex()) {
         val y = 104 + 78*index
@@ -117,11 +123,11 @@ fun main(args: Array<String>) {
     g.color = paper
     g.fillOval(col,570,16,16)
     text("Start",col+30,584,16,paper)
-    diamond(col+8,612)
+    skull(col+8,612)
     text("Boss hall",col+30,618,16,paper)
     g.color = paper
     g.fillRect(col,642,16,8)
-    text("Frontier gate",col+30,652,16,paper)
+    text("Guardian seal",col+30,652,16,paper)
     g.color = gold
     g.fillRect(col+6,674,4,12)
     text("Breakable wall",col+30,686,16,paper)
@@ -137,7 +143,7 @@ fun main(args: Array<String>) {
     text("R  Ripple     M  Seeker     U  High Jump",col+30,820,14,paper)
     text("Beyond the gates",36,813,26,paper,true)
     text("White doors lead to courts. Gold doors lead to vaults.  +  Map signal     ★  Memory",328,811,16,mist)
-    val keys = arrayOf("Plume","Tidemother","Ash Stag","Bloom + Frost","Bloom","Frost")
+    val keys = arrayOf("The Lantern","Tidemother","Ash Stag","All five","The Mycelium","Bell Warden")
     for ((index,z) in order.withIndex()) {
         val left = 36+(index%3)*436
         val top = 840+(index/3)*202
@@ -173,15 +179,15 @@ fun main(args: Array<String>) {
                 }
                 c.item != 0 -> text(Gear.letter(c.item),x-5,y+6,16,Color(0xff60bf),true)
                 c.chart -> text("+",x-8,y+6,19,Color(0x6afde6),true)
-                c.shard -> text("★",x-7,y+6,17,gold)
+                c.shard || c.instrument -> text("★",x-7,y+6,17,gold)
             }
         }
     }
-    text("Slide under a gold bar. Boost across an underlined number. Mint climbs lead to guarded gear. 2 or 3 marks the jumps needed.",38,1276,18,mist)
+    text("Slide under a gold bar. Boost across an underlined number. Try 2 or 3 jumps on mint climbs, or burst straight up.",38,1276,18,mist)
     g.dispose()
     val output = File(args[0])
     output.parentFile.mkdirs()
     check(ImageIO.write(image,"png",output))
     drawShapes(world, File(args[2]))
-    println("Seed $seed   $count rooms   ${world.cells.count { it.cracks and Way.E != 0 }} shortcuts   $output")
+    println("Seed $seed   $count rooms   ${world.cells.count { it.cracks and Way.E != 0 }} breakable walls   $output")
 }

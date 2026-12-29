@@ -7,8 +7,9 @@ import kotlin.math.abs
 internal class Hydra {
     companion object {
         const val CORE = 3
-        const val CROWN_HP = 42
-        const val LIFE = 3*CROWN_HP+58
+        const val CROWN_HP = 60
+        const val CORE_HP = 144
+        const val LIFE = 3*CROWN_HP+CORE_HP
     }
 
     val x = IntArray(3)
@@ -37,19 +38,25 @@ internal class Hydra {
     fun update(p: Patterns, c: Chunk, body: Runner) {
         val t = p.patternTick
         if (exposed) {
-            // A fresh downbeat on exposure, even if the last crown fell mid-cast.
-            if (beat in 4..33) p.windup = beat-3
-            if (beat == 34) p.fan(body,2)
-            if (beat in 36..57) p.windup = beat-35
-            if (beat == 58) p.fan(body,0)
-            if (beat == 34 || beat == 68 || beat == 143) p.recover()
-            if (beat == 82) {
-                p.special(if (eclipse) GuardianAttack.ECLIPSE else GuardianAttack.AFTERSHOCK,c,body.x)
-                eclipse = !eclipse
+            // Re-aim the second fan after the first dodge. Both spreads
+            // finish before the ground attack, leaving its full warning.
+            when (beat) {
+                in 4..33 -> p.windup = beat-3
+                34 -> p.fan(body,1)
+                in 35..55 -> p.windup = beat-34
+                56 -> {
+                    p.fan(body,1)
+                    p.recover()
+                }
+                58 -> p.special(if (eclipse) GuardianAttack.ECLIPSE else GuardianAttack.AFTERSHOCK,c,body.x)
+                127 -> p.recover()
+                139 -> if (eclipse) p.beam(c,false,c.y+49) else p.beam(c,true,body.x)
+                199 -> {
+                    eclipse = !eclipse
+                    p.recover()
+                }
             }
-            if (++beat == 144) {
-                beat = 0
-            }
+            beat = (beat+1)%200
             return
         }
         // One crown takes the lead at a time. A broken crown loses its turn.

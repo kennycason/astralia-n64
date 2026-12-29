@@ -76,7 +76,7 @@ class LabyrinthTest {
         assertTrue(west.boss && g.inBattle)
         assertEquals(0,g.crossing)
         assertTrue(g.hydraBattle)
-        assertEquals(184,g.fight.maximum)
+        assertEquals(Hydra.LIFE,g.fight.maximum)
     }
 
     @Test fun theOverlookHasARunningJumpAndLowRoute() {

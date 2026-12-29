@@ -36,7 +36,9 @@ class ArenaDoorsTest {
                         assertTrue(abs(frame.commandField(i,2)) < 480)
                         val mesh = frame.commandField(i,5)
                         if (game.here.lair >= 0 && (!game.inBattle || game.arrivalTicks > REVEAL)) {
-                            assertNotEquals(WorldArt.GUARDIAN+game.here.zone,mesh)
+                            // A nearby young hydra uses the same mesh at half scale.
+                            if (mesh != WorldArt.HYDRA || frame.commandField(i,6) >= 900)
+                                assertNotEquals(WorldArt.GUARDIAN+game.here.zone,mesh)
                         }
                         if (mesh == WorldArt.FLOOR || mesh == WorldArt.BRIDGE) ground = true
                     }
@@ -104,7 +106,7 @@ class ArenaDoorsTest {
             outside.links = if (above) Way.S else Way.N
             c.links = c.links or gate
             g.owned = 31
-            g.world.unlock(g.owned)
+            g.world.unlock(Doors.ALL)
             g.body.reset(c.centerX,c.y+if (above) 256 else -64)
             g.cameraX = c.centerX
             g.cameraY = g.body.y+60

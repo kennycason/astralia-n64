@@ -3,7 +3,7 @@ package game.astralia
 import com.kengine.three.MeshClip3D
 
 internal object Relic {
-    const val PLUME = 1 // Frontier key in Astralia, passive second jump in Garden.
+    const val PLUME = 1 // Lantern trophy in Astralia, passive second jump in Garden.
     const val PRISM = 2
     const val ORBIT = 4
     const val BLOOM = 8

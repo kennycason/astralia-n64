@@ -91,7 +91,7 @@ internal class MissileRack {
         }
         fun valid(g: Astralia, c: Chunk) = when {
             c.boss -> g.inBattle && g.target === c && (part < 0 || g.fight.hydra.hp[part] > 0)
-            part < 0 -> c.enemy
+            part < 0 -> c.enemy && !c.shielded
             else -> c.wisps and (1 shl part) != 0
         }
     }
@@ -154,7 +154,7 @@ internal class MissileRack {
                 g.window.update(g.world,g.here,g.cameraX,g.cameraY)
                 g.world.visit(g.cameraX-160,g.cameraY-120,g.cameraX+159,g.cameraY+119) { c ->
                     if (!g.window.shows(c)) return@visit
-                    if (c.enemy) acquire(g,c,-1,launch)
+                    if (c.enemy && !c.shielded) acquire(g,c,-1,launch)
                     for (i in 0..2) if (c.wisps and (1 shl i) != 0) acquire(g,c,i,launch)
                 }
             }

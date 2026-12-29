@@ -5,23 +5,52 @@ import kotlin.math.abs
 
 private val hex = arrayOf("0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F")
 
-private fun RenderContext.twoDigits(n: Int, x: Int, y: Int) {
-    drawText(hex[n/10%10],x,y,PALE,2)
-    drawText(hex[n%10],x+12,y,PALE,2)
+// The N64 font advances six pixels per digit. Give punctuation half a cell.
+internal fun runClockWidth(ticks: Int): Int {
+    var hours = ticks/60/3600
+    var width = 42 // MM:SS.XX
+    if (hours > 0) width += 3
+    while (hours > 0) {
+        width += 6
+        hours /= 10
+    }
+    return width
 }
 
-internal fun RenderContext.runClock(ticks: Int, x: Int, y: Int) {
+private fun RenderContext.clockPair(value: Int, x: Int, y: Int, scale: Int, color: Int) {
+    drawText(hex[value/10],x,y,color,scale)
+    drawText(hex[value%10],x+6*scale,y,color,scale)
+}
+
+internal fun RenderContext.runClock(ticks: Int, x: Int, y: Int, scale: Int = 1) {
     val seconds = ticks/60
-    for (i in 0..2) {
-        val n = when (i) { 0 -> seconds/3600; 1 -> seconds/60%60; else -> seconds%60 }
-        val u = x+i*18
-        drawText(hex[n/10%10],u,y,PALE,1)
-        drawText(hex[n%10],u+6,y,PALE,1)
-        if (i < 2) {
-            fillRect(u+14,y+1,2,2,VIOLET)
-            fillRect(u+14,y+5,2,2,VIOLET)
+    val hours = seconds/3600
+    val accent = if (scale == 2) GOLD else VIOLET
+    var u = x
+    if (hours > 0) {
+        var divisor = 1
+        while (hours/divisor >= 10) divisor *= 10
+        while (divisor > 0) {
+            drawText(hex[hours/divisor%10],u,y,PALE,scale)
+            u += 6*scale
+            divisor /= 10
         }
+        drawText(":",u-scale,y,accent,scale)
+        u += 3*scale
     }
+    clockPair(seconds/60%60,u,y,scale,PALE)
+    drawText(":",u+11*scale,y,accent,scale)
+    clockPair(seconds%60,u+15*scale,y,scale,PALE)
+    drawText(".",u+26*scale,y,accent,scale)
+    // Use the tick remainder so the fractional part never rounds up or drifts.
+    clockPair(ticks%60*100/60,u+30*scale,y,scale,accent)
+}
+
+internal fun Astralia.timerOption(r: RenderContext, x: Int, y: Int, selected: Boolean) {
+    r.drawText("SHOW TIMER",x,y,if (selected) GOLD else PALE,1)
+    r.drawText("OFF",x+81,y,if (showTimer) VIOLET else PINK,1)
+    r.drawText("ON",x+110,y,if (showTimer) MINT else VIOLET,1)
+    r.fillRect(if (showTimer) x+110 else x+81,y+10,if (showTimer) 11 else 17,1,if (showTimer) MINT else PINK)
 }
 
 internal fun Astralia.runRecord(r: RenderContext) {
@@ -38,14 +67,7 @@ internal fun Astralia.runRecord(r: RenderContext) {
     r.fillRect(42,85,236,1,RULE)
     r.drawText("CLEAR TIME",54,100,MINT,1)
     r.drawText("DEATHS",215,100,PINK,1)
-    val seconds = runTicks/60
-    r.twoDigits(seconds/3600,54,119)
-    r.twoDigits(seconds/60%60,90,119)
-    r.twoDigits(seconds%60,126,119)
-    for (x in 82..118 step 36) {
-        r.fillRect(x,122,3,3,GOLD)
-        r.fillRect(x,128,3,3,GOLD)
-    }
+    r.runClock(runTicks,54,119,2)
     val count = minOf(9999,deaths)
     var div = 1000
     for (i in 0..3) {
@@ -142,7 +164,7 @@ internal fun Astralia.front(r: RenderContext) {
     if (runOver) {
         r.center("GAME OVER",123,PINK,2)
         r.center("HARD RUN   ONE LIFE",145,PALE)
-        r.runClock(runTicks,137,160)
+        r.runClock(runTicks,160-runClockWidth(runTicks)/2,160)
         for (i in 0 until Atlas.ZONES) {
             val x = 110+i*20
             if (world.cells[world.lairs[i]].boss) r.fillRect(x-2,177,5,3,VIOLET)
@@ -153,18 +175,26 @@ internal fun Astralia.front(r: RenderContext) {
         r.hexSeed(seed,157,210,PALE)
         return
     }
-    r.fillRect(63,126,194,77,INK)
+    val district = Atlas.startZone(seed)
+    r.fillRect(113,112,94,13,INK)
+    r.center(Atlas.names[district],115,Atlas.colors[district])
+    r.fillRect(63,126,194,87,INK)
     r.center("BEGIN",133,if (titleRow == 0) MINT else LILAC,2)
     val color = if (seedFocus) GOLD else LILAC
     r.drawText("SEED",122,160,color,1)
     r.hexSeed(seed,157,160,color)
     if (seedFocus && seedDigit >= 0) r.fillRect(157+7*seedDigit,170,5,1,GOLD)
-    r.drawText("MODE",96,184,if (titleRow == 2) GOLD else LILAC,1)
-    r.drawText("CHILL",140,184,if (hard) VIOLET else MINT,1)
-    r.drawText("HARD",194,184,if (hard) PINK else VIOLET,1)
-    r.fillRect(if (hard) 194 else 140,194,if (hard) 23 else 29,1,if (hard) PINK else MINT)
-    val y = when (titleRow) { 0 -> 139; 1 -> 163; else -> 187 }
+    r.drawText("MODE",96,179,if (titleRow == 2) GOLD else LILAC,1)
+    r.drawText("CHILL",140,179,if (hard) VIOLET else MINT,1)
+    r.drawText("HARD",194,179,if (hard) PINK else VIOLET,1)
+    r.fillRect(if (hard) 194 else 140,189,if (hard) 23 else 29,1,if (hard) PINK else MINT)
+    timerOption(r,96,197,titleRow == 3)
+    val y = when (titleRow) { 0 -> 139; 1 -> 163; 2 -> 182; else -> 200 }
     r.star(75,y,4,if (titleRow == 0) MINT else GOLD)
     r.star(245,y,4,if (titleRow == 0) MINT else GOLD)
-    r.center(if (hard) "TOUGHER FOES   ONE LIFE" else "CHECKPOINTS ENABLED",216,PALE)
+    r.center(when {
+        titleRow == 3 -> "RUN TIME ALWAYS ON PAUSE MAP"
+        hard -> "TOUGHER FOES   ONE LIFE"
+        else -> "CHECKPOINTS ENABLED"
+    },219,PALE)
 }

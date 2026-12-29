@@ -30,6 +30,7 @@ internal class CavernCamera {
         val ahead = if (g.aim.planted || !p.grounded) 0 else (p.vx/16).coerceIn(-35,35)
         lead += (ahead-lead).coerceIn(-2,2)
         val wantedX = when {
+            c.instrument || c.trial && c.gates != 0 -> c.centerX
             g.hydraBattle -> p.x+((g.fight.x-p.x)*3/4).coerceIn(-103,103)
             g.inBattle -> p.x+((g.fight.x-p.x)/2).coerceIn(-92,92)
             g.guardianBurst.age < GuardianBurst.FLASH+10 && c.lair >= 0 ->
@@ -49,6 +50,7 @@ internal class CavernCamera {
         // A normal jump through an intersection stays in the vertical dead
         // zone. Landing on a higher shelf, climbing or falling moves the view.
         val ty = when {
+            c.instrument || c.trial && c.gates != 0 -> c.y+110
             c.belfry -> c.y+124+(p.y-c.y-76).coerceIn(0,100)/3
             g.hydraBattle -> (g.target.y+110).coerceIn(p.y-36,p.y+94)
             g.inBattle -> (g.target.y+102).coerceIn(p.y-36,p.y+86)

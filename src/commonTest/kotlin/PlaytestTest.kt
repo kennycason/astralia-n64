@@ -25,7 +25,7 @@ class PlaytestTest {
             val a = g.world
             val back = a.cells[a.backDoors[1]]
             assertTrue(g.doorHint(back).contains("TIDEMOTHER"))
-            assertFalse(a.accessible(4,g.keys))
+            assertTrue(a.accessible(4,g.keys))
             g.enterArena(1,east)
             g.strike(g.fight.health)
             assertFalse(a.cells[a.lairs[1]].boss)
@@ -40,31 +40,37 @@ class PlaytestTest {
             assertEquals(a.lairs[1],g.here.id)
             assertFalse(g.inBattle)
             assertTrue(a.accessible(4,g.keys))
-            assertTrue(Doors.open(back.lock,g.keys,0))
+            assertTrue(Doors.open(back.lock,g.keys))
             for (c in a.cells) if (a.accessible(c.zone,g.keys)) {
                 assertFalse(a.frontierHint(c,g.keys).contains("TIDEMOTHER"))
                 if (c.door >= 0) assertFalse(g.doorHint(c).contains("TIDEMOTHER"))
             }
             g.begin(0x1af142)
             assertTrue(a.cells[a.lairs[1]].boss)
-            g.owned = Relic.PRISM or Relic.ORBIT
+            g.owned = Relic.PRISM or Relic.ORBIT or Relic.PLUME or Relic.BLOOM or Relic.FROST
             g.body.gear = Gear.ECHO or Gear.RIPPLE
-            assertFalse(a.accessible(4,g.keys) || a.accessible(5,g.keys))
-            for (z in 0..3) assertFalse(Doors.open(Doors.inner[z],g.keys,g.gear))
+            assertEquals(0,g.keys)
+            assertFalse(a.accessible(3,g.keys))
+            for (lock in Doors.inner) assertFalse(Doors.open(lock,g.keys))
         }
     }
 
-    @Test fun hintsUseTheOtherSideOfTheBorderAndOnlyNameMissingKeys() {
-        val a = Atlas().apply { generate(1) }
-        val c = a.cells.first { it.zone == 1 && it.exits and Way.E != 0 }
-        c.links = Way.E
-        c.exits = 0
-        val next = a.cells[c.id+1]
-        next.zone = 5
-        assertEquals("SEALED   DEFEAT ASH STAG",a.frontierHint(c,Doors.TIDE))
-        next.zone = 3
-        assertEquals("SEALED   NEED FROST",a.frontierHint(c,Doors.TIDE or Relic.BLOOM))
-        assertEquals("SEALED   NEED BLOOM",a.frontierHint(c,Doors.TIDE or Relic.FROST))
+    @Test fun everyMissingGuardianKeepsVioletSealedAndHintsNameOnlyThatGuardian() {
+        val g = Astralia().apply { begin(1) }
+        val a = g.world
+        val edge = a.cells.first { it.zone != 3 && it.seals != 0 &&
+            a.sealKey(it,it.seals.takeLowestOneBit()) == Doors.ALL }
+        for (z in listOf(0,1,2,4,5)) {
+            for (i in a.lairs.indices) a.cells[a.lairs[i]].boss = i == z || i == 3
+            a.unlock(g.keys)
+            assertFalse(a.accessible(3,g.keys))
+            assertEquals("SEALED   DEFEAT "+Atlas.guardians[z],a.frontierHint(edge,g.keys))
+            a.cells[a.lairs[z]].boss = false
+            a.unlock(g.keys)
+            assertTrue(a.accessible(3,g.keys))
+            assertEquals("",a.frontierHint(edge,g.keys))
+            assertEquals(0,g.owned)
+        }
     }
 
     @Test fun heldDropCrossesThreePlatformsAtSpeedButNeverDashesOnLanding() {
@@ -173,7 +179,7 @@ class PlaytestTest {
             g.update(pad(button))
             assertEquals(0,g.selected)
         }
-        g.owned = Relic.PRISM or Relic.ORBIT
+        g.owned = Relic.PRISM or Relic.ORBIT or Relic.PLUME or Relic.BLOOM or Relic.FROST
         g.body.gear = Gear.ECHO or Gear.RIPPLE
         for (i in buttons.indices) {
             g.update(idle)
@@ -222,7 +228,7 @@ class PlaytestTest {
             repeat(320) {
                 g.update(idle)
                 if (f.windup > 0 || f.warning > 0 || f.hazard.attack != null && !f.hazard.live) warned = true
-                if (f.recovery == 60) waited = true
+                if (f.recovery == f.restTicks) waited = true
                 if (f.bodyAttack || f.petals.any { it.life > 0 } || f.hazard.live) assertTrue(warned)
             }
             assertTrue(warned && waited,"zone $zone")
@@ -239,9 +245,30 @@ class PlaytestTest {
                 g.draw(r)
                 assertEquals(0,r.droppedCommandCount)
                 val lines = (0 until r.commandCount).map { r.commandText(it) }
+                val header = lines.indexOf(when (g.selected) {
+                    Relic.ECHO -> "ECHO"
+                    Relic.RIPPLE -> "RIPPLE"
+                    Relic.PRISM -> "PRISM"
+                    Relic.ORBIT -> "ORBIT"
+                    else -> "PULSE"
+                })
+                assertTrue(header >= 0 && r.commandField(header,2) < 30)
                 for (line in listOf(g.pickupTitle,g.pickupLabel,g.pickupHint)) {
                     assertTrue(line.isNotBlank() && line in lines && line.length <= 46,line)
+                    val i = lines.lastIndexOf(line)
+                    assertTrue(r.commandField(i,2) in 195..225)
+                    assertTrue(r.commandField(i,2)+7*r.commandField(i,3) <= 232)
                 }
+                val titleY = r.commandField(lines.lastIndexOf(g.pickupTitle),2)
+                val y = g.cameraY
+                for (offset in listOf(-40,86)) {
+                    g.cameraY = g.body.y+offset
+                    r.beginFrame(320,240,!keys)
+                    g.draw(r)
+                    val title = (0 until r.commandCount).last { r.commandText(it) == g.pickupTitle }
+                    assertEquals(titleY,r.commandField(title,2))
+                }
+                g.cameraY = y
             }
             for (c in g.world.cells) if (c.item != 0) {
                 c.enemy = false

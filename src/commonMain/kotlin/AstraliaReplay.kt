@@ -11,7 +11,8 @@ import kotlin.math.abs
 class AstraliaReplay : PortableGame {
     companion object {
         private const val FETCH = 1980
-        private const val COURT = FETCH+1480-375
+        private const val DETOUR = 300
+        private const val COURT = FETCH+DETOUR+1480-375
         private const val TUNNEL = 155
         private const val SIGNAL = 940
         private const val FORGE = 204
@@ -19,7 +20,8 @@ class AstraliaReplay : PortableGame {
         private const val TOUR = VISIT*Atlas.ZONES*2
         private const val INTRO = FETCH+2220-150
         private const val BATTLE = 1750
-        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + Finale.REST + 90
+        private const val EYE = 660
+        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + EYE + Finale.REST + 90
     }
     internal val game = Astralia(true)
     private val order = intArrayOf(1,4,2,5,3)
@@ -69,17 +71,22 @@ class AstraliaReplay : PortableGame {
         val part = if (game.hydraBattle) p.hydra.firstLiving() else Hydra.CORE
         val x = (if (part == Hydra.CORE) p.x else p.hydra.x[part]) - game.body.x
         val y = (if (part == Hydra.CORE) p.y else p.hydra.y[part]) - game.palm
+        // Get close enough for the outer Orbit bolts to catch each crown.
+        if (part != Hydra.CORE && abs(x) > 55) {
+            pad.set(if (x > 0) InputButton.RIGHT else InputButton.LEFT)
+            return
+        }
         val length = maxOf(1,abs(x),abs(y))
         pad.setLeftStick(1000*x/length,1000*y/length)
         pad.set(InputButton.B)
         pad.set(InputButton.R)
-        pad.set(InputButton.L)
         // Clear low attacks without dropping aim.
         if (p.laser.cue == "JUMP" && p.laser.remaining in 1..Laser.LIVE+20 ||
             special == GuardianAttack.FAULT && p.hazard.age in 16..59 ||
             special == GuardianAttack.SURF && p.hazard.age in 25..68 ||
             special == GuardianAttack.CHIMES && p.hazard.age in 29..59 ||
             special == GuardianAttack.AFTERSHOCK && p.hazard.age in 27..64 ||
+            z == 3 && p.hydra.exposed && p.windup >= 10 ||
             z == 1 && beat in 134..173 || z == 2 && beat in 40..88 || z == 5 && beat in 78..100) pad.set(InputButton.A)
     }
 
@@ -102,7 +109,8 @@ class AstraliaReplay : PortableGame {
             // Resume at the post-Lantern junction for the isolated wall-jump
             // trace. The full controller run below earns Plume in combat.
             game.owned = Relic.PLUME
-            game.world.unlock(game.owned)
+            game.world.cells[game.world.lairs[0]].boss = false
+            game.world.unlock(game.keys)
             val c = game.world.cells[game.world.junction]
             place(c,c.x+80,c.y+16)
         }
@@ -147,7 +155,6 @@ class AstraliaReplay : PortableGame {
             pad.set(InputButton.B)
         } else {
             pad.set(InputButton.R)
-            pad.set(InputButton.L)
         }
     }
 
@@ -175,7 +182,13 @@ class AstraliaReplay : PortableGame {
         if (frame == 0) game.begin(0x1af142)
         val porch = game.world.cells[game.world.entrances[0]]
         if (frame < FETCH) return fetch(frame,porch.centerX)
-        val t = frame-FETCH+375
+        if (frame < FETCH+DETOUR) {
+            val west = frame < FETCH+DETOUR/2
+            runTo(if (west) porch.x-240 else porch.centerX,!west)
+            game.update(pad)
+            return
+        }
+        val t = frame-FETCH-DETOUR+375
         val stationX = game.world.cells[porch.door].centerX+640
         when {
             t == 399 || t == 440 || t == 1015 || t == 1120 -> pad.set(InputButton.START)
@@ -312,9 +325,10 @@ class AstraliaReplay : PortableGame {
                 t == 2028 && game.owned != Relic.PLUME ||
                 t == 2100 && (game.pausePage != PausePage.INVENTORY || game.inventory.current != Item.PLUME) ||
                 t == 2140 && game.inventory.current != Item.BOOSTER) failed = true
-        } else if (segment < INTRO+5*BATTLE) {
-            val z = order[(segment-INTRO)/BATTLE]
-            val elapsed = (segment-INTRO)%BATTLE
+        } else if (segment < INTRO+5*BATTLE+EYE) {
+            val index = minOf(order.lastIndex,(segment-INTRO)/BATTLE)
+            val z = order[index]
+            val elapsed = segment-INTRO-index*BATTLE
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
                 if (!game.world.accessible(z,game.keys)) failed = true
@@ -325,12 +339,12 @@ class AstraliaReplay : PortableGame {
                 game.cameraX = x
                 game.cameraY = lair.y+102
             }
-            if (elapsed == 1 && game.selected == Relic.ORBIT) pad.set(InputButton.C_LEFT)
+            // Keep the Stag's spread for the Bell and the three crowns.
             if (elapsed >= 2 && lair.boss) {
                 if (game.body.x < lair.x) pad.set(InputButton.RIGHT) else fire()
             }
             game.update(pad)
-            if (elapsed == BATTLE-1 && lair.boss) failed = true
+            if (elapsed == (if (z == 3) BATTLE+EYE else BATTLE)-1 && lair.boss) failed = true
         } else {
             game.update(pad)
             if (!game.complete || frame == LENGTH-1 && game.endingTick < Finale.REST) failed = true
@@ -363,7 +377,6 @@ internal fun Astralia.followLanternRoute(pad: InputState, t: Int) {
         if (level < 0) pad.set(InputButton.B)
     } else {
         pad.set(InputButton.R)
-        pad.set(InputButton.L)
         pad.set(InputButton.A,t%95 < 87)
     }
 }

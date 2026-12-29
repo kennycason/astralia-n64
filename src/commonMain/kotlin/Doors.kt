@@ -1,14 +1,16 @@
 package game.astralia
 
 internal object Doors {
-    const val BOOST = 64
-    const val TIDE = 128
-    const val STAG = 256
-    const val BOTH = Relic.BLOOM or Relic.FROST
-    const val ALL = Relic.PLUME or TIDE or STAG or BOTH
+    // Guardian victories and inventory are independent. These bits never
+    // overlap the relic mask, including when a beam is unequipped.
+    const val LANTERN = 1 shl 7
+    const val TIDE = 1 shl 8
+    const val STAG = 1 shl 9
+    const val MYCELIUM = 1 shl 10
+    const val WARDEN = 1 shl 11
+    const val ALL = LANTERN or TIDE or STAG or MYCELIUM or WARDEN
     const val DURATION = 26
-    val entry = intArrayOf(BOOST, Relic.PLUME, Relic.PLUME, BOTH, TIDE, STAG)
-    val inner = intArrayOf(Relic.PLUME, TIDE, STAG, BOTH, Relic.BLOOM, Relic.FROST)
+    val inner = intArrayOf(LANTERN,TIDE,STAG,ALL,MYCELIUM,WARDEN)
     val courts = arrayOf("STAR OBSERVATORY","THE CISTERN","THE FOUNDRY","EMPTY CATHEDRAL","ORCHID COURT","GLASS STATION")
     val vaults = arrayOf("MOON ARCHIVE","UNDERTOW","BLACK KILN","QUIET MACHINE","ROOT MEMORY","THE STILL SEA")
     val memories = arrayOf(
@@ -19,23 +21,22 @@ internal object Doors {
         "ASTRA   THE FOREST REMEMBERS YOUR NAME",
         "ASTRA   YOU TAUGHT ME WHAT COLD MEANS"
     )
-    fun requirement(lock: Int, keys: Int) = when (lock and keys.inv()) {
-        BOOST -> "SEALED   NEED SPEED BOOSTER"
-        Relic.PLUME -> "SEALED   NEED PLUME"
-        TIDE -> "SEALED   DEFEAT TIDEMOTHER"
-        STAG -> "SEALED   DEFEAT ASH STAG"
-        Relic.BLOOM -> "SEALED   NEED BLOOM"
-        Relic.FROST -> "SEALED   NEED FROST"
-        else -> "SEALED   NEED BLOOM AND FROST"
+    fun requirement(lock: Int, keys: Int): String {
+        val missing = lock and keys.inv()
+        return when {
+            missing and LANTERN != 0 -> "SEALED   DEFEAT THE LANTERN"
+            missing and TIDE != 0 -> "SEALED   DEFEAT TIDEMOTHER"
+            missing and STAG != 0 -> "SEALED   DEFEAT ASH STAG"
+            missing and MYCELIUM != 0 -> "SEALED   DEFEAT THE MYCELIUM"
+            missing and WARDEN != 0 -> "SEALED   DEFEAT BELL WARDEN"
+            else -> ""
+        }
     }
-    fun open(lock: Int, keys: Int, gear: Int) = when (lock) {
-        BOOST -> gear and Gear.BOOSTER != 0
-        else -> keys and lock == lock
-    }
+    fun open(lock: Int, keys: Int) = keys and lock == lock
 }
 
 internal fun Astralia.doorHint(c: Chunk): String {
-    if (!Doors.open(c.lock,keys,gear)) return Doors.requirement(c.lock,keys)
+    if (!Doors.open(c.lock,keys)) return Doors.requirement(c.lock,keys)
     val dest = world.cells[c.door]
     return when {
         !dest.interior -> "UP   RETURN OUTSIDE"
@@ -47,7 +48,7 @@ internal fun Astralia.doorHint(c: Chunk): String {
 internal val Chunk.eastTower get() = room == 0 && kind == Place.GROVE && exits and Way.E == 0
 
 internal fun Chunk.placeName() = when {
-    kind == Place.RELAY -> "DUSK RELAY"
+    kind == Place.RELAY -> if (zone == 0) "DUSK RELAY" else "SPEED RELAY"
     kind == Place.TERRACE -> "STAR TERRACE"
     kind == Place.GROTTO -> "RAIN HOLLOW"
     belfry -> "THE BELFRY"

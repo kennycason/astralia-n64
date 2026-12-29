@@ -32,7 +32,7 @@ class UpgradeTest {
         assertTrue((0 until r.commandCount).any { r.commandText(it) == "JET WINGS   ONE FLOOR UP" })
     }
 
-    @Test fun airPickupsStackInEitherOrderAndPlumeOnlyOpensTheFrontiers() {
+    @Test fun airPickupsStackInEitherOrderAndTheLanternUnlocksTheShaft() {
         val g = Astralia()
         for (first in listOf(Gear.JETS,Gear.PINION)) {
             g.begin(0x1af142)
@@ -42,7 +42,7 @@ class UpgradeTest {
             g.awaitArrival()
             g.strike(g.fight.maximum)
             assertEquals(Relic.PLUME,g.owned)
-            assertTrue(g.world.accessible(1,g.owned) && g.world.accessible(2,g.owned))
+            assertEquals(Doors.LANTERN,g.keys)
             for (n in 0..2) {
                 if (n == 1) g.take(first)
                 if (n == 2) g.take(Gear.JETS xor Gear.PINION xor first)
@@ -73,19 +73,22 @@ class UpgradeTest {
             g.begin(0x1af142)
             g.owned = 31
             g.world.unlock(Doors.ALL)
-            val trials = g.world.cells.filter { it.interior && it.wingGate > 0 }
+            val trials = g.world.cells.filter { it.wingGate > 0 && it.trail != Trail.RUNWAY }
             assertEquals(5,trials.size)
             for (wings in 0..2) {
                 if (wings == 1) g.take(first)
                 if (wings == 2) g.take(Gear.JETS xor Gear.PINION xor first)
                 for (base in trials) {
                     val prize = g.world.cells[base.id+Atlas.COLS]
-                    assertEquals(wings >= base.wingGate,base.exits and Way.N != 0)
-                    assertEquals(wings >= base.wingGate,prize.exits and Way.S != 0)
+                    assertTrue(base.exits and Way.N != 0 && prize.exits and Way.S != 0)
+                    assertFalse(base.blocks.take(base.count).any {
+                        !it.oneWay && it.width == 320 && it.bottom == base.y+224
+                    })
                     if (wings < base.wingGate) {
-                        assertTrue(base.blocks.take(base.count).any {
-                            !it.oneWay && it.width == 320 && it.bottom == base.y+224
-                        })
+                        g.body.reset(base.centerX,base.y+16)
+                        g.update(idle)
+                        repeat(150) { t -> g.update(if (wings == 1 && t == 39) idle else jump) }
+                        assertSame(base,g.here)
                         continue
                     }
                     if (wings > base.wingGate) continue
@@ -176,6 +179,36 @@ class UpgradeTest {
         assertFalse(g.aim.planted)
     }
 
+    @Test fun directionalRWhileRunningLaunchesStoredAndLiveCharges() {
+        val pad = InputState().apply { set(InputButton.R); set(InputButton.Z); set(InputButton.LEFT) }
+        val g = storedBurst()
+        g.update(pad)
+        assertEquals(25,g.body.burst)
+        assertEquals(-2560,g.body.vx)
+        assertEquals(0,g.body.bank)
+        g.begin(1)
+        g.body.gear = Gear.BOOSTER
+        pad.reset()
+        pad.set(InputButton.Z)
+        pad.set(InputButton.RIGHT)
+        repeat(95) { g.update(pad) }
+        assertTrue(g.body.boosted)
+        pad.set(InputButton.R)
+        g.update(pad)
+        assertEquals(25,g.body.burst)
+        assertEquals(2560,g.body.vx)
+    }
+
+    @Test fun neutralRBeforeMovingStillStrafesWithoutSpendingTheBank() {
+        val g = storedBurst()
+        val pad = InputState().apply { set(InputButton.R); set(InputButton.Z) }
+        g.update(pad)
+        pad.set(InputButton.LEFT)
+        repeat(15) { g.update(pad) }
+        assertTrue(g.aim.locked && !g.aim.planted && g.body.vx < 0)
+        assertTrue(g.body.bank > 0 && g.body.burst == 0)
+    }
+
     @Test fun neutralShoulderStillAimsAndDownwardBurstsNeedAir() {
         val g = storedBurst()
         g.body.gear = g.gear or Gear.LANCE
@@ -183,8 +216,8 @@ class UpgradeTest {
         g.update(pad)
         pad.setLeftStick(-1000,0)
         repeat(Bolt.CHARGE) { g.update(pad) }
-        assertTrue(g.aim.locked && !g.aim.planted && g.body.bank > 0)
-        assertEquals(256,g.aim.x)
+        assertTrue(g.aim.locked && g.aim.planted && g.body.bank > 0)
+        assertEquals(-256,g.aim.x)
         assertEquals(Bolt.CHARGE,g.chargeTicks)
         pad.reset()
         pad.set(InputButton.DOWN)
@@ -208,6 +241,32 @@ class UpgradeTest {
             repeat(82) { g.update(run) }
             g.update(down)
             assertEquals(360,g.body.bank)
+        }
+    }
+
+    @Test fun aHeldDropCannotEnterBreakerClimbsFromAbove() {
+        val a = Atlas()
+        val runner = Runner(a).apply { gear = Gear.BOOSTER or Gear.JETS or Gear.PINION or Gear.SLIDE }
+        for (seed in listOf(1,42,0x1af142,Atlas.MAX_SEED)) {
+            a.generate(seed)
+            a.unlock(Doors.ALL)
+            for (base in a.cells.filter { it.trail == Trail.BREACH }) {
+                val prize = a.cells[base.id+Atlas.COLS]
+                // Start a fall over the full width, even if the cell above
+                // the roof contains no floor of its own.
+                for (u in listOf(32,160,288)) {
+                    runner.reset(prize.x+u,prize.y+288)
+                    repeat(60) { runner.step(0,false,true,false,true,false) }
+                    assertTrue(runner.y >= prize.y+240)
+                }
+                val d = if (base.cracks == Way.W) 1 else -1
+                val approach = a.cells[base.id-d]
+                assertTrue(a.gearWall(approach,if (d > 0) Way.E else Way.W))
+                runner.reset(approach.centerX-134*d,approach.y+16)
+                repeat(100) { runner.step(d,true,false,false,false,false) }
+                assertSame(approach,a.cell(runner.x,runner.y))
+                assertEquals(Way.N,base.exits)
+            }
         }
     }
 
@@ -335,7 +394,7 @@ class UpgradeTest {
         val drift = AudioAssetId.music("drift")
         g.audio(audio)
         assertEquals(drift,audio.commandField(0,1))
-        assertEquals(141,audio.commandField(0,2))
+        assertEquals(176,audio.commandField(0,2))
         g.begin(0x1af142)
         val arrangements = mutableSetOf<List<Int>>()
         for (z in 0..5) {
@@ -351,7 +410,7 @@ class UpgradeTest {
                 for (i in 0 until audio.commandCount) {
                     val id = audio.commandField(i,1)
                     if (id == drift) {
-                        assertTrue(z == 0 && it < 7 && audio.commandField(i,2) < 141)
+                        assertTrue(z == 0 && it < 7 && audio.commandField(i,2) < 176)
                         continue
                     }
                     if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) notes.add(id)
@@ -370,7 +429,7 @@ class UpgradeTest {
             audio.beginFrame()
             g.audio(audio)
             if (audio.commandCount > 0 && audio.commandField(0,1) == drift) {
-                assertEquals(141,audio.commandField(0,2))
+                assertEquals(176,audio.commandField(0,2))
                 return
             }
         }

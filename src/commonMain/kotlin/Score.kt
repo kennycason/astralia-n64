@@ -120,6 +120,11 @@ private val battles = arrayOf(
 internal fun mixLevel(level: Int) = (level*4/3).coerceAtMost(AudioContext.MAX_VOLUME)
 internal fun AudioContext.cue(asset: Int, level: Int) = playSound(asset,mixLevel(level))
 
+// Raise the melody and harmony another 25% over effects. Leave drums at
+// cue level for headroom when a downbeat, shot and hit coincide.
+private fun musicLevel(level: Int) = (level*5/3).coerceAtMost(AudioContext.MAX_VOLUME)
+private fun AudioContext.note(asset: Int, level: Int) = playSound(asset,musicLevel(level))
+
 internal class Score {
     private val drift = AudioAssetId.music("drift")
     private val pads = IntArray(7) { AudioAssetId.music("pad$it") }
@@ -143,7 +148,7 @@ internal class Score {
         val changing = playing != 0 && playing != chord && quietTicks < 6
         val next = if (changing) playing else chord
         val volume = if (changing) maxOf(0,level-21) else gain
-        if (playing != next || level != volume) audio.loopMusic(next,mixLevel(volume))
+        if (playing != next || level != volume) audio.loopMusic(next,musicLevel(volume))
         quietTicks = if (volume > 0) 0 else minOf(6,quietTicks+1)
         playing = next
         level = volume
@@ -192,15 +197,15 @@ internal class Score {
                 'H' -> high[z]
                 else -> 0
             }
-            if (lead != 0) audio.cue(lead,if (quiet) 60 else 87)
+            if (lead != 0) audio.note(lead,if (quiet) 60 else 87)
             else if (note != '-') {
                 val index = if (note == 'a') 10 else if (note == 'b') 11 else note-'0'
-                audio.cue(keys[index],if (quiet) 48 else 61)
+                audio.note(keys[index],if (quiet) 48 else 61)
             }
             val rhythm = if (bar%2 == 0) song.down else song.answer
             val drum = rhythm[column]
             if (drum == '*') {
-                if (lead == 0) audio.cue(accents[z],if (quiet) 39 else 66)
+                if (lead == 0) audio.note(accents[z],if (quiet) 39 else 66)
             } else if (!quiet && drum != '-') audio.cue(drums[drum-'0'],if (g.inBattle) 82 else 57)
             else if (g.inBattle && g.fight.secondPhase && column%2 == 0) audio.cue(drums[2],57)
         }

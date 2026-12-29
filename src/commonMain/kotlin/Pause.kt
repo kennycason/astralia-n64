@@ -31,19 +31,24 @@ private fun Astralia.settings(r: RenderContext) {
     r.drawText("/",78,52,VIOLET,1)
     r.healthNumber(Gear.COUNT,96,52,VIOLET)
     for (row in 0..1) {
-        val y = 70+row*64
+        val y = 68+row*50
         val selected = row == settingsRow
-        r.fillRect(34,y,252,57,if (selected) PANEL else INK)
-        if (selected) r.fillRect(34,y,2,57,if (row == 0) MINT else PINK)
-        r.drawText(if (row == 0) "WARP TO START" else "RETURN TO TITLE",48,y+10,PALE,1)
+        r.fillRect(34,y,252,46,if (selected) PANEL else INK)
+        if (selected) r.fillRect(34,y,2,46,if (row == 0) MINT else PINK)
+        r.drawText(if (row == 0) "WARP TO START" else "RETURN TO TITLE",48,y+7,PALE,1)
         if (selected && confirming) {
-            r.drawText(if (row == 0) "WARP NOW?" else "END THIS RUN?",48,y+31,VIOLET,1)
-            if (leaveFocus) r.key("YES",187,y+31,PINK) else r.drawText("YES",190,y+31,VIOLET,1)
-            if (leaveFocus) r.drawText("NO",242,y+31,VIOLET,1) else r.key("NO",239,y+31,MINT)
+            r.drawText(if (row == 0) "WARP NOW?" else "END THIS RUN?",48,y+27,VIOLET,1)
+            if (leaveFocus) r.key("YES",187,y+27,PINK) else r.drawText("YES",190,y+27,VIOLET,1)
+            if (leaveFocus) r.drawText("NO",242,y+27,VIOLET,1) else r.key("NO",239,y+27,MINT)
         } else {
-            r.drawText(if (row == 0) "KEEP GEAR AND PROGRESS" else "DISCARD THIS RUN",48,y+31,VIOLET,1)
+            r.drawText(if (row == 0) "KEEP GEAR AND PROGRESS" else "DISCARD THIS RUN",48,y+27,VIOLET,1)
         }
     }
+    if (settingsRow == 2) {
+        r.fillRect(34,168,252,35,PANEL)
+        r.fillRect(34,168,2,35,MINT)
+    }
+    timerOption(r,48,180,settingsRow == 2)
     r.center(if (keyboardHints) "SPACE SELECT   K BACK" else "A SELECT   B BACK",218,PALE)
 }
 
@@ -67,7 +72,10 @@ internal fun Astralia.drawPause(r: RenderContext, page: PausePage) {
         settings(r)
     } else {
         chart(r,page == PausePage.INTERIOR)
-        r.center(if (keyboardHints) "ENTER OR SPACE TO RESUME" else "START OR A TO RESUME",218,PALE)
+        r.drawText("TIME",19,218,MINT,1)
+        r.runClock(runTicks,50,218)
+        r.drawText(if (keyboardHints) "ENTER OR SPACE TO RESUME" else "START OR A TO RESUME",
+            if (keyboardHints) 156 else 180,218,PALE,1)
     }
 }
 
@@ -87,10 +95,29 @@ private fun RenderContext.cross(x: Int, y: Int) {
     fillRect(x+2,y,1,5,MINT)
 }
 
+// One white skull spans the two halves of a living guardian's hall.
+// Its dark backing keeps the eye sockets distinct on every district color.
+private fun RenderContext.mapSkull(x: Int, y: Int) {
+    val white = 0xffffffff.toInt()
+    fillRect(x-4,y-3,9,7,INK)
+    fillRect(x-2,y-3,5,7,white)
+    fillRect(x-3,y-2,7,4,white)
+    fillRect(x-2,y-1,2,2,INK)
+    fillRect(x+1,y-1,2,2,INK)
+    fillRect(x-1,y+2,1,2,INK)
+    fillRect(x+1,y+2,1,2,INK)
+}
+
+private fun RenderContext.gearDot(x: Int, y: Int) {
+    // Lotus Dusk is pink too. Give every dot a contrasting background.
+    fillRect(x,y,5,4,INK)
+    fillRect(x+1,y+1,3,2,PINK)
+}
+
 private fun RenderContext.legend(local: Boolean) {
     position(21,201)
     drawText("YOU",31,200,PALE,1)
-    if (local) cross(58,201) else fillRect(58,201,5,4,GOLD)
+    if (local) cross(58,201) else mapSkull(60,203)
     drawText(if (local) "SIGNAL" else "BOSS",68,200,PALE,1)
     val open = if (local) 127 else 113
     val locked = if (local) 187 else 156
@@ -106,6 +133,157 @@ private fun RenderContext.legend(local: Boolean) {
     drawText("GEAR",274,200,PALE,1)
 }
 
+// Keep the player centered. The court, vault and neighboring districts'
+// interiors share rows of atlas storage but have no walking links.
+internal fun Astralia.minimap(r: RenderContext, top: Int) {
+    val left = 245
+    r.fillRect(left-3,top,69,39,INK)
+    r.fillRect(left-3,top,69,1,dim[here.zone])
+    r.fillRect(left-3,top+38,69,1,dim[here.zone])
+    val x0 = maxOf(0,here.col-3)
+    val y1 = minOf(Atlas.ROWS-1,here.row+2)
+    for (row in maxOf(0,here.row-2)..y1) {
+        for (col in x0..minOf(Atlas.COLS-1,here.col+3)) {
+            val c = world.cells[row*Atlas.COLS+col]
+            if (!mapped(c) || here.interior && (c.zone != here.zone || c.vault != here.vault)) continue
+            val x = left+1+(col-here.col+3)*9
+            val y = top+3+(here.row-row+2)*7
+            val color = if (c.seen) Atlas.colors[c.zone] else dim[c.zone]
+            r.fillRect(x,y,7,5,color)
+            if (col > x0 && c.exits and Way.W != 0 && mapped(world.cells[c.id-1]))
+                r.fillRect(x-2,y+1,2,3,color)
+            if (row < y1 && c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS]))
+                r.fillRect(x+2,y-2,3,2,color)
+            if (c === here) continue
+            if (c.door >= 0) {
+                r.door(x+1,y,Doors.open(c.lock,keys))
+                continue
+            }
+            val mark = when {
+                c.item != 0 -> PINK
+                c.chart || c.shard || c.shrine || c.instrument && !hasSkyMemory(c.zone) -> MINT
+                else -> continue
+            }
+            r.fillRect(x+1,y,5,5,INK)
+            r.fillRect(x+2,y+1,3,3,mark)
+        }
+    }
+    if (!here.interior) for (id in world.lairs) {
+        val c = world.cells[id]
+        val dx = c.col-here.col
+        val dy = here.row-c.row
+        if (!c.boss || dx !in -4..3 || dy !in -2..2 || !mapped(c) && !mapped(world.cells[id+1])) continue
+        // Keep the skull inside the frame if only one half is on screen.
+        r.mapSkull((left+35+dx*9).coerceIn(left+4,left+58),top+19+dy*7)
+    }
+    // Give the first uncharted room a compass. Only show ordinary,
+    // open passages. A hidden tunnel never gets a pointer.
+    val cx = left+31
+    val cy = top+19
+    for (d in -1..1 step 2) {
+        val horizontal = if (d < 0) Way.W else Way.E
+        if (here.seals and here.exits.inv() and horizontal != 0) r.fillRect(cx+5*d,cy-1,2,3,PINK)
+        else if (here.cracks and horizontal != 0) r.fillRect(cx+5*d,cy-1,1,3,GOLD)
+        else if (here.exits and horizontal != 0) {
+            val next = world.cells[here.id+d]
+            if (!next.secret && !mapped(next)) r.fillRect(cx+6*d-1,cy-1,3,2,MINT)
+        }
+        val vertical = if (d < 0) Way.N else Way.S
+        if (here.seals and here.exits.inv() and vertical != 0) r.fillRect(cx-1,cy+4*d,3,2,PINK)
+        else if (here.exits and vertical != 0) {
+            val next = world.cells[here.id-d*Atlas.COLS]
+            if (!next.secret && !mapped(next)) r.fillRect(cx-1,cy+5*d,3,2,MINT)
+        }
+    }
+    r.position(cx-2,cy-1)
+}
+
+private val Chunk.shaftOnly get() = exits and (Way.W or Way.E) == 0
+private fun Astralia.upLink(c: Chunk) = c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS])
+
+// One rectangle can paint a straight shaft or a row of adjacent rooms
+// with the same upper edge. Count the extra splits caused by exploration
+// separately. On a very fragmented chart, simplify distant districts
+// before sacrificing a single link, seal, marker or label to the N64 cap.
+private fun Astralia.surfaceTerrain(r: RenderContext) {
+    mapSplits.fill(0)
+    var cost = r.commandCount+32 // legend, position, labels and Echo arrow
+    for (c in world.cells) {
+        if (c.interior) break
+        if (!mapped(c)) {
+            if (c.item != 0 && charts and (1 shl c.zone) != 0) cost += 2
+            continue
+        }
+        val previous = when {
+            c.shaftOnly && c.exits and Way.S != 0 -> world.cells[c.id-Atlas.COLS]
+            c.exits and Way.W != 0 -> world.cells[c.id-1]
+            else -> null
+        }
+        if (previous == null || previous.zone != c.zone || !mapped(previous) ||
+            (if (c.shaftOnly) !previous.shaftOnly else upLink(c) != upLink(previous))) cost++
+        else if (previous.seen != c.seen) {
+            cost++
+            mapSplits[c.zone]++
+        }
+        if (c.door >= 0 || c.item != 0) cost += 2
+        if (c.shrine) cost += 3
+        if (c.seen && c.cracks and Way.E != 0) cost++
+        cost += (c.seals and c.exits.inv()).countOneBits()
+    }
+    for (id in world.lairs) if (world.cells[id].boss && (mapped(world.cells[id]) ||
+        mapped(world.cells[id+1]))) cost += 7
+    var detail = -1
+    while (cost > 512) {
+        var z = here.zone
+        for (i in mapSplits.indices) if (i != here.zone && mapSplits[i] > 0 &&
+            (z == here.zone || mapSplits[i] > mapSplits[z])) z = i
+        if (mapSplits[z] == 0) break
+        cost -= mapSplits[z]
+        mapSplits[z] = 0
+        detail = detail and (1 shl z).inv()
+    }
+    var through = -1
+    for (c in world.cells) {
+        if (c.interior) break
+        if (c.id <= through || !mapped(c)) continue
+        val shade = detail and (1 shl c.zone) != 0
+        val color = if (shade && c.seen) Atlas.colors[c.zone] else dim[c.zone]
+        val x = 25+c.col*6
+        val y = 46+(Atlas.SURFACE-1-c.row)*5
+        var end = c
+        if (c.shaftOnly) {
+            if (c.exits and Way.S != 0) {
+                val below = world.cells[c.id-Atlas.COLS]
+                if (below.shaftOnly && below.zone == c.zone && mapped(below) &&
+                    (!shade || below.seen == c.seen)) continue
+            }
+            var rise = 0
+            while (upLink(end)) {
+                val next = world.cells[end.id+Atlas.COLS]
+                if (!next.shaftOnly || next.zone != c.zone || shade && next.seen != c.seen) {
+                    rise++
+                    break
+                }
+                rise += 5
+                end = next
+            }
+            r.fillRect(x,y-rise,5,4+rise,color)
+        } else {
+            val west = if (c.exits and Way.W != 0 && mapped(world.cells[c.id-1])) 1 else 0
+            val north = upLink(c)
+            while (end.exits and Way.E != 0) {
+                val next = world.cells[end.id+1]
+                if (next.zone != c.zone || shade && next.seen != c.seen ||
+                    !mapped(next) || upLink(next) != north) break
+                end = next
+            }
+            through = end.id
+            val rise = if (north) 1 else 0
+            r.fillRect(x-west,y-rise,5+west+6*(end.id-c.id),4+rise,color)
+        }
+    }
+}
+
 private fun Astralia.chart(r: RenderContext, local: Boolean) {
     val z = here.zone
     val known = charts and (1 shl z) != 0
@@ -113,9 +291,15 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
     r.hexSeed(seed,260,33,PALE)
     // No silhouette, links or loot for unseen rooms before finding a map.
     var rooms = 0
-    var paintedThrough = -1
+    if (!local) surfaceTerrain(r)
     for (c in world.cells) {
-        if (c.interior != local || local && c.zone != z || !mapped(c)) continue
+        if (c.interior != local || local && c.zone != z) continue
+        if (!mapped(c)) {
+            // A chart exposes the prize, but leaves its secret route to find.
+            if (!local && c.item != 0 && charts and (1 shl c.zone) != 0)
+                r.gearDot(25+c.col*6,46+(Atlas.SURFACE-1-c.row)*5)
+            continue
+        }
         rooms++
         val x = if (local) 78 + (c.col-z*6-1)*36 else 25+c.col*6
         val y = when {
@@ -123,70 +307,81 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
             c.vault -> 75-(c.row-Atlas.VAULT)*23
             else -> 178-(c.row-Atlas.COURT)*20
         }
-        val w = if (local) 14 else 1
-        val h = if (!local) 1 else if (c.vault) 9 else 6
-        val west = if (c.exits and Way.W != 0 && mapped(world.cells[c.id-1])) w else 0
-        val north = if (c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS])) h else 0
-        val color = if (c.seen) Atlas.colors[c.zone] else dim[c.zone]
         val width = if (local) 22 else 5
         val height = if (local) 14 else 4
         if (local) {
+            val west = if (c.exits and Way.W != 0 && mapped(world.cells[c.id-1])) 14 else 0
+            val north = if (!upLink(c)) 0 else if (c.vault) 9 else 6
+            val color = if (c.seen) Atlas.colors[c.zone] else dim[c.zone]
             if (west > 0) r.fillRect(x-west,y+5,west,4,color)
             if (north > 0) r.fillRect(x+9,y-north,4,north,color)
             r.fillRect(x,y,width,height,color)
-            if (c.wingGate > 0 && north == 0 && known) {
-                for (i in 0..c.wingGate) r.fillRect(x+8+i*3,y-4,2,3,PINK)
+            if (c.wingGate > 0 && known) {
+                for (i in 0..c.wingGate) r.fillRect(x+6+i*4,y-4,2,3,if (c.switchX != 0) GOLD else MINT)
             }
-        } else if (c.id > paintedThrough) {
-            // Paint level runs in one command. Keep vertical exits and
-            // visited/unvisited boundaries distinct, then add each icon.
-            var end = c
-            if (north == 0) while (end.exits and Way.E != 0) {
-                val next = world.cells[end.id+1]
-                if (next.zone != c.zone || next.seen != c.seen || !mapped(next) ||
-                    next.exits and Way.N != 0) break
-                end = next
-            }
-            paintedThrough = end.id
-            r.fillRect(x-west,y-north,width+west+6*(end.id-c.id),height+north,color)
         }
         val u = x+(width-5)/2
         val v = y+(height-4)/2
         when {
-            c.door >= 0 -> r.door(u,v,Doors.open(c.lock,keys,gear))
-            c.chart || c.shard -> {
+            c.door >= 0 -> r.door(u,v,Doors.open(c.lock,keys))
+            c.chart || c.shard || c.instrument && !hasSkyMemory(z) -> {
                 r.fillRect(u-1,v-2,7,8,INK)
                 r.cross(u,v)
             }
-            c.lair >= 0 && world.cells[c.lair].boss -> r.fillRect(u,v,5,4,GOLD)
+            c.item != 0 && !local -> r.gearDot(u,v)
             c.item != 0 -> {
-                if (local) r.fillRect(u-2,v-2,9,8,INK)
+                r.fillRect(u-2,v-2,9,8,INK)
                 r.fillRect(u,v,5,4,PINK)
             }
-            c.shrine -> r.cross(u,v)
+            c.shrine -> {
+                r.fillRect(u,v,5,4,INK)
+                r.cross(u,v)
+            }
         }
         if (c.seen && c.cracks and Way.E != 0) r.fillRect(x+width,y+height/2,2,2,GOLD)
-        if (c === here) r.position(u,v)
+        if (local && c === here) r.position(u,v)
+        if (!local && c.seals != 0) {
+            val closed = c.seals and c.exits.inv()
+            if (closed and Way.E != 0) r.fillRect(x+5,y,1,4,PINK)
+            if (closed and Way.W != 0 && !mapped(world.cells[c.id-1])) r.fillRect(x-1,y,1,4,PINK)
+            if (closed and Way.N != 0) r.fillRect(x,y-1,5,1,PINK)
+            if (closed and Way.S != 0 && !mapped(world.cells[c.id-Atlas.COLS])) r.fillRect(x,y+4,5,1,PINK)
+        }
     }
-    val name = if (local && rooms > 0) Doors.courts[z] else Atlas.names[z]
+    if (!local) {
+        for (id in world.lairs) {
+            val c = world.cells[id]
+            if (c.boss && (mapped(c) || mapped(world.cells[id+1])))
+                r.mapSkull(30+c.col*6,48+(Atlas.SURFACE-1-c.row)*5)
+        }
+        if (!here.interior) r.position(25+here.col*6,46+(Atlas.SURFACE-1-here.row)*5)
+    }
+    val name = here.placeName()
     r.drawText(name,19,33,Atlas.colors[z],1)
-    if (local != here.interior && rooms > 0) {
-        r.drawText(if (local) "YOU ARE OUTSIDE" else "YOU ARE INSIDE",126,33,VIOLET,1)
+    val context = when {
+        local != here.interior -> if (local) "YOU ARE OUTSIDE" else "YOU ARE INSIDE"
+        name != Atlas.names[z] -> Atlas.names[z]
+        else -> ""
     }
+    if (context.isNotEmpty()) r.drawText(context,126,33,VIOLET,1)
     when {
         rooms == 0 -> {
             r.center("NO INTERIOR VISITED",99,PALE)
             r.center("ENTER A GATEHOUSE TO START THIS MAP.",116,VIOLET)
         }
         local -> {
+            r.drawText("SKY",19,160,VIOLET,1)
+            r.drawText("MEMORIES",19,170,VIOLET,1)
+            r.healthNumber(skySeen.countOneBits(),25,183,MINT)
+            r.drawText("/6",25,183,PALE,1)
             if (here.vault || memories and (1 shl z) != 0)
                 r.center(Doors.vaults[z],93,VIOLET)
-            else if (known && !Doors.open(Doors.inner[z],keys,gear))
+            else if (known && !Doors.open(Doors.inner[z],keys))
                 r.center("VAULT",93,VIOLET)
             val status = when {
                 memories and (1 shl z) != 0 -> "MEMORY RECOVERED"
                 !known -> "FIND THE MAP SIGNAL"
-                Doors.open(Doors.inner[z],keys,gear) -> "VAULT OPEN"
+                Doors.open(Doors.inner[z],keys) -> "VAULT OPEN"
                 else -> Doors.requirement(Doors.inner[z],keys)
             }
             r.center(status,105,MINT)

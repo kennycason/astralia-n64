@@ -70,7 +70,7 @@ internal fun Astralia.arenaDoors(r: RenderContext, c: Chunk) {
     }
 }
 
-private fun RenderContext.padlock(x: Int, y: Int, tint: Int) {
+internal fun RenderContext.padlock(x: Int, y: Int, tint: Int) {
     fillRect(x-8,y-10,16,20,INK)
     fillRect(x-4,y-7,8,7,tint)
     fillRect(x-2,y-5,4,5,INK)
@@ -96,4 +96,73 @@ private fun RenderContext.skull(x: Int, y: Int, tint: Int, cleared: Boolean, hor
     }
     drawTriangle(x,y+1,x-2,y+5,x+2,y+5,INK)
     for (j in -1..1) fillRect(x+j*4-1,y+6,2,3,bone)
+}
+
+// The shutter sits inside the same 16px strip as its collision wall.
+// Each side has its own face so a seal is readable from either approach.
+internal fun Astralia.guardianDoors(r: RenderContext, c: Chunk) {
+    val left = c.x+160-cameraX
+    val bottom = cameraY+120-c.y
+    for (i in 0..3) {
+        val side = 1 shl i
+        if (c.seals and side == 0) continue
+        val wall = i < 2
+        val x = left+when (side) { Way.W -> 9; Way.E -> 311; else -> 160 }
+        val y = bottom-when (side) { Way.S -> 9; Way.N -> 231; else -> 77 }
+        if (wall && x !in -22..342 || !wall && y !in -24..264) continue
+        val closed = c.exits and side == 0
+        val lock = world.sealKey(c,side)
+        val z = if (lock == Doors.ALL) 3 else Doors.inner.indexOf(lock)
+        val metal = dim[z]
+        val glow = if (closed) Atlas.colors[z] else MINT
+        if (wall) {
+            if (closed) {
+                r.fillRect(x-8,bottom-240,16,224,INK)
+                r.fillRect(x-5,bottom-240,10,224,metal)
+                for (j in 0..6) {
+                    val v = bottom-33-j*31
+                    r.fillRect(x-8,v,16,4,INK)
+                    r.fillRect(x-4,v+1,8,1,glow)
+                }
+            }
+            for (d in -1..1 step 2) {
+                val v = y+d*55
+                r.fillRect(x-9,v-5,18,10,INK)
+                r.fillRect(x-8,v-2,16,4,metal)
+                r.drawTriangle(x-6,v,x+6,v,x,v-d*6,glow)
+            }
+        } else {
+            if (closed) {
+                r.fillRect(left,y-8,320,16,INK)
+                r.fillRect(left+9,y-5,302,10,metal)
+                r.fillRect(left+9,y-1,302,2,glow)
+            }
+            for (d in -1..1 step 2) {
+                val u = x+d*108
+                r.fillRect(u-6,y-9,12,18,INK)
+                r.drawTriangle(u,y-6,u,y+6,u-d*8,y,glow)
+            }
+        }
+        if (!closed) continue
+        // Five inset lights on the final border track individual victories.
+        val u = x+when (side) { Way.W -> 8; Way.E -> -8; else -> 0 }
+        val v = y+when (side) { Way.S -> -9; Way.N -> 9; else -> 0 }
+        for (d in -1..1 step 2) {
+            r.drawTriangle(u-17,v,u,v+20*d,u+17,v,INK)
+            r.drawTriangle(u-14,v,u,v+17*d,u+14,v,glow)
+            r.drawTriangle(u-12,v,u,v+14*d,u+12,v,metal)
+        }
+        r.padlock(u,v,if ((tick/24)%2 == 0) PALE else PINK)
+        if (lock == Doors.ALL) {
+            val wins = keys
+            for (j in 0..4) {
+                val offset = (j-2)*7
+                val px = if (wall) u else u+offset
+                val py = if (wall) v-36+offset else v+if (side == Way.S) -19 else 19
+                val goal = Doors.inner[if (j < 3) j else j+1]
+                r.fillRect(px-3,py-3,7,7,INK)
+                r.fillRect(px-1,py-1,3,3,if (wins and goal != 0) MINT else PINK)
+            }
+        }
+    }
 }

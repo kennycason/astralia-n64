@@ -49,7 +49,8 @@ class BelfryTest {
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
             g.owned = Relic.PLUME
-            g.world.unlock(g.owned)
+            g.world.cells[g.world.lairs[0]].boss = false
+            g.world.unlock(g.keys)
             val c = g.world.cells.single { it.item == Gear.HIGH_JUMP }
             assertTrue(c.belfry && c.sunblade && c.enemy && c.zone == 2)
             assertEquals(g.world.cells[g.world.entrances[2]].door+2*Atlas.COLS,c.id)
@@ -62,7 +63,7 @@ class BelfryTest {
             assertTrue(g.body.grounded)
             assertEquals(0,g.gear)
             g.body.gear = Gear.JETS
-            g.world.unlock(g.owned,1)
+            g.world.unlock(g.keys)
             val exits = g.world.cells.map { it.exits }
             g.update(idle)
             repeat(105) { g.update(if (it == 39) idle else jump) }
@@ -205,7 +206,7 @@ class BelfryTest {
             for (z in 0..5) {
                 g.begin(0x1af142,hard)
                 g.owned = 31
-                g.world.unlock(Doors.ALL,2)
+                g.world.unlock(Doors.ALL)
                 val c = g.world.cells[g.world.lairs[z]]
                 g.body.reset(c.centerX,c.y+16)
                 g.update(idle)

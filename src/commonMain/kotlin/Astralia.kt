@@ -1,6 +1,7 @@
 package game.astralia
 
 import com.kengine.PortableGame
+import com.kengine.assets.PortableAssetCatalog
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
@@ -14,6 +15,7 @@ class Astralia(
     private val rolls: Random = Random.Default,
     internal val keyboardHints: Boolean = false
 ) : PortableGame {
+    override val assets: PortableAssetCatalog get() = AstraliaArt
     internal val world = Atlas()
     internal val body = Runner(world)
     internal val pilgrim = Pilgrim()
@@ -43,6 +45,9 @@ class Astralia(
         private set
     internal var arrivalTicks = 0
         private set
+    // Session preference. Both menus control the same HUD, even between runs.
+    internal var showTimer = true
+        private set
     internal var runTicks = 0
         private set
     internal var deaths = 0
@@ -60,9 +65,10 @@ class Astralia(
     internal val lessons = Lessons()
     internal var showMoves = false
         private set
+    private val fighting get() = inBattle || target.enemy && !target.shielded
     internal val hydraBattle get() = inBattle && target.zone == 3
     internal val gear get() = body.gear
-    internal val seekingEcho get() = owned and Relic.PLUME != 0 && gear and Gear.ECHO == 0
+    internal val seekingEcho get() = keys and Doors.LANTERN != 0 && gear and Gear.ECHO == 0
     internal var ward = 0
     internal var chargeTicks = 0
         private set
@@ -72,6 +78,7 @@ class Astralia(
     internal var pausePage: PausePage? = null
     internal val paused get() = pausePage != null
     internal val inventory = Inventory()
+    internal val mapSplits = IntArray(Atlas.ZONES)
     internal var charts = 0
         private set
     internal var memories = 0
@@ -79,8 +86,17 @@ class Astralia(
     internal var crossing = 0
         private set
     private var stickUp = false
-    internal val nearDoor get() = here.door >= 0 && body.grounded && body.burst == 0 &&
-        body.y == here.y+16 && abs(body.x-here.centerX) <= 32
+    internal var skySeen = 0
+        private set
+    internal var skyTime = -1
+        private set
+    internal var newSkyMemory = false
+        private set
+    private val atCenter get() = body.grounded && body.burst == 0 && body.y == here.y+16 &&
+        abs(body.x-here.centerX) <= 32
+    internal val nearDoor get() = here.door >= 0 && atCenter
+    internal val nearInstrument get() = here.instrument && atCenter
+    internal fun hasSkyMemory(z: Int) = skySeen and (1 shl z) != 0
     internal fun mapped(c: Chunk) = c.zone >= 0 && (c.seen || !c.secret &&
         (if (c.vault) memories else charts) and (1 shl c.zone) != 0)
     internal var complete = false
@@ -90,9 +106,13 @@ class Astralia(
     internal var owned = 0
     // The arena is the authoritative record of a kill. Equipping or
     // acquiring a beam cannot open a frontier, even during a warp or retry.
-    internal val keys get() = (owned and (Relic.PLUME or Doors.BOTH)) or
-        (if (world.cells[world.lairs[1]].boss) 0 else Doors.TIDE) or
-        (if (world.cells[world.lairs[2]].boss) 0 else Doors.STAG)
+    internal val keys: Int get() {
+        var cleared = 0
+        for (z in world.lairs.indices) {
+            if (z != 3 && !world.cells[world.lairs[z]].boss) cleared = cleared or Doors.inner[z]
+        }
+        return cleared
+    }
     internal var selected = 0
     internal var capacity = 5
     internal var health = 5
@@ -140,6 +160,7 @@ class Astralia(
     private var repeatStep = 0
     private var fx = 0
     private val score = Score()
+    private val combatSounds = CombatSounds()
     private val growls = IntArray(Atlas.ZONES) { AudioAssetId.sound("growl$it") }
     private val sounds = intArrayOf(AudioAssetId.sound("spring"), AudioAssetId.sound("pulse"),
         AudioAssetId.sound("dew"), AudioAssetId.sound("bloom"), AudioAssetId.sound("bank"),
@@ -166,6 +187,14 @@ class Astralia(
         }
     }
 
+    private fun timerInput(pressed: Int) {
+        when {
+            pressed.hit(InputButton.LEFT) -> showTimer = false
+            pressed.hit(InputButton.RIGHT) -> showTimer = true
+            pressed.hit(InputButton.A) -> showTimer = !showTimer
+        }
+    }
+
     private fun titleInput(pad: InputState, pressed: Int) {
         menuTick = (menuTick+1) and 8191
         if (runOver) {
@@ -178,11 +207,12 @@ class Astralia(
         when {
             pressed.hit(InputButton.B) -> titleRow = 0
             pressed.hit(InputButton.UP) -> titleRow = maxOf(0,titleRow-1)
-            pressed.hit(InputButton.DOWN) -> titleRow = minOf(2,titleRow+1)
+            pressed.hit(InputButton.DOWN) -> titleRow = minOf(3,titleRow+1)
             titleRow == 2 && pressed.hit(InputButton.LEFT) -> hard = false
             titleRow == 2 && pressed.hit(InputButton.RIGHT) -> hard = true
             titleRow == 2 && pressed.hit(InputButton.A) -> hard = !hard
             pressed.hit(InputButton.START) -> begin(seed,hard)
+            titleRow == 3 -> timerInput(pressed)
             pressed.hit(InputButton.A) -> if (seedFocus) titleRow = 0 else begin(seed,hard)
         }
         // Optional digit editing makes a friend's six-digit code practical
@@ -241,8 +271,9 @@ class Astralia(
                     leaveFocus = false
                 }
                 confirming -> Unit
-                pressed.hit(InputButton.UP) -> settingsRow = 0
-                pressed.hit(InputButton.DOWN) -> settingsRow = 1
+                pressed.hit(InputButton.UP) -> settingsRow = maxOf(0,settingsRow-1)
+                pressed.hit(InputButton.DOWN) -> settingsRow = minOf(2,settingsRow+1)
+                settingsRow == 2 -> timerInput(pressed)
                 accept -> confirming = true
             }
             page == PausePage.INVENTORY && !showMoves -> when {
@@ -259,7 +290,7 @@ class Astralia(
     private fun warpToStart() {
         val hearts = health
         val shield = ward
-        world.unlock(keys,body.airJumps)
+        world.unlock(keys)
         crossing = 0
         spawn(world.start)
         health = hearts
@@ -290,6 +321,9 @@ class Astralia(
         body.gear = 0
         charts = 0
         memories = 0
+        skySeen = 0
+        skyTime = -1
+        newSkyMemory = false
         crossing = 0
         checkpoint = world.start
         tick = 0
@@ -297,12 +331,16 @@ class Astralia(
         deaths = 0
         lessons.reset()
         spawn()
-        tell("HEAD EAST   CLIMB AT THE END")
+        tell(when (world.skillRoute.item) {
+            Gear.JETS -> "CHOOSE A PATH   Z BOOSTER   J JET WINGS"
+            Gear.SLIDE -> "CHOOSE A PATH   Z BOOSTER   S SLIDE"
+            else -> "HEAD EAST   CLIMB AT THE END"
+        })
     }
 
     private fun spawn(at: Int = checkpoint) {
         val c = world.cells[at]
-        body.reset(c.x + 80, c.y + 16)
+        body.reset(if (at == world.start) c.pickupX else c.x+80, c.y+16)
         health = capacity
         deathTicks = 0
         reviveTicks = 0
@@ -317,6 +355,7 @@ class Astralia(
         haloFlash = 0
         breachTicks = 0
         impactTicks = 0
+        combatSounds.reset()
         guardianBurst.age = GuardianBurst.END
         for (s in sparks) s.remaining = 0
         cooldown = 0
@@ -332,6 +371,7 @@ class Astralia(
     }
 
     private fun enter(c: Chunk, reset: Boolean = false) {
+        if (here.trial && here.gates != 0 && here !== c) world.trialDoor(here,false)
         here = c
         c.seen = true
         val lair = if (c.lair >= 0) world.cells[c.lair] else c
@@ -339,7 +379,7 @@ class Astralia(
         if (!reset && next === target) return
         // A direct relocation (e.g. a diagnostic visit) must not strand a
         // sealed room. Ordinary movement is stopped by the arena terrain.
-        if (!reset && inBattle) world.unlock(keys,body.airJumps)
+        if (!reset && inBattle) world.unlock(keys)
         inBattle = false
         arrivalTicks = 0
         target = next
@@ -368,6 +408,17 @@ class Astralia(
         timer = 0
     }
 
+    private fun startTrial(c: Chunk) {
+        if (body.y < c.y+16 || c.belfry && body.x-c.x !in 36..284) return
+        world.trialDoor(c,true)
+        fight.enter(c,body,owned)
+        missiles.clear()
+        counterfire.clear()
+        for (b in shots) b.life = 0
+        fx = fx or 128
+        tell("DEFEAT THE GUARD TO REOPEN THE EXIT")
+    }
+
     private fun collect(c: Chunk) {
         val item = c.item
         if (item == 0 || c.enemy || c.belfry && body.y < c.y+176 || abs(body.x-c.itemX) > 19 ||
@@ -376,7 +427,6 @@ class Astralia(
         c.item = 0
         val found = inventory.found(gear = item)
         if (item == Gear.JETS || item == Gear.PINION) {
-            world.unlock(keys,body.airJumps)
             announce(if (body.airJumps == 2) "TRIPLE JUMP" else "DOUBLE JUMP",
                 if (keyboardHints) "PRESS SPACE AGAIN IN THE AIR" else "PRESS A AGAIN IN THE AIR",
                 if (item == Gear.JETS) "JET WINGS ACQUIRED" else "PINION ACQUIRED")
@@ -384,7 +434,8 @@ class Astralia(
         }
         if (found.beam >= 0) selected = found.beam
         val hint = when (item) {
-            Gear.BOOSTER -> "HEAD WEST AND CLIMB"
+            Gear.BOOSTER -> if (world.start == world.coast) "HEAD WEST AND CLIMB"
+                else if (keyboardHints) "HOLD SHIFT TO BUILD SPEED" else "HOLD Z TO BUILD SPEED"
             Gear.SLIDE -> if (keyboardHints) "DOWN + SPACE   DASH UNDER LOW GATES" else "DOWN + A   DASH UNDER LOW GATES"
             Gear.HIGH_JUMP -> if (keyboardHints) "HOLD SPACE FROM THE GROUND" else "HOLD A FROM THE GROUND"
             Gear.BREAKER -> "BOOST THROUGH GOLD CRACKS"
@@ -448,8 +499,12 @@ class Astralia(
         if (c.chart) {
             c.chart = false
             charts = charts or (1 shl c.zone)
-            announce("AREA MAP",if (c.zone == 0 && gear and Gear.JETS == 0) "JET WINGS ABOVE"
-                else if (keyboardHints) "ENTER TO VIEW" else "START TO VIEW","SIGNAL FOUND",150)
+            val hint = when (world.cells[c.id+Atlas.COLS].item) {
+                Gear.JETS -> "JET WINGS ABOVE"
+                Gear.SLIDE -> "SLIDE ABOVE"
+                else -> if (keyboardHints) "ENTER TO VIEW" else "START TO VIEW"
+            }
+            announce("AREA MAP",hint,"SIGNAL FOUND",150)
         }
         if (c.shard) {
             c.shard = false
@@ -471,18 +526,21 @@ class Astralia(
 
     internal fun strike(damage: Int, part: Int = -1, victim: Chunk = target) {
         if (victim.boss && (!inBattle || arrivalTicks > 0 || victim !== target)) return
-        if (!victim.boss && !victim.enemy) return
+        if (!victim.boss && !victim.enemy || victim.shielded) return
         val wasLate = if (hydraBattle) fight.hydra.exposed else fight.secondPhase
         val hit = if (victim.boss && hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
         if (hit == 0) return
-        if (victim.boss && hydraBattle && part in 0..2 && fight.hydra.hp[part] == 0) {
+        val crown = victim.boss && hydraBattle && part in 0..2
+        if (crown && fight.hydra.hp[part] == 0) {
+            combatSounds.defeat()
             if (part == 1) fight.laser.clear()
             if (fight.hydra.exposed) for (p in fight.petals) p.life = 0
         }
+        impactX = if (crown) fight.hydra.x[part] else enemyX(victim)
+        impactY = if (crown) fight.hydra.y[part] else enemyY(victim)
+        impactTicks = 9
+        combatSounds.hit(victim.boss || victim.trial || hit > 1)
         if (victim.enemy) {
-            impactX = enemyX(victim)
-            impactY = enemyY(victim)
-            impactTicks = 9
             victim.wounds += hit
             if (victim.wounds < fight.enemyLife(victim,owned)) counterfire.alert(victim)
         }
@@ -507,7 +565,7 @@ class Astralia(
             health = capacity
             val reward = Atlas.rewards[victim.zone]
             owned = owned or reward
-            world.unlock(keys,body.airJumps)
+            world.unlock(keys)
             if (reward == 0) {
                 complete = true
                 firing = false
@@ -522,17 +580,27 @@ class Astralia(
             if (found.beam >= 0) selected = found.beam
             val hint = when (reward) {
                 Relic.PLUME -> "ECHO ABOVE START AREA   SIGNAL SHAFT OPEN"
-                Relic.PRISM -> "UNDERTOW AND SPORE HOLLOW OPEN"
-                Relic.ORBIT -> "BLACK KILN AND RIME CHOIR OPEN"
-                Relic.BLOOM -> "DEFEATED FOES DROP HEARTS"
-                else -> "SLOWS ENEMY SHOTS"
+                Relic.PRISM -> "UNDERTOW OPEN   TRIPLE DAMAGE"
+                Relic.ORBIT -> "BLACK KILN OPEN   KINETIC UNSEALED"
+                Relic.BLOOM -> "ROOT MEMORY OPEN   FOES DROP HEARTS"
+                else -> "STILL SEA OPEN   SLOWS ENEMY SHOTS"
             }
-            announce(found.label,hint,if (found.beam >= 0) "BEAM EQUIPPED" else "RELIC ACQUIRED",260)
+            val label = when {
+                keys == Doors.ALL -> "VIOLET DEEP OPEN"
+                found.beam >= 0 -> "BEAM EQUIPPED"
+                else -> "RELIC ACQUIRED"
+            }
+            announce(found.label,hint,label,260)
             guardianBurst.start(victim.zone,fight)
             if (here !== victim) enter(here,true)
         } else {
+            combatSounds.defeat()
             explode(impactX,impactY,victim.zone)
             impactTicks = 0
+            if (victim.trial) {
+                world.trialDoor(victim,false)
+                tell("GUARD DEFEATED   EXIT OPEN")
+            }
             victim.enemy = false
             counterfire.forget(victim)
             if (victim.item != 0) {
@@ -548,7 +616,7 @@ class Astralia(
             ward = 480
             lostHearts = 0
             grace = 45
-            fx = fx or 4
+            combatSounds.block()
             return
         }
         grace = 90 - fight.pressure*6 - if (hard) 12 else 0
@@ -582,7 +650,7 @@ class Astralia(
                     runOver = true
                     return
                 }
-                if (inBattle) world.unlock(keys,body.airJumps)
+                if (inBattle || here.trial) world.unlock(keys)
                 spawn()
                 reviveTicks = 24
                 fx = 4
@@ -613,17 +681,16 @@ class Astralia(
 
     override fun update(input: InputState) {
         fx = 0
+        combatSounds.step()
         val pressed = input.mask and previous.inv()
         previous = input.mask
         val jump = pressed and InputState.bitFor(InputButton.A) != 0
         val start = pressed and InputState.bitFor(InputButton.START) != 0
         val run = input.isPressed(InputButton.Z)
         val pointUp = input.leftStickY > 650
-        val useDoor = pressed.hit(InputButton.UP) || pointUp && !stickUp
+        val use = pressed.hit(InputButton.UP) || pointUp && !stickUp
         stickUp = pointUp
         if (title) return titleInput(input,pressed)
-        val page = pausePage
-        if (page != null) return pauseInput(page,pressed)
         if (complete) {
             if (start) {
                 if (endingTick >= Finale.REST) showTitle() else endingTick = Finale.REST
@@ -639,8 +706,16 @@ class Astralia(
             }
             return
         }
+        // The run clock includes every menu tick, even when the HUD is hidden.
+        runTicks++
+        if (skyTime >= 0) {
+            if (start || jump || pressed.hit(InputButton.B)) skyTime = -1
+            else skyTime = (skyTime+1) and 8191
+            return
+        }
+        val page = pausePage
+        if (page != null) return pauseInput(page,pressed)
         if (deathTicks > 0) {
-            runTicks++
             deathStep()
             return
         }
@@ -653,14 +728,22 @@ class Astralia(
             confirming = false
             return
         }
-        runTicks++
         if (crossing > 0) return doorStep()
-        // Require a new upward press at the threshold. A held stick cannot
-        // bounce between rooms, or take a door while aiming a shot or burst.
-        if (useDoor && nearDoor && !inBattle && !jump && !input.isPressed(InputButton.B) &&
+        // Doors and instruments require a fresh Up, separate from aiming.
+        if (use && (nearDoor || nearInstrument) && !inBattle && !jump && !input.isPressed(InputButton.B) &&
             !input.isPressed(InputButton.R) &&
             body.bank == 0 && body.slide == 0 && abs(input.leftStickX) < 400) {
-            if (Doors.open(here.lock,keys,gear)) {
+            if (nearInstrument) {
+                newSkyMemory = !hasSkyMemory(here.zone)
+                if (newSkyMemory) {
+                    skySeen = skySeen or (1 shl here.zone)
+                    health = capacity
+                }
+                skyTime = 0
+                fx = fx or if (newSkyMemory) 256 else 128
+                return
+            }
+            if (Doors.open(here.lock,keys)) {
                 crossing = Doors.DURATION
                 fx = fx or 128
                 return
@@ -696,11 +779,15 @@ class Astralia(
         }
         if (beam != 0) selected = if (selected == beam) 0 else beam
 
+        // Read the tap before aiming or firing filters Down out of movement.
+        val downInput = input.isPressed(InputButton.DOWN) || input.leftStickY < -400
+        val storing = body.canStore(downInput,jump)
         val bank = body.bank
-        if (bank > 0) burstAim.pointBurst(input,body.grounded) else burstAim.release()
-        // Only a fresh R press with a direction spends the burst. Press R
-        // first with the stick centered to aim the weapon as usual.
-        val burstDirection = if (bank > 0 && pressed.hit(InputButton.R) &&
+        val ready = bank > 0 || body.boosted
+        if (ready) burstAim.pointBurst(input,body.grounded) else burstAim.release()
+        // A new directional tap wins over strafe. Holding R at neutral first
+        // still leaves the charge available while aiming or backing away.
+        val burstDirection = if (ready && !storing && pressed.hit(InputButton.R) &&
             !input.isPressed(InputButton.L) && (burstAim.x != 0 || burstAim.y != 0))
             burstAim else null
         firing = input.isPressed(InputButton.B) && body.burst == 0
@@ -711,21 +798,23 @@ class Astralia(
             input.leftStickX < -300 -> -1
             else -> input.axis(InputButton.LEFT,InputButton.RIGHT)
         }
-        if (aim.planted) body.plantFeet()
+        if (aim.planted && !storing) body.plantFeet()
         val up = !aim.locked && (input.isPressed(InputButton.UP) || input.leftStickY > 400)
         val holdJump = input.isPressed(InputButton.A)
-        val down = !aim.planted && (input.isPressed(InputButton.DOWN) || input.leftStickY < -400) &&
+        val down = !aim.planted && downInput &&
             (holdJump || !aim.locked && !(firing && input.leftStickY < -250))
         val shoulder = input.isPressed(InputButton.L) || input.isPressed(InputButton.R)
         val burst = body.burst
         body.step(dir, run, down, jump, holdJump,
-            firing || shoulder || dir == 0 && (up || down), launch = burstDirection, strafe = aim.locked)
+            firing || shoulder || dir == 0 && (up || down), launch = burstDirection, strafe = aim.locked,
+            storeDown = downInput)
         if (body.shattered) {
             breachTicks = 25
             breachX = (body.x+160)/320*320
             breachY = body.y+19
             fx = fx or 32
-            tell("SHORTCUT OPEN")
+            val beyond = world.cell(breachX+body.vx.compareTo(0),body.y)
+            tell(if (beyond.trail == Trail.BREACH) "GEAR CHAMBER OPEN" else "SHORTCUT OPEN")
         }
         if (body.jumped) fx = fx or if (body.wingTicks == 16) 4 else 1
         if (body.bank > bank) fx = fx or 16
@@ -734,6 +823,7 @@ class Astralia(
         val c = world.cell(body.x,body.y)
         if (c !== here) enter(c)
         if (!inBattle && target.boss) crossThreshold()
+        if (c.shielded) startTrial(c)
         if (world.lightSwitch(c,body)) {
             fx = fx or 256
             explode(body.x,c.y+32,c.zone)
@@ -790,7 +880,16 @@ class Astralia(
             if (gear and Gear.RAPID != 0) cooldown -= 3
             fx = fx or 2
         }
-        if (inBattle || target.enemy) fight.update(target,body,owned and Relic.FROST != 0)
+        if (fighting) {
+            val wasWarning = fight.warning > 0
+            fight.update(target,body,owned and Relic.FROST != 0)
+            if (!wasWarning && fight.warning > 0 || fight.windup == 1 ||
+                fight.laser.remaining == Laser.WARNING+Laser.LIVE ||
+                fight.hazard.attack != null && fight.hazard.age == 0 ||
+                hydraBattle && fight.hydra.windup.any { it == 1 } ||
+                !inBattle && fight.launched && target.medium == null) combatSounds.call(target)
+        }
+        if (c.erupting(tick) || c.trial && fight.trapAge == RISE) combatSounds.erupt()
         if (fight.laser.remaining == Laser.LIVE || fight.hazard.age == fight.hazard.attack?.windup) fx = fx or 32
         for (b in shots) b.advance(this)
         if (complete) return
@@ -809,7 +908,12 @@ class Astralia(
                 }
             }
         }
-        if (inBattle || target.enemy) {
+        // Player shots above may already have ended the encounter.
+        if (fighting) {
+            if (target.trial && fight.trapHits(target,body)) {
+                hurt()
+                if (deathTicks > 0) return
+            }
             val medium = target.medium
             val rx = if (inBattle) 27 else medium?.rx ?: 12
             val ry = if (inBattle) 27 else medium?.ry ?: 12
@@ -832,7 +936,7 @@ class Astralia(
                 if (deathTicks > 0) return
             }
         }
-        if (!inBattle && c.feature && c.hazardHits(body,tick)) {
+        if (!inBattle && (c.feature && c.hazardHits(body,tick) || c.ventHits(body,tick))) {
             hurt()
             if (deathTicks > 0) return
         }
@@ -844,6 +948,7 @@ class Astralia(
         score.play(this,audio)
         for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.cue(sounds[i], levels[i])
         if (fx and 512 != 0) audio.cue(growls[target.zone],136)
+        combatSounds.play(audio,fx and 512 != 0 || complete)
         fx = 0
     }
 

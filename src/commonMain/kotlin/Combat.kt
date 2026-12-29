@@ -17,7 +17,7 @@ internal class Aim {
         private set
 
     // The preview and launch use the same vector. A centered stick leaves
-    // R available to strafe. A downward burst needs open air.
+    // R available to aim. A downward burst needs open air.
     fun pointBurst(input: InputState, grounded: Boolean) {
         val sx = input.leftStickX
         val sy = input.leftStickY
@@ -35,12 +35,12 @@ internal class Aim {
         }
     }
 
-    // R freezes facing, leaving the stick free to backpedal. L + R keeps
-    // precision aiming available for stationary shots in any direction.
+    // Sample Z every tick so R can stay down through both transitions.
+    // Only planted aim remembers the last stick angle through neutral.
     fun focus(input: InputState, body: Runner) {
         val held = planted
         locked = input.isPressed(InputButton.R)
-        planted = locked && input.isPressed(InputButton.L)
+        planted = locked && !input.isPressed(InputButton.Z)
         if (!locked) return
         val sx = input.leftStickX
         val sy = input.leftStickY
@@ -162,7 +162,7 @@ internal class Bolt {
             return
         }
         val c = w.world.cell(x,y)
-        if (w.inBattle && c.lair != w.target.id) {
+        if (c.shielded || w.inBattle && c.lair != w.target.id) {
             life = 0
             return
         }

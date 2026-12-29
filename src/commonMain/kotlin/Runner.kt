@@ -146,6 +146,10 @@ internal class Runner(private val atlas: Atlas? = null) {
         }
     }
 
+    // Down + jump keeps its slide/drop behavior. A separate tap stores
+    // either a running charge or one carried into a jump.
+    fun canStore(down: Boolean, jump: Boolean) = boosted && down && !downHeld && !jump
+
     fun plantFeet() {
         if (!grounded || burst > 0) return
         vx = 0
@@ -163,7 +167,8 @@ internal class Runner(private val atlas: Atlas? = null) {
 
     fun step(
         dir: Int, run: Boolean, down: Boolean, press: Boolean, hold: Boolean, breakSpin: Boolean,
-        plume: Boolean = false, opened: Boolean = false, launch: Aim? = null, strafe: Boolean = false
+        plume: Boolean = false, opened: Boolean = false, launch: Aim? = null, strafe: Boolean = false,
+        storeDown: Boolean = down
     ) {
         val previousX = x
         jumped = false
@@ -179,21 +184,21 @@ internal class Runner(private val atlas: Atlas? = null) {
             val stored = bank > 0
             if (stored) bank--
             if (wallGrace > 0) wallGrace--
-            val tapDown = down && !downHeld
-            downHeld = down
+            val storing = canStore(storeDown,press)
+            downHeld = storeDown
             val low = crouched && blockedAbove()
             // A held drop never auto-dashes on the first solid landing.
             // A fresh chord wins over banking, even at full speed.
             val dash = launch == null && down && press && grounded && !onBridge && !low && hasSlide
             if (dash) {
                 slide = if (run && abs(vx) > WALK) 27 else 21
-            } else if (launch == null && grounded && tapDown && boosted && !press) {
+            } else if (launch == null && storing) {
                 bank = bankDuration
                 speedTicks = 0
-                vx = 0
+                if (grounded) vx = 0
                 slide = 0
             }
-            if (launch != null && stored && !low && (launch.x != 0 || launch.y != 0)) {
+            if (launch != null && (stored || boosted) && !low && (launch.x != 0 || launch.y != 0)) {
                 liftTicks = 0
                 burst = 26
                 bank = 0

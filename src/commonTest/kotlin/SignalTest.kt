@@ -125,7 +125,8 @@ class SignalTest {
         g.begin(0x1af142)
         val c = g.world.cells[g.world.junction]
         g.owned = Relic.PLUME
-        g.world.unlock(g.owned)
+        g.world.cells[g.world.lairs[0]].boss = false
+        g.world.unlock(g.keys)
         g.body.reset(c.x+80,c.y+16)
         val p = InputState()
         val b = g.body
@@ -247,8 +248,8 @@ class SignalTest {
         g.begin(0)
         val c = g.world.cells[g.world.junction]
         val bolt = Bolt()
-        val porch = g.world.cells[c.id-1]
-        assertEquals(g.world.entrances[0],porch.id)
+        val porch = g.world.cells[c.id-2]
+        assertEquals(Gear.SLIDE,porch.item)
         bolt.fire(porch.x+21,porch.y+48,-256,0,Relic.ECHO)
         bolt.advance(g)
         assertEquals(256,bolt.dx)
@@ -300,7 +301,9 @@ class SignalTest {
         // Exclude the second copy of the title used for its shadow.
         val text = (0 until r.commandCount).filter { r.commandField(it,2) != 84 }
             .joinToString("") { r.commandText(it) }
-        assertEquals("ASTRALIABEGINSEED"+g.seed.toString(16).uppercase().padStart(6,'0')+"MODECHILLHARDCHECKPOINTS ENABLED",text)
+        val district = Atlas.names[Atlas.startZone(g.seed)]
+        val code = g.seed.toString(16).uppercase().padStart(6,'0')
+        assertEquals("ASTRALIA"+district+"BEGINSEED"+code+"MODECHILLHARDSHOW TIMEROFFONCHECKPOINTS ENABLED",text)
         assertEquals(0,r.droppedCommandCount)
         g.begin(0x1af142)
         g.pausePage = PausePage.SETTINGS

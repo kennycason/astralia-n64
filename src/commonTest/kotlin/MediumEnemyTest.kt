@@ -9,14 +9,18 @@ class MediumEnemyTest {
     private val idle = InputState()
 
     private fun Astralia.room(kind: MediumEnemy): Chunk {
-        begin(1)
-        world.unlock(Doors.ALL)
-        return world.cells.first { c ->
-            c.medium == kind && c.links == (Way.W or Way.E) &&
-                (kind != MediumEnemy.KILN_CRAB || c.blocks.take(c.count).none {
-                    it.oneWay && c.x+72 in it.left until it.right && it.top in c.y+17..c.y+125
-                })
+        for (seed in 1..16) {
+            begin(seed)
+            world.unlock(Doors.ALL)
+            val lane = world.cells.firstOrNull { c ->
+                c.medium == kind && c.links == (Way.W or Way.E) &&
+                    (kind != MediumEnemy.KILN_CRAB || c.blocks.take(c.count).none {
+                        it.oneWay && c.x+72 in it.left until it.right && it.top in c.y+17..c.y+125
+                    })
+            }
+            if (lane != null) return lane
         }
+        error("No open lane for $kind")
     }
 
     @Test fun eachOpeningAttackCanBeAvoidedWithoutEquipment() {

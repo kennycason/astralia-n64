@@ -31,7 +31,8 @@ internal class Patterns {
     var phaseTicks = 0
         private set
 
-    fun recover() { recovery = REST }
+    val restTicks get() = REST-4*pressure
+    fun recover() { recovery = restTicks }
 
     fun changePhase(zone: Int) {
         phaseTicks = PHASE_BREAK
@@ -49,6 +50,8 @@ internal class Patterns {
 
     val hydra = Hydra()
     val petals = Array(40) { Petal() }
+    var launched = false
+        private set
     var time = 0
         private set
     var health = 0
@@ -75,8 +78,12 @@ internal class Patterns {
         private set
     var markY = 0
         private set
+    var trapX = 0
+        private set
+    var trapAge = -1
+        private set
 
-    private fun pressureFor(c: Chunk, relics: Int): Int {
+    fun pressureFor(c: Chunk, relics: Int): Int {
         // Don't punish exploration or heart collection. The later fork
         // learns from victories regardless of which route was taken first.
         val cleared = (relics and 31).countOneBits()
@@ -87,14 +94,15 @@ internal class Patterns {
     fun enemyLife(c: Chunk, relics: Int): Int {
         val level = pressureFor(c,relics)
         val medium = c.medium
-        val extra = if (hard) 1 else 0
-        if (medium != null) return medium.life+level+if (c.zone == 0) extra else 2+level/2+extra
-        return when {
-            c.sunblade -> 5+level+extra
-            c.sentry -> 4+level+extra
-            c.mutation -> 2+level+extra
-            else -> 1+level+extra
+        val base = when {
+            medium != null -> medium.life + if (c.zone == 0) 0 else 2
+            c.sunblade -> 5
+            c.sentry -> 4
+            c.mutation -> 2
+            else -> 1
         }
+        val guard = if (c.trial) 4+level else 0
+        return base+level+level/2+guard+if (hard) 1 else 0
     }
 
     fun enter(c: Chunk, body: Runner, relics: Int = 0) {
@@ -107,10 +115,10 @@ internal class Patterns {
         maximum = if (c.boss) {
             val life = when (c.zone) {
                 0 -> 42
-                1 -> 72+pressure*10
-                2 -> 78+pressure*10
-                4 -> 108+pressure*12
-                5 -> 112+pressure*12
+                1 -> 78+pressure*12
+                2 -> 84+pressure*12
+                4 -> 144+pressure*18
+                5 -> 150+pressure*18
                 else -> Hydra.LIFE
             }
             if (hard) life+life/5 else life
@@ -124,6 +132,7 @@ internal class Patterns {
         y = c.y+98
         mark = 0
         markY = 0
+        trapAge = -1
         warning = 0
         laser.clear()
         hazard.clear()
@@ -134,6 +143,7 @@ internal class Patterns {
 
     fun emit(sx: Int, sy: Int, vx: Int, vy: Int, gravity: Int = 0) {
         for (p in petals) if (p.life == 0) {
+            launched = true
             p.life = 195
             p.gravity = gravity
             p.px = sx * 256
@@ -152,7 +162,7 @@ internal class Patterns {
         val dx = body.x - sx
         val dy = body.y + body.height / 2 - sy
         val d = maxOf(abs(dx), abs(dy), 1)
-        val speed = 400 + 24*pressure
+        val speed = 400 + 40*pressure
         val vx = speed * dx / d
         val vy = speed * dy / d
         for (j in -width..width) emit(sx, sy, vx - j*vy/4, vy + j*vx/4)
@@ -173,7 +183,7 @@ internal class Patterns {
 
     fun special(kind: GuardianAttack, c: Chunk, at: Int) {
         for (p in petals) p.life = 0
-        hazard.start(kind,c,at,secondPhase || hard)
+        hazard.start(kind,c,at,secondPhase || pressure >= 3 || hard)
     }
 
     private fun lantern(c: Chunk, body: Runner) {
@@ -281,7 +291,11 @@ internal class Patterns {
                 if (secondPhase || pressure > 2) {
                     if (beat == 55) recover()
                     if (beat in 56..77) windup = beat-55
-                    if (beat == 78) fan(body,0)
+                    if (beat == 78) {
+                        // Retire the last falling spores before the aimed reply.
+                        for (p in petals) p.life = 0
+                        fan(body,if (secondPhase) 1 else 0)
+                    }
                 }
                 if (beat == 94 || beat == 179) recover()
                 if (beat == 115) special(if (variation) GuardianAttack.CANOPY else GuardianAttack.SPORES,c,body.x)
@@ -303,6 +317,8 @@ internal class Patterns {
                     for (d in -1..1 step 2) {
                         emit(x+d*24,base+26,d*630,0)
                         if (secondPhase || pressure >= 3) emit(x+d*24,base+26,d*445,0)
+                        // A slower trailing note punishes a short hop.
+                        if (secondPhase) emit(x+d*24,base+26,d*290,0)
                     }
                 }
                 if (beat == 100 || beat == 179) recover()
@@ -310,8 +326,16 @@ internal class Patterns {
                 if (beat == 113) special(if (variation) GuardianAttack.CHIMES else GuardianAttack.ICE,c,body.x)
             }
             3 -> {
-                x = center + drift(patternTick,8)/18
-                y = base + if (hydra.exposed) 92 + drift(patternTick,5)/7 else 58 + drift(patternTick,7)/35
+                if (hydra.exposed) {
+                    // Glide out of the broken necks and weave across the arena.
+                    // Keep the eye in frame and hold still during recovery.
+                    val goal = center+drift(patternTick,6)/4
+                    x += (goal-x).coerceIn(-3,3)
+                    y += (base+108+drift(patternTick,5)/6-y).coerceIn(-3,3)
+                } else {
+                    x = center+drift(patternTick,8)/18
+                    y = base+58+drift(patternTick,7)/35
+                }
                 hydra.update(this,c,body)
             }
         }
@@ -319,6 +343,7 @@ internal class Patterns {
 
     fun update(c: Chunk, body: Runner, frost: Boolean) {
         time++
+        launched = false
         laser.step()
         hazard.step()
         if (flash > 0) flash--
@@ -338,6 +363,13 @@ internal class Patterns {
                 }
             }
         } else if (c.enemy) {
+            if (c.trial) {
+                // Mark the previous footing, never track through the tell.
+                // The spike retracts before the first patrol strike.
+                val cycle = c.medium?.cycle ?: bladePeriod
+                trapAge = (time-1)%cycle
+                if (trapAge == 0) trapX = body.x.coerceIn(c.x+26,c.x+294)
+            }
             hunt(c,body)
         }
         val left = c.x+14
@@ -358,10 +390,12 @@ internal class Patterns {
         }
     }
 
+    private val bladePeriod get() = 208-5*pressure
+
     private fun hunt(c: Chunk, body: Runner) {
         val medium = c.medium
         if (medium != null) return patrol(medium,c,body)
-        val period = 144-pressure*6 + c.variant%3*6
+        val period = 144-pressure*8 + c.variant%3*6
         val cycle = (time-1)/period
         val beat = (time-1)%period
         warning = 0
@@ -370,7 +404,7 @@ internal class Patterns {
             y = c.y+108
             // Lock before throwing. Even with Frost, the blade returns
             // before the next windup. The second cut passes above a crouch.
-            val turn = 208-5*pressure
+            val turn = bladePeriod
             val frame = (time-1)%turn
             val lock = 22-pressure*2
             if (frame == lock) {

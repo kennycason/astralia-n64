@@ -58,7 +58,8 @@ internal class Counterfire {
                 val dx = a.aimX-x
                 val dy = a.aimY-y
                 val dist = maxOf(abs(dx),abs(dy),1)
-                a.shot.fire(x,y,86*dx/dist,86*dy/dist,RETURN_SHOT,flight=110)
+                val speed = 86+5*g.fight.pressureFor(c,g.owned)
+                a.shot.fire(x,y,speed*dx/dist,speed*dy/dist,RETURN_SHOT,flight=110)
             }
             if (a.shot.life > 0 && (g.owned and Relic.FROST == 0 || g.tick%4 != 0)) {
                 a.shot.advance(g)

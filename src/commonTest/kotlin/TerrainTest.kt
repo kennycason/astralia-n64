@@ -15,7 +15,7 @@ class TerrainTest {
         val seen = mutableSetOf<Contour>()
         for (seed in listOf(0,1,0x1af142,Atlas.MAX_SEED)) {
             a.generate(seed)
-            a.unlock(Doors.ALL,2)
+            a.unlock(Doors.ALL)
             for (c in a.cells) {
                 if (!c.ramp || c.rampRise(c.x) > 0 && c.links and Way.W != 0) continue
                 var east = c
@@ -124,7 +124,7 @@ class TerrainTest {
     }
 
     @Test fun crestAndSeamViewsFitBothRenderers() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL,2) }
+        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL) }
         val r = RenderContext(512)
         val idle = InputState()
         var count = 0
@@ -153,7 +153,7 @@ class TerrainTest {
     }
 
     @Test fun exposedShaftWallsReachTheSeamInBothRenderers() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL,2) }
+        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL) }
         val c = g.world.cells.first { c ->
             c.zone >= 0 && !c.enemy && (0 until c.count).any {
                 c.blocks[it].shape == WorldArt.WALL && c.blocks[it].height == 240

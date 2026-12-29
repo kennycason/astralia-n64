@@ -25,7 +25,7 @@ class SceneryTest {
         var groves = 0
         var open = 0
         for (keys in listOf(0,Doors.ALL)) {
-            g.world.unlock(keys,2)
+            g.world.unlock(keys)
             for (c in g.world.cells) {
                 if (c.zone < 0) continue
                 for (shift in -120..120 step 60) {
@@ -58,7 +58,7 @@ class SceneryTest {
     }
 
     @Test fun horizonsMoveMoreSlowlyAndKeepCoveringTheCameraAcrossRepeats() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL,2) }
+        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL) }
         for (landscape in listOf(WorldArt.COAST,WorldArt.CITY)) {
             val c = g.world.cells.first {
                 if (landscape == WorldArt.COAST) it.zone == 1 && !it.interior && it.lair < 0
@@ -90,9 +90,15 @@ class SceneryTest {
     }
 
     @Test fun caveRunsJoinAtFullSpeedAndKeepTheSkyAtTheirMouths() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL,2) }
+        val g = Astralia()
         val a = g.world
-        val west = a.cells.first { it.contour == Contour.CAVE_WEST && a.cells[it.id+1].contour == Contour.CAVE_MIDDLE }
+        fun longCave(c: Chunk) = c.contour == Contour.CAVE_WEST && a.cells[c.id+1].contour == Contour.CAVE_MIDDLE
+        for (seed in 1..32) {
+            g.begin(seed)
+            if (a.cells.any(::longCave)) break
+        }
+        a.unlock(Doors.ALL)
+        val west = a.cells.first(::longCave)
         val east = a.cells.drop(west.id).first { it.contour == Contour.CAVE_EAST }
         val b = g.body
         b.gear = Gear.BOOSTER
