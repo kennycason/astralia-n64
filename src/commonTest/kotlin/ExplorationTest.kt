@@ -268,6 +268,24 @@ class ExplorationTest {
         }
     }
 
+    @Test fun surfaceDetailAdaptsToTheActualCommandBuffer() {
+        val g = Astralia().apply { begin(0x1af142) }
+        for (c in g.world.cells) if (c.chart) g.visit(c)
+        for (c in g.world.cells) if (c.zone >= 0) c.seen = c.id%2 == 0
+        fun chart(capacity: Int): RenderContext {
+            val r = RenderContext(capacity)
+            r.beginFrame(320,240,true)
+            g.drawPause(r,PausePage.SURFACE)
+            assertEquals(0,r.budget.totalDropped,"capacity $capacity")
+            assertEquals(g.world.lairs.size+1,r.skulls(0))
+            assertTrue((0 until r.commandCount).any { r.commandText(it) == "TIME" })
+            return r
+        }
+        val full = chart(1024)
+        val small = chart(full.commandCount-1)
+        assertTrue(small.commandCount < full.commandCount)
+    }
+
     @Test fun noHiddenMapLeaksAndNoDroppedCommands() {
         val r = RenderContext(512)
         val g = Astralia()

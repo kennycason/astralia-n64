@@ -212,12 +212,13 @@ private fun Astralia.upLink(c: Chunk) = c.exits and Way.N != 0 && mapped(world.c
 // One rectangle can paint a straight shaft or a row of adjacent rooms
 // with the same upper edge. Count the extra splits caused by exploration
 // separately. On a very fragmented chart, simplify distant districts
-// before sacrificing a single link, seal, marker or label to the N64 cap.
+// before sacrificing a single link, seal, marker or label to the host command limit.
 private fun Astralia.surfaceTerrain(r: RenderContext) {
     mapSplits.fill(0)
     // Legend, player, headings, Echo and the timer take up to 41 commands.
     // Leave space for the crystal row, gate and one court beacon as well.
-    var cost = r.commandCount+66
+    val available = r.budget.remaining
+    var cost = 66
     for (c in world.cells) {
         if (c.row >= Atlas.SURFACE) break
         if (!mapped(c)) {
@@ -246,7 +247,7 @@ private fun Astralia.surfaceTerrain(r: RenderContext) {
     }
     var detail = -1
     val focus = if (here.cosmic) 3 else here.zone
-    while (cost > 512) {
+    while (cost > available) {
         var z = focus
         for (i in mapSplits.indices) if (i != focus && mapSplits[i] > 0 &&
             (z == focus || mapSplits[i] > mapSplits[z])) z = i

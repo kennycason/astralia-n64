@@ -1,14 +1,13 @@
 package game.astralia
 
-import com.kengine.PortableGame
-import com.kengine.audio.AudioContext
+import com.kengine.PortableReplay
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 
 /** Seed 000002. Skip travel to the two northwest approaches, then use
  * controller input through the scenery, score and camera transitions. */
-class CrossingReplay : PortableGame {
+class CrossingReplay : PortableReplay<Astralia>(Astralia(true)) {
     companion object {
         private const val CINDER = 14 * Atlas.COLS + 13
         private const val SPORE = 19 * Atlas.COLS + 14
@@ -16,11 +15,8 @@ class CrossingReplay : PortableGame {
         const val LENGTH = FIRST + 360
     }
 
-    internal val game = Astralia(true)
     private val pad = InputState()
     private var frame = 0
-    var failed = false
-        private set
 
     init {
         game.begin(2)
@@ -50,16 +46,11 @@ class CrossingReplay : PortableGame {
         }
         game.update(pad)
         if (t == 210 && game.here.id != approach.id - (if (cinder) 3 else 2) ||
-            t == (if (cinder) FIRST-1 else LENGTH-FIRST-1) && game.here !== approach) failed = true
+            t == (if (cinder) FIRST-1 else LENGTH-FIRST-1) && game.here !== approach) fail()
         frame = (frame+1)%LENGTH
     }
 
-    override fun draw(render: RenderContext) {
-        game.draw(render)
+    override fun drawStatus(render: RenderContext) {
         render.drawText(if (failed) "FAIL" else Atlas.names[game.here.zone],12,52,PALE,1)
-        if (render.droppedCommandCount != 0) failed = true
     }
-
-    override fun audio(audio: AudioContext) = game.audio(audio)
-    override fun cleanup() = game.cleanup()
 }

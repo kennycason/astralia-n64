@@ -593,9 +593,8 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   Speed Booster, Slide and Jet Wings. It slides into Cinder Wood and back,
   skips to the higher approach, then crosses into Spore Hollow and back.
   Each 810-tick lap takes about 13.5 seconds at 60 Hz. The district name
-  appears below the health bar. **FAIL** indicates a missed checkpoint or
-  dropped render command. Restart the ROM to exercise first-time mesh
-  recording again. Later laps reuse the display lists.
+  appears below the health bar. Restart the ROM to exercise first-time
+  mesh recording again. Later laps reuse the display lists.
 - `build/n64/astralia-replay.z64` loops a 25,134-tick diagnostic. It collects
   the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
   collects Slide outside, finds the map inside, checks both atlas pages and climbs for Jet Wings.
@@ -613,11 +612,30 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   collects the six heart shrines, skips to the Still Point, fights the Witness
   and releases fire. It plays through the ending, results and sunrise
   before starting the next lap.
-  **FAIL** stays visible if a checkpoint or render budget check fails.
 - `dreamAtlas` exports `docs/astralia-<seed>.png` with every gate open and
   `docs/caves-<seed>.png` with ten examples from the same collision data.
 - `./build-n64.sh -Pastralia.garden=true` builds Garden with its own mesh
-  bank. Pass `--garden` to the compiled Mac executable for the Garden preview.
+  bank. Add `-Pastralia.replay=true` for `astralia-garden-replay.z64`.
+  Pass `--garden` to the compiled Mac executable for the Garden preview.
+
+### Reading the diagnostics
+
+The main, crossings and Garden routes use Kengine's `PortableReplay`.
+A missed checkpoint or dropped render or audio command sets **FAIL** for
+the rest of the run, even across laps. The replay label itself counts
+toward the render limit. The main replay test uses the N64 limits of
+512 render commands per draw and 16 audio commands per tick.
+
+In the performance overlay, `CMD=210/446+0` means 210 render commands
+this frame, a peak of 446 and zero drops since boot. `A` shows the same
+figures for audio, counting every simulation tick. The top line turns red
+after a drop. Audio playback can still underrun with zero command drops.
+
+`MIN` is the lowest sampled free heap in KiB. `S` counts simulation ticks
+skipped when the game falls more than four ticks behind. The main replay
+generates a world four times per lap, at the start, after the seed edit,
+before the enemy tour and before the boss route. Watch for changes in
+`S` between those points to spot delays during play.
 
 ## Extending the world
 
@@ -700,6 +718,9 @@ and constellations. Run `python3 -B tools/instruments.py` with Pillow to rebuild
 checks the guardian drawings across seeds, climbs, map markers, activation and one-time healing.
 
 [Pause.kt](src/commonMain/kotlin/Pause.kt) draws the maps and exit prompt.
+The surface chart uses `render.budget.remaining` to simplify distant
+terrain first. Include new markers in the estimate in `surfaceTerrain`
+to keep space for the player, boss icons, timer and legend.
 [Inventory.kt](src/commonMain/kotlin/Inventory.kt) builds a list from the
 current gear and relics when play pauses. [ItemIcons.kt](src/commonMain/kotlin/ItemIcons.kt)
 shares the 24×24 gear icons between gameplay and inventory. Run

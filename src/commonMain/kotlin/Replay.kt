@@ -1,19 +1,15 @@
 package game.astralia
 
-import com.kengine.PortableGame
-import com.kengine.audio.AudioContext
+import com.kengine.PortableReplay
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 
 /** Controller-only traversal. No warps or injected inventory. */
-class Replay : PortableGame {
-    internal val game = MainGame(diagnostics = true)
+class Replay : PortableReplay<MainGame>(MainGame(diagnostics = true)) {
     private val sample = InputState()
     private var frame = 0
     private var analog = false
-    internal var failed = false
-        private set
 
     override fun update(input: InputState) {
         sample.reset()
@@ -53,7 +49,7 @@ class Replay : PortableGame {
             LENGTH - 1 -> game.ending == 0 && game.owned == 0 && !game.opened
             else -> true
         }
-        if (!ok) failed = true
+        if (!ok) fail()
         frame++
         if (frame == LENGTH) {
             frame = 0
@@ -61,13 +57,9 @@ class Replay : PortableGame {
         }
     }
 
-    override fun audio(audio: AudioContext) = game.audio(audio)
-    override fun draw(render: RenderContext) {
-        game.draw(render)
-        if (render.droppedCommandCount != 0) failed = true
+    override fun drawStatus(render: RenderContext) {
         render.drawText(if (failed) "FAIL" else if (analog) "STICK" else "PAD", 267, 40, -1, 1)
     }
-    override fun cleanup() = game.cleanup()
 
     companion object { const val LENGTH = 1080 }
 }

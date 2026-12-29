@@ -524,17 +524,18 @@ class AstraliaTest {
 
     @Test fun controllerReplayAndAudio() {
         val replay = AstraliaReplay()
-        val host = PortableFrameDriver(replay,supportsWorld3D=true,renderCapacity=512)
+        val host = PortableFrameDriver(replay,supportsWorld3D=true,renderCapacity=512,audioCapacity=16)
         val p = InputState()
-        var peak = 0
         repeat(2 * AstraliaReplay.LENGTH) { frame ->
             host.step(p)
-            peak = maxOf(peak,host.render.commandCount)
             if (frame == 0) assertEquals(AudioCommandType.LOOP_MUSIC,host.audio.commandField(0,0))
             assertEquals(0,host.audio.droppedCommandCount)
             assertFalse(replay.failed, "tick $frame, relics ${replay.game.owned}, boss hp ${replay.game.fight.health}, location ${replay.game.here.id}, gear ${replay.game.gear}, px ${replay.game.body.x}, py ${replay.game.body.y}, speed ${replay.game.body.vx}")
         }
-        assertTrue(peak in 200..512)
+        assertTrue(host.render.budget.peak in 200..host.render.budget.capacity)
+        assertTrue(host.audio.budget.peak in 1..host.audio.budget.capacity)
+        assertEquals(0,host.render.budget.totalDropped)
+        assertEquals(0,host.audio.budget.totalDropped)
         val g = Astralia()
         val audio = AudioContext()
         g.begin(1)

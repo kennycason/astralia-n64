@@ -1,14 +1,13 @@
 package game.astralia
 
-import com.kengine.PortableGame
-import com.kengine.audio.AudioContext
+import com.kengine.PortableReplay
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 import kotlin.math.abs
 
 /** A controller-driven opener. Then skip only travel to stress each later arena. */
-class AstraliaReplay : PortableGame {
+class AstraliaReplay : PortableReplay<Astralia>(Astralia(true)) {
     companion object {
         private const val FETCH = 1980
         private const val DETOUR = 300
@@ -24,12 +23,9 @@ class AstraliaReplay : PortableGame {
         private const val ASCENT = 3000
         const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + EYE + ASCENT + Finale.REST + 90
     }
-    internal val game = Astralia(true)
     private val order = intArrayOf(1,4,2,5,3)
     private val pad = InputState()
     private var frame = 0
-    var failed = false
-        private set
 
     private fun fire() {
         if (!game.inBattle) {
@@ -145,7 +141,7 @@ class AstraliaReplay : PortableGame {
         if (t == 155 && game.world.seed != 0x1af142 ||
             t == 661 && game.selected != Relic.ECHO ||
             t == 850 && (!game.confirming || game.leaveFocus) ||
-            t == 933 && (game.paused || game.title || game.selected != Relic.ECHO)) failed = true
+            t == 933 && (game.paused || game.title || game.selected != Relic.ECHO)) fail()
     }
 
     // Follow both bends with real controller input. Plant at the middle
@@ -177,7 +173,7 @@ class AstraliaReplay : PortableGame {
         }
         game.update(pad)
         if (t == 300 && game.gear != 0 || t == 1175 && !game.body.hasBooster ||
-            t == FETCH-1 && (game.here.row != a.cells[a.junction].row || abs(game.body.x-stop) > 4)) failed = true
+            t == FETCH-1 && (game.here.row != a.cells[a.junction].row || abs(game.body.x-stop) > 4)) fail()
     }
 
     private fun explore(frame: Int) {
@@ -205,9 +201,9 @@ class AstraliaReplay : PortableGame {
             t in 1180..1464 -> pad.set(InputButton.A,(t-1180)%95 < 87)
         }
         game.update(pad)
-        if (frame == COURT-1 && game.body.airJumps != 1) failed = true
+        if (frame == COURT-1 && game.body.airJumps != 1) fail()
         if (t == 395 && !game.nearDoor || t == 499 && !game.here.interior ||
-            t == 1005 && (game.charts != 1 || !game.body.hasSlide) || t == 1080 && game.pausePage != PausePage.SURFACE) failed = true
+            t == 1005 && (game.charts != 1 || !game.body.hasSlide) || t == 1080 && game.pausePage != PausePage.SURFACE) fail()
     }
 
     // Keep the learned move, skip travel to a solid gate, then use real
@@ -226,7 +222,7 @@ class AstraliaReplay : PortableGame {
         pad.set(InputButton.A,t == 47)
         game.update(pad)
         if (t == 56 && game.body.slide == 0 || t == 120 && (game.body.x < gateX+210 || game.body.crouched))
-            failed = true
+            fail()
     }
 
     private fun place(c: Chunk, x: Int, y: Int) {
@@ -253,7 +249,7 @@ class AstraliaReplay : PortableGame {
             pad.set(InputButton.Z)
         }
         game.update(pad)
-        if (t == FORGE-1 && (!game.body.hasBreaker || game.here.id != seam+1)) failed = true
+        if (t == FORGE-1 && (!game.body.hasBreaker || game.here.id != seam+1)) fail()
     }
 
     private fun tour(t: Int) {
@@ -281,7 +277,7 @@ class AstraliaReplay : PortableGame {
             }
         }
         game.update(pad)
-        if (medium && (game.here.medium == null || game.here.zone != zone)) failed = true
+        if (medium && (game.here.medium == null || game.here.zone != zone)) fail()
     }
 
     override fun update(input: InputState) {
@@ -329,14 +325,14 @@ class AstraliaReplay : PortableGame {
                 t == 288 && game.inBattle || t == 1400 && !game.inBattle ||
                 t == 2028 && game.owned != Relic.PLUME ||
                 t == 2100 && (game.pausePage != PausePage.INVENTORY || game.inventory.current != Item.PLUME) ||
-                t == 2140 && game.inventory.current != Item.BOOSTER) failed = true
+                t == 2140 && game.inventory.current != Item.BOOSTER) fail()
         } else if (segment < INTRO+5*BATTLE+EYE) {
             val index = minOf(order.lastIndex,(segment-INTRO)/BATTLE)
             val z = order[index]
             val elapsed = segment-INTRO-index*BATTLE
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
-                if (!game.world.accessible(z,game.keys)) failed = true
+                if (!game.world.accessible(z,game.keys)) fail()
                 game.awaken(z)
                 // Walk in past the western skull and let the shutter close.
                 val approach = game.world.cells[lair.id-1]
@@ -350,9 +346,9 @@ class AstraliaReplay : PortableGame {
                 if (game.body.x < lair.x) pad.set(InputButton.RIGHT) else fire()
             }
             game.update(pad)
-            if (elapsed == (if (z == 3) BATTLE+EYE else BATTLE)-1 && lair.boss) failed = true
+            if (elapsed == (if (z == 3) BATTLE+EYE else BATTLE)-1 && lair.boss) fail()
         } else if (segment < INTRO+5*BATTLE+EYE+ASCENT) {
-            if (!game.world.ascended) failed = true
+            if (!game.world.ascended) fail()
             // Allow a full collapse after a late kill, then pick up
             // the actual heart shrines before the last encounter.
             val n = segment-INTRO-5*BATTLE-EYE-Finale.IRIS
@@ -368,18 +364,14 @@ class AstraliaReplay : PortableGame {
             game.update(pad)
         } else {
             game.update(pad)
-            if (!game.complete || frame == LENGTH-1 && game.endingTick < Finale.REST) failed = true
+            if (!game.complete || frame == LENGTH-1 && game.endingTick < Finale.REST) fail()
         }
         frame = (frame+1)%LENGTH
     }
 
-    override fun draw(render: RenderContext) {
-        game.draw(render)
-        if (render.droppedCommandCount != 0) failed = true
+    override fun drawStatus(render: RenderContext) {
         if (!game.paused || failed) render.drawText(if (failed) "FAIL" else "TRACE",12,52,PALE,1)
     }
-    override fun audio(audio: AudioContext) = game.audio(audio)
-    override fun cleanup() = game.cleanup()
 }
 
 // The same controller route works without the booster or an extra jump.
