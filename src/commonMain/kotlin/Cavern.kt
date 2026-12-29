@@ -51,6 +51,7 @@ internal class CavernCamera {
         // zone. Landing on a higher shelf, climbing or falling moves the view.
         val ty = when {
             c.instrument || c.trial && c.gates != 0 -> c.y+110
+            c.climb && p.grounded && p.y == c.y+16 -> c.y+107
             c.belfry -> c.y+124+(p.y-c.y-76).coerceIn(0,100)/3
             g.hydraBattle -> (g.target.y+110).coerceIn(p.y-36,p.y+94)
             g.inBattle -> (g.target.y+102).coerceIn(p.y-36,p.y+86)

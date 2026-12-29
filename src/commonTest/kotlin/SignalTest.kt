@@ -111,6 +111,7 @@ class SignalTest {
             assertSame(c,g.here)
             assertTrue(g.body.y+g.body.height <= c.y+224)
         }
+        g.awaken(0)
         val west = g.world.cells[g.world.lairs[0]]
         g.body.reset(west.x+80,west.y+16)
         g.update(InputState())

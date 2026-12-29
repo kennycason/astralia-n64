@@ -5,7 +5,7 @@ import com.kengine.render.RenderAssetId
 import kotlin.math.abs
 
 private val petals = RenderAssetId.sprite("petals")
-internal val dim = intArrayOf(0xff683264.toInt(),0xff675325.toInt(),0xff334577.toInt(),0xff744336.toInt(),0xff31562f.toInt(),0xff764626.toInt())
+internal val dim = intArrayOf(0xff683264.toInt(),0xff675325.toInt(),0xff334577.toInt(),0xff744336.toInt(),0xff31562f.toInt(),0xff764626.toInt(),0xff98436b.toInt())
 internal const val VIOLET = 0xffe8a9be.toInt()
 
 internal fun RenderContext.center(s: String, y: Int, color: Int, size: Int = 1) =
@@ -73,7 +73,7 @@ private fun Astralia.scenery(r: RenderContext) {
             if (r.supportsWorld3D) {
                 // Recess the shaft bridge so even the raised arrows (+6)
                 // stay behind the player and both adjoining rock faces.
-                if ((hydraBattle || complete) && b.shape == WorldArt.STEP) {
+                if ((hydraBattle || irisFall > 0) && b.shape == WorldArt.STEP) {
                     window.anchored(r,b.shape,b.left,b.bottom,30)
                 } else {
                     val depth = if (c.kind == Place.CHIMNEY && b.oneWay) -8 else 0
@@ -119,14 +119,21 @@ private fun Astralia.scenery(r: RenderContext) {
             }
         }
         if (c.lair >= 0) arenaDoors(r,c)
+        else if (!inBattle && !hasSkyMemory(c.zone)) {
+            val side = world.sleepingSide(c)
+            if (side != 0) sleepingDoor(r,c,side)
+        }
         if (c.seals != 0) guardianDoors(r,c)
         if (!inBattle) {
             roomLights(r,c)
+            if (c.crossing || c.climb) drawCourse(r,c)
             if (c.floorVent || c.trial && c.shielded) drawTraps(r,c)
             if (c.feature || c.id == world.coast && c.kind == Place.TERRACE) drawFeature(r,c)
         }
         if (c.instrument) instrument(r,c)
-        if (c.door >= 0 || c.chart || c.shard) landmark(r,c)
+        if (c.portal) {
+            if (irisFall == 0) skyGate(r,c)
+        } else if (c.door >= 0 || c.chart || c.shard) landmark(r,c)
         if (c.cracks != 0) {
             for (side in 0..1) if (c.cracks and (1 shl side) != 0) {
                 val x = l + c.x + if (side == 0) 8 else 312
@@ -177,11 +184,12 @@ private fun Astralia.scenery(r: RenderContext) {
                 r.fillRect(l+c.pickupX-15,floor-c.y-40,30,10,MINT)
             }
         }
-        if (c.cache) {
+        if (c.heartPiece) drawHeartPiece(r,c)
+        else if (c.cache) {
             if (r.supportsWorld3D) window.mesh(r,Art.PLUME,c.pickupX,c.y+34,0,(tick*8) and 1023,scale=600)
             else r.fillRect(l+c.pickupX-4,floor-c.y-38,8,8,GOLD)
         }
-        if (c.lowGate) {
+        if (c.slideGate) {
             val u = l+c.x+c.tunnelLeft+32
             val v = floor-c.y-16
             for (side in -1..1 step 2) {
@@ -219,7 +227,7 @@ private fun Astralia.scenery(r: RenderContext) {
             val tint = if (fight.warning < 12) PINK else GOLD
             if (inBattle && target.zone == 2) {
                 val dir = (fight.mark-fight.x).compareTo(0)
-                for (i in 16 until abs(fight.mark-fight.x) step 24) {
+                for (i in 16..abs(fight.mark-fight.x)-1 step 24) {
                     val u = l+fight.x+dir*i
                     r.drawTriangle(u,y-6,u+dir*6,y-3,u,y,tint)
                 }
@@ -431,7 +439,7 @@ private fun Astralia.actors(r: RenderContext) {
         val medium = target.medium
         if (target.sunblade) r.glaive(cx,cy,p.life,PINK)
         else if (medium != null) r.mediumShot(medium,p,cx,cy)
-        else if (r.supportsWorld3D) r.drawSprite(petals,cx-4,cy-4,8,8,frame=target.zone)
+        else if (r.supportsWorld3D) r.drawSprite(petals,cx-4,cy-4,8,8,frame=if (target.cosmic) (p.life/6)%6 else target.zone)
         else {
             r.fillRect(cx-4,cy-4,8,8,INK)
             r.fillRect(cx-3,cy-3,6,6,if (target.zone == 2) 0xff40ecb4.toInt() else 0xff4848ff.toInt())
@@ -464,10 +472,13 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     if (skyTime >= 0) return skyView(r)
     if (complete && endingTick >= Finale.DAWN) return horizon(r)
     if (complete && endingTick >= Finale.RECORD) return runRecord(r)
+    if (complete || releaseTicks >= 0) return transcendence(r)
     r.clear(INK)
-    scenery(r)
-    weather(r)
-    window.stone(r,cameraX,cameraY,here.zone,tick)
+    if (here.cosmic) drawEmpyrean(r) else {
+        scenery(r)
+        weather(r)
+        window.stone(r,cameraX,cameraY,here.zone,tick)
+    }
     if (deathTicks > 0) return drawDeath(r)
     guardianBurst.draw(r,this)
     for (s in sparks) if (s.remaining > 0) s.draw(r,cameraX,cameraY)
@@ -490,13 +501,14 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
         r.fillRect(0,239-d,320,1,MINT)
         return
     }
-    if (complete) {
+    if (irisFall > 0) {
         shatter(r)
         return
     }
     val top = if (stats) 27 else 9
     r.fillRect(9,top,116,20,INK)
     val spacing = minOf(10,54/capacity)
+    val pipWidth = maxOf(1,spacing-2)
     for (i in 0 until capacity) {
         val color = when {
             i < health -> if (hitTicks > 30 && lostHearts != 0) PALE else PINK
@@ -504,9 +516,9 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
             else -> 0xff60444b.toInt()
         }
         val x = 15+i*spacing
-        r.fillRect(x,top+5,spacing-2,7,color)
+        r.fillRect(x,top+5,pipWidth,7,color)
         if (hitTicks > 0 && i >= health && i < health+lostHearts) {
-            r.fillRect(x,top+5,spacing-2,7-hitTicks/5,0xff60444b.toInt())
+            r.fillRect(x,top+5,pipWidth,7-hitTicks/5,0xff60444b.toInt())
             val age = 36-hitTicks
             if (age < 18) for (s in -1..1 step 2) {
                 val u = x+spacing/2+s*(age/2+1)
@@ -563,20 +575,27 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
         inBattle -> Atlas.guardians[target.zone]
         showPickup -> ""
         here.shielded -> "STEP INSIDE TO CHALLENGE THE GUARD"
+        !here.cosmic && !hasSkyMemory(here.zone) && world.sleepingSide(here) != 0 && !nearDoor ->
+            wakeHint(here.zone)
         nearInstrument && body.bank == 0 ->
             if (hasSkyMemory(here.zone)) "UP   REPLAY SKY MEMORY" else Instruments.prompts[here.zone]
         nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
+        here.id == world.deepGate && !nearDoor -> if (keys == Doors.ALL) "HELL GATE OPEN   VIOLET DEEP"
+            else world.frontierHint(here,keys)
         timer > 0 -> notice
+        here.cosmic -> Empyrean.thought(here.room)
+        world.ascended && here.lair == world.lairs[3] -> if (here.portal) "UP AT THE HALO   EMPYREAN" else "WEST   HALO TO THE EMPYREAN"
         here.id == world.coast && seekingEcho -> "ECHO   CLIMB EAST THEN WEST TO THE SHAFT"
         here.id == world.junction && seekingEcho -> "CLIMB HERE   ECHO BEAM ABOVE"
         here.id == world.junction-Atlas.COLS && seekingEcho -> "UP TO SIGNAL SHAFT   ECHO BEAM"
         here.id == world.junction && keys and Doors.LANTERN == 0 ->
-            if (body.y > here.y+72) "SIGNAL SHAFT   DEFEAT THE LANTERN" else "WEST   OBSERVATORY     EAST   LANTERN"
+            if (!hasSkyMemory(0)) "WEST   WAKE THE LANTERN AT STAR OBSERVATORY"
+            else if (body.y > here.y+72) "SIGNAL SHAFT   DEFEAT THE LANTERN" else "WEST   OBSERVATORY     EAST   LANTERN"
         here.interior && here.exits and Way.N != 0 && world.cells[here.id+Atlas.COLS].instrument &&
-            !hasSkyMemory(here.zone) -> "CLIMB FOR A SKY MEMORY"
+            !hasSkyMemory(here.zone) -> "CLIMB TO WAKE THE GUARDIAN"
         here.switchX != 0 -> "SKY LOCK   BOOST OVER THE GOLD PLATE"
-        here.lowGate && !body.hasSlide -> slideHint
-        here.lowGate -> if (keyboardHints) "DOWN + SPACE   LOW DASH" else "DOWN + A   LOW DASH"
+        here.slideGate && !body.hasSlide -> slideHint
+        here.slideGate -> if (keyboardHints) "DOWN + SPACE   LOW DASH" else "DOWN + A   LOW DASH"
         here.links != here.exits -> world.frontierHint(here,keys)
         world.gearWall(here,Way.E) || world.gearWall(here,Way.W) ->
             if (body.hasBreaker) "GEAR   BOOST THROUGH THE CRACK" else "GEAR   NEED BREAKER"

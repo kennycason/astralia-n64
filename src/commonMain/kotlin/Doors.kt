@@ -14,12 +14,12 @@ internal object Doors {
     val courts = arrayOf("STAR OBSERVATORY","THE CISTERN","THE FOUNDRY","EMPTY CATHEDRAL","ORCHID COURT","GLASS STATION")
     val vaults = arrayOf("MOON ARCHIVE","UNDERTOW","BLACK KILN","QUIET MACHINE","ROOT MEMORY","THE STILL SEA")
     val memories = arrayOf(
-        "ASTRA   I DREAMED OF THIS SKY BEFORE YOU",
-        "ASTRA   I HEAR THE TIDE IN YOUR BLOOD",
-        "ASTRA   OUR HEARTS KEEP DIFFERENT TIME",
+        "ASTRA   MY SKY IS MADE OF SIGNALS",
+        "ASTRA   YOUR SEA IS BLUE. MINE IS SOUND.",
+        "ASTRA   WHY THIS WORLD OF ALL WORLDS?",
         "ASTRA   THERE IS NO EDGE BETWEEN US",
-        "ASTRA   THE FOREST REMEMBERS YOUR NAME",
-        "ASTRA   YOU TAUGHT ME WHAT COLD MEANS"
+        "ASTRA   WE SHARE A ROOT BELOW OUR NAMES",
+        "ASTRA   IS THERE SOUND WITHOUT AN EAR?"
     )
     fun requirement(lock: Int, keys: Int): String {
         val missing = lock and keys.inv()
@@ -37,6 +37,7 @@ internal object Doors {
 
 internal fun Astralia.doorHint(c: Chunk): String {
     if (!Doors.open(c.lock,keys)) return Doors.requirement(c.lock,keys)
+    if (c.portal) return if (c.cosmic) "UP   RETURN TO IRIS" else "UP   ENTER THE EMPYREAN"
     val dest = world.cells[c.door]
     return when {
         !dest.interior -> "UP   RETURN OUTSIDE"
@@ -48,6 +49,18 @@ internal fun Astralia.doorHint(c: Chunk): String {
 internal val Chunk.eastTower get() = room == 0 && kind == Place.GROVE && exits and Way.E == 0
 
 internal fun Chunk.placeName() = when {
+    cosmic -> Empyrean.name(room)
+    portal -> "IRIS   SKY GATE"
+    kind == Place.SUMMIT -> "HEART SPIRE"
+    kind == Place.NEEDLE -> "NEEDLE SHAFT"
+    kind == Place.RUNWAY -> "LAUNCH WELL"
+    kind == Place.ASCENT -> "HANGING GARDEN"
+    crossing -> when (zone) {
+        1 -> "FLOOD GALLERY"
+        2,3 -> "FURNACE CROSSING"
+        4 -> "THORN GARDEN"
+        else -> "GLASS NARROWS"
+    }
     kind == Place.RELAY -> if (zone == 0) "DUSK RELAY" else "SPEED RELAY"
     kind == Place.TERRACE -> "STAR TERRACE"
     kind == Place.GROTTO -> "RAIN HOLLOW"

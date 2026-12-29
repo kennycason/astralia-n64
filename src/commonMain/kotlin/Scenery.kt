@@ -44,7 +44,7 @@ private fun RenderContext.skyline(x: Int, coast: Boolean) {
 // Plants only grow on permanent ground. A landing in an open shaft, a
 // moving deck or a sealed hatch must never leave a floating row of stems.
 internal val Chunk.hasSoil get() = links and Way.S == 0 && kind != Place.CHIMNEY &&
-    kind != Place.WORKS && !eastTower && kind != Place.RELAY && !lowGate
+    kind != Place.WORKS && !eastTower && kind != Place.RELAY && !slideGate && !crossing
 
 private val Chunk.vaulted get() = kind == Place.CITY && (zone == 0 || zone == 3)
 private val Chunk.cave get() = kind == Place.PASSAGE || kind == Place.GROTTO

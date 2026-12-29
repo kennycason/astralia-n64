@@ -58,6 +58,7 @@ class ArenaDoorsTest {
         val voices = (0..5).map { AudioAssetId.sound("growl$it") }
         for (z in 0..5) {
             val g = Astralia().apply { begin(1) }
+            g.awaken(z)
             val c = g.world.cells[g.world.lairs[z]]
             g.body.reset(c.x+80,c.y+16)
             g.cameraX = c.centerX
@@ -99,9 +100,13 @@ class ArenaDoorsTest {
     @Test fun shaftsWaitForBootsAndHelmetToClearTheShutter() {
         for (above in listOf(true,false)) {
             val g = Astralia().apply { begin(1) }
+            g.awaken(1)
             val c = g.world.cells[g.world.lairs[1]+if (above) 0 else 1]
             val outside = g.world.cells[c.id+if (above) Atlas.COLS else -Atlas.COLS]
             val gate = if (above) Way.N else Way.S
+            // Build an ordinary approach even if the seed placed a
+            // crumbling bridge in the cell we borrow for this fixture.
+            outside.kind = Place.HALL
             outside.zone = c.zone
             outside.links = if (above) Way.S else Way.N
             c.links = c.links or gate
@@ -137,6 +142,7 @@ class ArenaDoorsTest {
             g.begin(seed)
             g.owned = 31
             g.world.unlock(Doors.ALL)
+            g.awaken(z)
             val west = g.world.cells[g.world.lairs[z]]
             val east = g.world.cells[west.id+1]
             val entry = if (d == 1) west else east
@@ -184,6 +190,7 @@ class ArenaDoorsTest {
             assertFalse(g.inBattle)
             assertEquals(0,west.gates or east.gates)
             assertTrue(west.exits and Way.W != 0 && east.exits and Way.E != 0)
+            repeat(g.irisFall) { g.update(idle) }
             if (!g.complete) {
                 repeat(20) { g.update(run) }
                 assertSame(g.world.cells[if (d == 1) east.id+1 else west.id-1],g.here)

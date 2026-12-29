@@ -21,7 +21,8 @@ class AstraliaReplay : PortableGame {
         private const val INTRO = FETCH+2220-150
         private const val BATTLE = 1750
         private const val EYE = 660
-        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + EYE + Finale.REST + 90
+        private const val ASCENT = 3000
+        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + EYE + ASCENT + Finale.REST + 90
     }
     internal val game = Astralia(true)
     private val order = intArrayOf(1,4,2,5,3)
@@ -86,6 +87,7 @@ class AstraliaReplay : PortableGame {
             special == GuardianAttack.SURF && p.hazard.age in 25..68 ||
             special == GuardianAttack.CHIMES && p.hazard.age in 29..59 ||
             special == GuardianAttack.AFTERSHOCK && p.hazard.age in 27..64 ||
+            z == Empyrean.ZONE && beat in 123..168 ||
             z == 3 && p.hydra.exposed && p.windup >= 10 ||
             z == 1 && beat in 134..173 || z == 2 && beat in 40..88 || z == 5 && beat in 78..100) pad.set(InputButton.A)
     }
@@ -110,7 +112,7 @@ class AstraliaReplay : PortableGame {
             // trace. The full controller run below earns Plume in combat.
             game.owned = Relic.PLUME
             game.world.cells[game.world.lairs[0]].boss = false
-            game.world.unlock(game.keys)
+            game.restoreGates()
             val c = game.world.cells[game.world.junction]
             place(c,c.x+80,c.y+16)
         }
@@ -302,7 +304,10 @@ class AstraliaReplay : PortableGame {
             frame++
             return
         }
-        if (segment == 0) game.begin(1)
+        if (segment == 0) {
+            game.begin(1)
+            game.awaken(0)
+        }
         if (segment < FETCH) {
             fetch(segment,game.world.cells[game.world.junction].x+80)
         } else if (segment < INTRO) {
@@ -332,6 +337,7 @@ class AstraliaReplay : PortableGame {
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
                 if (!game.world.accessible(z,game.keys)) failed = true
+                game.awaken(z)
                 // Walk in past the western skull and let the shutter close.
                 val approach = game.world.cells[lair.id-1]
                 val x = lair.x-32
@@ -345,6 +351,21 @@ class AstraliaReplay : PortableGame {
             }
             game.update(pad)
             if (elapsed == (if (z == 3) BATTLE+EYE else BATTLE)-1 && lair.boss) failed = true
+        } else if (segment < INTRO+5*BATTLE+EYE+ASCENT) {
+            if (!game.world.ascended) failed = true
+            // Allow a full collapse after a late kill, then pick up
+            // the actual heart shrines before the last encounter.
+            val n = segment-INTRO-5*BATTLE-EYE-Finale.IRIS
+            if (n in 0 until Atlas.ZONES*12 && n%12 == 0) {
+                val shrine = game.world.cells.first { it.shrine && it.zone == n/12 }
+                place(shrine,shrine.pickupX,shrine.y+16)
+            } else if (n >= Atlas.ZONES*12) {
+                if (!game.here.cosmic) {
+                    val rest = game.world.cells[Empyrean.REST]
+                    place(rest,rest.x+272,rest.y+16)
+                } else if (game.releaseTicks < 0) fire()
+            }
+            game.update(pad)
         } else {
             game.update(pad)
             if (!game.complete || frame == LENGTH-1 && game.endingTick < Finale.REST) failed = true

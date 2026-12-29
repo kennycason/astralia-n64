@@ -81,6 +81,9 @@ class Astralia(
     internal val mapSplits = IntArray(Atlas.ZONES)
     internal var charts = 0
         private set
+    internal var heartPieces = 0
+        private set
+    private var arrivedFromRight = false
     internal var memories = 0
         private set
     internal var crossing = 0
@@ -97,8 +100,12 @@ class Astralia(
     internal val nearDoor get() = here.door >= 0 && atCenter
     internal val nearInstrument get() = here.instrument && atCenter
     internal fun hasSkyMemory(z: Int) = skySeen and (1 shl z) != 0
-    internal fun mapped(c: Chunk) = c.zone >= 0 && (c.seen || !c.secret &&
+    internal fun mapped(c: Chunk) = c.zone >= 0 && (c.cosmic || c.seen || !c.secret &&
         (if (c.vault) memories else charts) and (1 shl c.zone) != 0)
+    internal var irisFall = 0
+        private set
+    internal var releaseTicks = -1
+        private set
     internal var complete = false
     internal var endingTick = 0
         private set
@@ -287,10 +294,21 @@ class Astralia(
         }
     }
 
+    internal fun restoreGates() {
+        world.unlock(keys)
+        world.closeSleeping(skySeen)
+    }
+
+    internal fun awaken(zone: Int) {
+        if (hasSkyMemory(zone)) return
+        skySeen = skySeen or (1 shl zone)
+        restoreGates()
+    }
+
     private fun warpToStart() {
         val hearts = health
         val shield = ward
-        world.unlock(keys)
+        restoreGates()
         crossing = 0
         spawn(world.start)
         health = hearts
@@ -318,10 +336,14 @@ class Astralia(
         complete = false
         endingTick = 0
         capacity = 5
+        heartPieces = 0
         body.gear = 0
         charts = 0
         memories = 0
+        irisFall = 0
+        releaseTicks = -1
         skySeen = 0
+        world.closeSleeping(skySeen)
         skyTime = -1
         newSkyMemory = false
         crossing = 0
@@ -372,6 +394,13 @@ class Astralia(
 
     private fun enter(c: Chunk, reset: Boolean = false) {
         if (here.trial && here.gates != 0 && here !== c) world.trialDoor(here,false)
+        if (c.id == Empyrean.REST && !c.seen) {
+            checkpoint = c.id
+            health = capacity
+            fx = fx or 256
+            tell("THE STILL POINT   HEALTH RESTORED")
+        }
+        if (c.crossing) arrivedFromRight = body.x > c.centerX
         here = c
         c.seen = true
         val lair = if (c.lair >= 0) world.cells[c.lair] else c
@@ -379,7 +408,7 @@ class Astralia(
         if (!reset && next === target) return
         // A direct relocation (e.g. a diagnostic visit) must not strand a
         // sealed room. Ordinary movement is stopped by the arena terrain.
-        if (!reset && inBattle) world.unlock(keys)
+        if (!reset && inBattle) restoreGates()
         inBattle = false
         arrivalTicks = 0
         target = next
@@ -486,8 +515,13 @@ class Astralia(
         grace = maxOf(grace,45)
         val firstVisit = !dest.seen
         enter(dest,true)
+        pickupTicks = 0
+        if (dest.portal) {
+            checkpoint = if (dest.cosmic && world.cells[Empyrean.REST].seen) Empyrean.REST else dest.id
+        }
         val needsMap = dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0 && firstVisit
         tell(when {
+            dest.cosmic -> Empyrean.thought(0)
             !needsMap -> dest.placeName()
             dest.row == Atlas.COURT -> "SEEK THE SIGNAL   ONE LEVEL UP"
             else -> "SEEK THE SIGNAL   ONE LEVEL DOWN"
@@ -563,11 +597,14 @@ class Astralia(
             victim.boss = false
             checkpoint = victim.id
             health = capacity
-            val reward = Atlas.rewards[victim.zone]
-            owned = owned or reward
-            world.unlock(keys)
-            if (reward == 0) {
-                complete = true
+            if (victim.cosmic || victim.zone == 3) {
+                if (victim.cosmic) {
+                    releaseTicks = 0
+                } else {
+                    if (keys == Doors.ALL) world.openEmpyrean()
+                    restoreGates()
+                    irisFall = Finale.IRIS
+                }
                 firing = false
                 aim.release()
                 for (b in shots) b.life = 0
@@ -576,6 +613,9 @@ class Astralia(
                 // Keep the dying eye in place, even in the eastern half.
                 return
             }
+            val reward = Atlas.rewards[victim.zone]
+            owned = owned or reward
+            restoreGates()
             val found = inventory.found(relic = reward)
             if (found.beam >= 0) selected = found.beam
             val hint = when (reward) {
@@ -585,10 +625,12 @@ class Astralia(
                 Relic.BLOOM -> "ROOT MEMORY OPEN   FOES DROP HEARTS"
                 else -> "STILL SEA OPEN   SLOWS ENEMY SHOTS"
             }
-            val label = when {
-                keys == Doors.ALL -> "VIOLET DEEP OPEN"
-                found.beam >= 0 -> "BEAM EQUIPPED"
-                else -> "RELIC ACQUIRED"
+            val label = when (keys.countOneBits()) {
+                1 -> "CRYSTAL 1 OF 5"
+                2 -> "CRYSTAL 2 OF 5"
+                3 -> "CRYSTAL 3 OF 5"
+                4 -> "CRYSTAL 4 OF 5"
+                else -> "5 CRYSTALS   VIOLET DEEP OPEN"
             }
             announce(found.label,hint,label,260)
             guardianBurst.start(victim.zone,fight)
@@ -650,7 +692,7 @@ class Astralia(
                     runOver = true
                     return
                 }
-                if (inBattle || here.trial) world.unlock(keys)
+                if (inBattle || here.trial) restoreGates()
                 spawn()
                 reviveTicks = 24
                 fx = 4
@@ -699,8 +741,7 @@ class Astralia(
             endingTick++
             if (endingTick == Finale.REST+8192) endingTick = Finale.REST
             fx = when (endingTick) {
-                18, 36, 54, 72, 90 -> 64
-                108 -> 32
+                Finale.PAGE, 2*Finale.PAGE, 3*Finale.PAGE -> 256
                 Finale.DAWN -> 256
                 else -> 0
             }
@@ -719,13 +760,33 @@ class Astralia(
             deathStep()
             return
         }
-        if (start) {
+        if (start && irisFall == 0 && releaseTicks < 0) {
             showMoves = false
-            pausePage = if (here.interior) PausePage.INTERIOR else PausePage.SURFACE
+            pausePage = if (here.interior || here.cosmic) PausePage.INTERIOR else PausePage.SURFACE
             inventory.refresh(gear,owned)
             settingsRow = 0
             leaveFocus = false
             confirming = false
+            return
+        }
+        if (irisFall > 0) {
+            if (--irisFall == 0) {
+                enter(here,true)
+                announce("SIXTH CRYSTAL","UP AT THE HALO IN THE LEFT HALF","THE EMPYREAN OPENS",210)
+                fx = 256
+            } else if (irisFall%18 == 0) fx = 64
+            return
+        }
+        if (releaseTicks >= 0) {
+            tick = (tick+1) and 8191
+            if (!input.isPressed(InputButton.B)) {
+                releaseTicks++
+                if (releaseTicks%30 == 0) fx = 256
+                if (releaseTicks == Empyrean.RELEASE) {
+                    complete = true
+                    fx = 32
+                }
+            }
             return
         }
         if (crossing > 0) return doorStep()
@@ -736,7 +797,7 @@ class Astralia(
             if (nearInstrument) {
                 newSkyMemory = !hasSkyMemory(here.zone)
                 if (newSkyMemory) {
-                    skySeen = skySeen or (1 shl here.zone)
+                    awaken(here.zone)
                     health = capacity
                 }
                 skyTime = 0
@@ -822,7 +883,7 @@ class Astralia(
         // Feet can be below a bridge while the head crosses into the next cell.
         val c = world.cell(body.x,body.y)
         if (c !== here) enter(c)
-        if (!inBattle && target.boss) crossThreshold()
+        if (!inBattle && target.boss && (target.cosmic || hasSkyMemory(target.zone))) crossThreshold()
         if (c.shielded) startTrial(c)
         if (world.lightSwitch(c,body)) {
             fx = fx or 256
@@ -838,15 +899,22 @@ class Astralia(
             health = capacity
             announce("HEART SHRINE","HEALTH RESTORED","MAX HEALTH INCREASED")
         }
-        if (c.cache && atShrine && health < capacity) {
+        if (c.heartPiece && atShrine && body.grounded) {
             c.cache = false
-            if (c.trail == Trail.REFUGE) {
-                health = capacity
-                announce("REFUGE","HEALTH RESTORED","SECRET FOUND")
-            } else {
-                health++
-                fx = fx or 4
+            heartPieces++
+            val madeHeart = heartPieces%3 == 0
+            if (madeHeart) capacity++
+            health = capacity
+            val hint = when (heartPieces%3) {
+                1 -> "HEART PIECE   1 OF 3"
+                2 -> "HEART PIECE   2 OF 3"
+                else -> "3 PIECES   MAX HEALTH INCREASED"
             }
+            announce(if (c.trail == Trail.REFUGE) "REFUGE" else "HEART SPIRE",hint,"HEALTH RESTORED")
+        } else if (c.cache && !c.heartPiece && atShrine && health < capacity) {
+            c.cache = false
+            health++
+            fx = fx or 4
         }
         firing = firing && body.burst == 0
         aim.update(input,body,firing)
@@ -890,11 +958,12 @@ class Astralia(
                 !inBattle && fight.launched && target.medium == null) combatSounds.call(target)
         }
         if (c.erupting(tick) || c.trial && fight.trapAge == RISE) combatSounds.erupt()
-        if (fight.laser.remaining == Laser.LIVE || fight.hazard.age == fight.hazard.attack?.windup) fx = fx or 32
+        val attack = fight.hazard.attack
+        if (fight.laser.remaining == Laser.LIVE || attack != null && fight.hazard.age == attack.windup) fx = fx or 32
         for (b in shots) b.advance(this)
-        if (complete) return
+        if (irisFall > 0 || releaseTicks >= 0) return
         if (missileCount > 0) missiles.update(this)
-        if (complete) return
+        if (irisFall > 0 || releaseTicks >= 0) return
         if (!inBattle) counterfire.update(this)
         if (deathTicks > 0) return
         for (i in 0..2) if (c.wisps and (1 shl i) != 0) {
@@ -926,7 +995,7 @@ class Astralia(
                     if (fight.flash == 0) strike(if (gear and Gear.KINETIC != 0) 8 else 5,part)
                 } else if (fight.bodyAttack || !inBattle && medium == null) hurt()
             }
-            if (complete || deathTicks > 0) return
+            if (irisFall > 0 || releaseTicks >= 0 || deathTicks > 0) return
             if (inBattle && (fight.laser.hits(body) || fight.hazard.hits(body))) {
                 hurt(if (target.zone >= 3 && fight.secondPhase) 2 else 1)
                 if (deathTicks > 0) return
@@ -935,6 +1004,12 @@ class Astralia(
                 p.life = 0
                 if (deathTicks > 0) return
             }
+        }
+        if (!inBattle && c.pitHits(body,tick) && body.burst == 0) {
+            hurt()
+            if (deathTicks > 0) return
+            explode(body.x,body.y+12,c.zone)
+            body.reset(c.bankX(arrivedFromRight),c.y+16)
         }
         if (!inBattle && (c.feature && c.hazardHits(body,tick) || c.ventHits(body,tick))) {
             hurt()
@@ -947,7 +1022,7 @@ class Astralia(
     override fun audio(audio: AudioContext) {
         score.play(this,audio)
         for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.cue(sounds[i], levels[i])
-        if (fx and 512 != 0) audio.cue(growls[target.zone],136)
+        if (fx and 512 != 0) audio.cue(growls[if (target.cosmic) 5 else target.zone],136)
         combatSounds.play(audio,fx and 512 != 0 || complete)
         fx = 0
     }

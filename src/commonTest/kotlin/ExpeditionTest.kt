@@ -124,6 +124,7 @@ class ExpeditionTest {
 
     @Test fun theArenaStaysOpenUntilThePlayerClearsTheThreshold() {
         val g = Astralia().apply { begin(1) }
+        g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+8,c.y+16)
         repeat(22) { g.update(fire) }
@@ -160,6 +161,7 @@ class ExpeditionTest {
 
     @Test fun arrivalFreezesInMenusWhileTheClockRunsUntilTheFinale() {
         val g = Astralia().apply { begin(1) }
+        g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         fun visit() {
             g.body.reset(c.x+80,c.y+16)
@@ -182,12 +184,20 @@ class ExpeditionTest {
         assertFalse(g.inBattle)
         visit()
         assertEquals("",g.lessons.text)
+        g.openDeep()
         val lair = g.world.cells[g.world.lairs[3]]
         g.body.reset(lair.x+80,lair.y+16)
         g.update(idle)
         g.awaitArrival()
         for (i in 0..2) g.strike(Hydra.CROWN_HP,i)
         g.strike(g.fight.health,Hydra.CORE)
+        val iris = g.runTicks
+        repeat(Finale.IRIS) { g.update(idle) }
+        assertEquals(iris+Finale.IRIS,g.runTicks)
+        g.visitWitness()
+        g.strike(g.fight.health)
+        repeat(Empyrean.RELEASE) { g.update(idle) }
+        assertTrue(g.complete)
         val ticks = g.runTicks
         repeat(Finale.RECORD+40) { g.update(idle) }
         assertEquals(ticks,g.runTicks)
@@ -199,6 +209,7 @@ class ExpeditionTest {
         g.begin(1)
         assertEquals(0,g.deaths)
         assertEquals(0,g.runTicks)
+        g.awaken(0)
         visit()
         assertEquals(ARRIVAL-1,g.arrivalTicks)
     }

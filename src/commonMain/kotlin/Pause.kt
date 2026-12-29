@@ -1,5 +1,6 @@
 package game.astralia
 
+import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderContext
 
 internal enum class PausePage(val label: String) {
@@ -63,7 +64,8 @@ internal fun Astralia.drawPause(r: RenderContext, page: PausePage) {
         val tab = PausePage.entries[i]
         val x = 69+i*62
         if (tab == page) r.fillRect(x-28,25,56,2,MINT)
-        r.drawText(tab.label,x-tab.label.length*3,14,if (tab == page) MINT else VIOLET,1)
+        val label = if (tab == PausePage.INTERIOR && here.cosmic) "EMPYREAN" else tab.label
+        r.drawText(label,x-label.length*3,14,if (tab == page) MINT else VIOLET,1)
     }
     r.fillRect(18,211,284,1,RULE)
     if (page == PausePage.INVENTORY) {
@@ -95,42 +97,42 @@ private fun RenderContext.cross(x: Int, y: Int) {
     fillRect(x+2,y,1,5,MINT)
 }
 
-// One white skull spans the two halves of a living guardian's hall.
-// Its dark backing keeps the eye sockets distinct on every district color.
-private fun RenderContext.mapSkull(x: Int, y: Int) {
-    val white = 0xffffffff.toInt()
-    fillRect(x-4,y-3,9,7,INK)
-    fillRect(x-2,y-3,5,7,white)
-    fillRect(x-3,y-2,7,4,white)
-    fillRect(x-2,y-1,2,2,INK)
-    fillRect(x+1,y-1,2,2,INK)
-    fillRect(x-1,y+2,1,2,INK)
-    fillRect(x+1,y+2,1,2,INK)
+private val skulls = RenderAssetId.sprite("skulls")
+
+// The west half owns the fight state even when only the east half is mapped.
+private fun RenderContext.mapSkull(x: Int, y: Int, alive: Boolean) {
+    drawSprite(skulls,x-4,y-3,9,7,frame=if (alive) 0 else 1)
 }
 
-private fun RenderContext.gearDot(x: Int, y: Int) {
+private fun RenderContext.itemDot(x: Int, y: Int) {
     // Lotus Dusk is pink too. Give every dot a contrasting background.
     fillRect(x,y,5,4,INK)
     fillRect(x+1,y+1,3,2,PINK)
 }
 
 private fun RenderContext.legend(local: Boolean) {
-    position(21,201)
-    drawText("YOU",31,200,PALE,1)
-    if (local) cross(58,201) else mapSkull(60,203)
-    drawText(if (local) "SIGNAL" else "BOSS",68,200,PALE,1)
-    val open = if (local) 127 else 113
-    val locked = if (local) 187 else 156
-    door(open,201,true)
-    drawText("DOOR",open+10,200,PALE,1)
-    door(locked,201,false)
-    drawText("LOCKED",locked+10,200,PALE,1)
-    if (!local) {
-        cross(211,201)
-        drawText("HEART",221,200,PALE,1)
+    position(18,201)
+    drawText("YOU",28,200,PALE,1)
+    if (local) {
+        cross(58,201)
+        drawText("SIGNAL",68,200,PALE,1)
+    } else {
+        mapSkull(55,203,true)
+        drawText("BOSS",62,200,PALE,1)
+        mapSkull(95,203,false)
+        drawText("BEATEN",102,200,MINT,1)
+        cross(231,201)
+        drawText("HEART",239,200,PALE,1)
     }
-    fillRect(264,201,5,4,PINK)
-    drawText("GEAR",274,200,PALE,1)
+    val open = if (local) 127 else 144
+    val locked = if (local) 187 else 181
+    door(open,201,true)
+    drawText("DOOR",open+8,200,PALE,1)
+    door(locked,201,false)
+    drawText("LOCKED",locked+8,200,PALE,1)
+    val gear = if (local) 264 else 274
+    fillRect(gear,201,5,4,PINK)
+    drawText("ITEM",gear+8,200,PALE,1)
 }
 
 // Keep the player centered. The court, vault and neighboring districts'
@@ -145,7 +147,7 @@ internal fun Astralia.minimap(r: RenderContext, top: Int) {
     for (row in maxOf(0,here.row-2)..y1) {
         for (col in x0..minOf(Atlas.COLS-1,here.col+3)) {
             val c = world.cells[row*Atlas.COLS+col]
-            if (!mapped(c) || here.interior && (c.zone != here.zone || c.vault != here.vault)) continue
+            if (here.cosmic != c.cosmic || !mapped(c) || here.interior && (c.zone != here.zone || c.vault != here.vault)) continue
             val x = left+1+(col-here.col+3)*9
             val y = top+3+(here.row-row+2)*7
             val color = if (c.seen) Atlas.colors[c.zone] else dim[c.zone]
@@ -160,7 +162,7 @@ internal fun Astralia.minimap(r: RenderContext, top: Int) {
                 continue
             }
             val mark = when {
-                c.item != 0 -> PINK
+                c.prize -> PINK
                 c.chart || c.shard || c.shrine || c.instrument && !hasSkyMemory(c.zone) -> MINT
                 else -> continue
             }
@@ -168,13 +170,19 @@ internal fun Astralia.minimap(r: RenderContext, top: Int) {
             r.fillRect(x+2,y+1,3,3,mark)
         }
     }
-    if (!here.interior) for (id in world.lairs) {
+    if (!here.interior) for (i in 0 until (if (here.cosmic) 1 else Atlas.ZONES)) {
+        val id = if (here.cosmic) Empyrean.HALL else world.lairs[i]
         val c = world.cells[id]
         val dx = c.col-here.col
         val dy = here.row-c.row
-        if (!c.boss || dx !in -4..3 || dy !in -2..2 || !mapped(c) && !mapped(world.cells[id+1])) continue
+        if (dx !in -4..3 || dy !in -2..2 || !mapped(c) && !mapped(world.cells[id+1])) continue
         // Keep the skull inside the frame if only one half is on screen.
-        r.mapSkull((left+35+dx*9).coerceIn(left+4,left+58),top+19+dy*7)
+        val center = when (here.id) {
+            id -> left+40
+            id+1 -> left+22
+            else -> left+35+dx*9
+        }
+        r.mapSkull(center.coerceIn(left+4,left+58),top+19+dy*7,c.boss)
     }
     // Give the first uncharted room a compass. Only show ordinary,
     // open passages. A hidden tunnel never gets a pointer.
@@ -207,11 +215,13 @@ private fun Astralia.upLink(c: Chunk) = c.exits and Way.N != 0 && mapped(world.c
 // before sacrificing a single link, seal, marker or label to the N64 cap.
 private fun Astralia.surfaceTerrain(r: RenderContext) {
     mapSplits.fill(0)
-    var cost = r.commandCount+32 // legend, position, labels and Echo arrow
+    // Legend, player, headings, Echo and the timer take up to 41 commands.
+    // Leave space for the crystal row, gate and one court beacon as well.
+    var cost = r.commandCount+66
     for (c in world.cells) {
-        if (c.interior) break
+        if (c.row >= Atlas.SURFACE) break
         if (!mapped(c)) {
-            if (c.item != 0 && charts and (1 shl c.zone) != 0) cost += 2
+            if (c.prize && charts and (1 shl c.zone) != 0) cost += 2
             continue
         }
         val previous = when {
@@ -225,18 +235,21 @@ private fun Astralia.surfaceTerrain(r: RenderContext) {
             cost++
             mapSplits[c.zone]++
         }
-        if (c.door >= 0 || c.item != 0) cost += 2
+        if (c.door >= 0 || c.prize) cost += 2
         if (c.shrine) cost += 3
         if (c.seen && c.cracks and Way.E != 0) cost++
         cost += (c.seals and c.exits.inv()).countOneBits()
     }
-    for (id in world.lairs) if (world.cells[id].boss && (mapped(world.cells[id]) ||
-        mapped(world.cells[id+1]))) cost += 7
+    for (id in world.lairs) {
+        val hall = world.cells[id]
+        if (hasSkyMemory(hall.zone) || mapped(hall) || mapped(world.cells[id+1])) cost += 2
+    }
     var detail = -1
+    val focus = if (here.cosmic) 3 else here.zone
     while (cost > 512) {
-        var z = here.zone
-        for (i in mapSplits.indices) if (i != here.zone && mapSplits[i] > 0 &&
-            (z == here.zone || mapSplits[i] > mapSplits[z])) z = i
+        var z = focus
+        for (i in mapSplits.indices) if (i != focus && mapSplits[i] > 0 &&
+            (z == focus || mapSplits[i] > mapSplits[z])) z = i
         if (mapSplits[z] == 0) break
         cost -= mapSplits[z]
         mapSplits[z] = 0
@@ -244,7 +257,7 @@ private fun Astralia.surfaceTerrain(r: RenderContext) {
     }
     var through = -1
     for (c in world.cells) {
-        if (c.interior) break
+        if (c.row >= Atlas.SURFACE) break
         if (c.id <= through || !mapped(c)) continue
         val shade = detail and (1 shl c.zone) != 0
         val color = if (shade && c.seen) Atlas.colors[c.zone] else dim[c.zone]
@@ -289,15 +302,16 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
     val known = charts and (1 shl z) != 0
     r.drawText("SEED",229,33,VIOLET,1)
     r.hexSeed(seed,260,33,PALE)
+    if (local && here.cosmic) return skyChart(r)
     // No silhouette, links or loot for unseen rooms before finding a map.
     var rooms = 0
     if (!local) surfaceTerrain(r)
     for (c in world.cells) {
-        if (c.interior != local || local && c.zone != z) continue
+        if (c.cosmic || c.interior != local || local && c.zone != z) continue
         if (!mapped(c)) {
             // A chart exposes the prize, but leaves its secret route to find.
-            if (!local && c.item != 0 && charts and (1 shl c.zone) != 0)
-                r.gearDot(25+c.col*6,46+(Atlas.SURFACE-1-c.row)*5)
+            if (!local && c.prize && charts and (1 shl c.zone) != 0)
+                r.itemDot(25+c.col*6,46+(Atlas.SURFACE-1-c.row)*5)
             continue
         }
         rooms++
@@ -328,8 +342,8 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
                 r.fillRect(u-1,v-2,7,8,INK)
                 r.cross(u,v)
             }
-            c.item != 0 && !local -> r.gearDot(u,v)
-            c.item != 0 -> {
+            c.prize && !local -> r.itemDot(u,v)
+            c.prize -> {
                 r.fillRect(u-2,v-2,9,8,INK)
                 r.fillRect(u,v,5,4,PINK)
             }
@@ -351,14 +365,25 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
     if (!local) {
         for (id in world.lairs) {
             val c = world.cells[id]
-            if (c.boss && (mapped(c) || mapped(world.cells[id+1])))
-                r.mapSkull(30+c.col*6,48+(Atlas.SURFACE-1-c.row)*5)
+            if (!hasSkyMemory(c.zone) && !mapped(c) && !mapped(world.cells[id+1])) continue
+            val x = 30+c.col*6
+            val y = 48+(Atlas.SURFACE-1-c.row)*5
+            if (here.lair == id) {
+                // Frame the skull and underline the occupied half of the hall.
+                r.fillRect(x-5,y-4,11,9,PALE)
+                r.fillRect(x-4,y-3,9,7,INK)
+                r.fillRect(if (here === c) x-4 else x+1,y+5,4,1,PALE)
+            }
+            r.mapSkull(x,y,c.boss)
+            if (c.boss && hasSkyMemory(c.zone)) r.drawTriangle(x-3,y-8,x+3,y-8,x,y-4,GOLD)
         }
-        if (!here.interior) r.position(25+here.col*6,46+(Atlas.SURFACE-1-here.row)*5)
+        surfaceQuest(r)
+        if (!here.cosmic && !here.interior && here.lair < 0) r.position(25+here.col*6,46+(Atlas.SURFACE-1-here.row)*5)
     }
-    val name = here.placeName()
+    val name = if (here.id == world.deepGate) "HELL GATE" else here.placeName()
     r.drawText(name,19,33,Atlas.colors[z],1)
     val context = when {
+        here.cosmic -> "YOU ARE ABOVE"
         local != here.interior -> if (local) "YOU ARE OUTSIDE" else "YOU ARE INSIDE"
         name != Atlas.names[z] -> Atlas.names[z]
         else -> ""
@@ -380,6 +405,7 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
                 r.center("VAULT",93,VIOLET)
             val status = when {
                 memories and (1 shl z) != 0 -> "MEMORY RECOVERED"
+                !hasSkyMemory(z) -> wakeHint(z)
                 !known -> "FIND THE MAP SIGNAL"
                 Doors.open(Doors.inner[z],keys) -> "VAULT OPEN"
                 else -> Doors.requirement(Doors.inner[z],keys)
@@ -391,12 +417,95 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
             r.center("FIND A MAP SIGNAL IN EACH DISTRICT.",109,VIOLET)
         }
     }
-    if (!local && seekingEcho) {
+    if (!local && seekingEcho && keys != Doors.ALL) {
         val shaft = world.cells[world.junction]
         val x = 27+shaft.col*6
         val y = 46+(Atlas.SURFACE-1-shaft.row)*5
         r.drawTriangle(x-4,y-4,x,y-10,x+4,y-4,MINT)
-        r.center("ECHO ABOVE THE JUNCTION",187,MINT)
+        if (!world.cells[world.lairs[z]].boss)
+            r.drawText("ECHO ABOVE THE JUNCTION",158,187,MINT,1)
     }
     if (rooms > 0) r.legend(local)
+}
+
+// Sky memories disclose a single skull, not the rooms leading to it.
+// Once you have seen a sleeping shutter, a gold arrow marks its court.
+private fun Astralia.surfaceQuest(r: RenderContext) {
+    val z = here.zone
+    val wins = keys
+    val gate = world.cells[world.deepGate]
+    if (mapped(gate) || wins != 0) {
+        val x = 27+gate.col*6
+        val y = 48+(Atlas.SURFACE-1-gate.row)*5
+        r.fillRect(x-4,y-4,9,9,INK)
+        r.crystal(x,y,3,wins == Doors.ALL,4)
+    }
+    r.drawText("CRYSTALS",19,187,VIOLET,1)
+    if (world.ascended) {
+        r.healthNumber(6,79,187,PALE)
+        r.drawText("/6",79,187,PALE,1)
+        for (i in 0..5) r.crystal(100+i*11,190,if (i == 5) 3 else crystalZone(i),true,4)
+        val iris = world.cells[world.lairs[3]]
+        val x = 30+iris.col*6
+        val y = 48+(Atlas.SURFACE-1-iris.row)*5
+        r.drawTriangle(x-3,y-5,x+3,y-5,x,y-10,GOLD)
+        r.drawText("EMPYREAN ABOVE IRIS",167,187,MINT,1)
+        return
+    }
+    r.healthNumber(wins.countOneBits(),79,187,PALE)
+    r.drawText("/5",79,187,PALE,1)
+    for (i in 0..4) {
+        val district = crystalZone(i)
+        val filled = wins and Doors.inner[district] != 0
+        if (filled) r.crystal(100+i*11,190,district,true,4)
+        else r.fillRect(98+i*11,189,5,3,RULE)
+    }
+    val lair = world.cells[world.lairs[z]]
+    val middle = 158
+    when {
+        wins == Doors.ALL && z != 3 -> r.drawText("HELL GATE   VIOLET DEEP",middle,187,MINT,1)
+        !lair.boss -> if (!seekingEcho) r.drawText("CRYSTAL CLAIMED",middle,187,MINT,1)
+        hasSkyMemory(z) -> {
+            r.drawText("AWAKE",middle,187,GOLD,1)
+            r.drawText(Atlas.guardians[z],middle+38,187,PALE,1)
+        }
+        else -> {
+            val court = world.cells[world.entrances[z]]
+            if (mapped(court) || world.sawApproach(z)) {
+                val x = 27+court.col*6
+                val y = 48+(Atlas.SURFACE-1-court.row)*5
+                r.drawTriangle(x-4,y-9,x+4,y-9,x,y-4,GOLD)
+                if (!mapped(court)) r.door(x-2,y-2,true)
+            }
+            r.drawText("FIND",middle,187,GOLD,1)
+            r.drawText(Doors.courts[z],middle+32,187,PALE,1)
+        }
+    }
+}
+
+// The three traversals share columns. Draw only the two actual wells.
+private fun Astralia.skyChart(r: RenderContext) {
+    r.drawText(here.placeName(),19,33,PALE,1)
+    for (i in 0 until Empyrean.ROOMS) {
+        val c = world.cells[Empyrean.cell(i)]
+        val x = 64+(c.col-world.cells[Empyrean.ENTRY].col)*48
+        val y = 134-(c.row-Atlas.SURFACE)*34
+        val tint = if (c.seen) MINT else VIOLET
+        if (c.exits and Way.E != 0) r.fillRect(x+17,y-1,14,3,tint)
+        if (c.exits and Way.N != 0) r.fillRect(x-2,y-26,4,19,tint)
+        if (c === here) r.fillRect(x-20,y-11,40,22,PALE)
+        r.fillRect(x-18,y-9,36,18,INK)
+        r.fillRect(x-17,y-8,34,16,if (c.seen) dim[c.zone] else RULE)
+        when {
+            c.portal -> r.door(x-11,y-2,true)
+            c.boss -> r.mapSkull(x-9,y,true)
+            c.id == Empyrean.REST -> r.star(x-9,y,5,GOLD)
+        }
+        if (c === here) r.position(x+5,y-2)
+    }
+    r.drawText("UP   RETURN TO IRIS",21,149,GOLD,1)
+    r.drawText("STILL POINT",127,48,GOLD,1)
+    r.drawText("THE WITNESS",206,48,PINK,1)
+    for (i in 0..5) r.crystal(115+i*18,175,i,true,6)
+    r.center(Empyrean.thought(here.room),193,PALE)
 }

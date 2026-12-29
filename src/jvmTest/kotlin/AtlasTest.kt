@@ -232,6 +232,32 @@ class AtlasTest {
         val steps = intArrayOf(-1, 1, -Atlas.COLS, Atlas.COLS)
         val queue = IntArray(atlas.cells.size)
         val seen = BooleanArray(queue.size)
+        // Stop at sleeping halls and do not use vaults or slide shortcuts.
+        // On the last leg start at the gate and stay inside Violet Deep.
+        fun traceApproaches(start: Int, deep: Boolean) {
+            queue[0] = start
+            seen.fill(false)
+            seen[start] = true
+            var read = 0
+            var tail = 1
+            while (read < tail) {
+                val c = atlas.cells[queue[read++]]
+                if (!deep) check(c.zone != 3)
+                if (c.lair >= 0 || c.slideGate) continue
+                if (c.id == atlas.entrances[c.zone] && (!deep || c.zone == 3)) {
+                    check(Doors.open(c.lock,if (deep) Doors.ALL else 0))
+                    seen[c.door] = true
+                    queue[tail++] = c.door
+                }
+                for (k in steps.indices) if (c.exits and (1 shl k) != 0) {
+                    val id = c.id+steps[k]
+                    if (!seen[id] && (!deep || atlas.cells[id].zone == 3)) {
+                        seen[id] = true
+                        queue[tail++] = id
+                    }
+                }
+            }
+        }
         val patrols = IntArray(Atlas.ZONES)
         val runner = Runner(atlas).apply { gear = Gear.BOOSTER or Gear.BREAKER }
         val origins = BooleanArray(Atlas.SURFACE*Atlas.COLS)
@@ -399,7 +425,6 @@ class AtlasTest {
                 val top = atlas.cells.single { it.zone == z && it.instrument }
                 check(top.row == Atlas.COURT+3 && top.links == Way.S && top.door < 0)
                 check(!top.enemy && !top.guarded && top.wisps == 0 && top.item == 0)
-                check(atlas.skyMemories.count { it == z } == 1)
                 check(atlas.cells.count { it.zone == z && it.door >= 0 } == 6)
             }
             // Both halves of the Observatory gateway are open with no gear.
@@ -422,31 +447,36 @@ class AtlasTest {
             }
             // A live arena cannot be used as a through route. Each of the
             // five guardians must be a possible first fight with no gear.
-            queue[0] = atlas.start
-            seen.fill(false)
-            seen[atlas.start] = true
-            var read = 0
-            var tail = 1
-            while (read < tail) {
-                val c = atlas.cells[queue[read++]]
-                check(c.zone != 3)
-                if (c.lair >= 0 || c.underpass && c.variant == 4) continue
-                for (k in steps.indices) if (c.exits and (1 shl k) != 0) {
-                    val id = c.id+steps[k]
-                    if (!seen[id]) {
-                        seen[id] = true
-                        queue[tail++] = id
-                    }
-                }
-            }
+            traceApproaches(atlas.start,deep=false)
             for (z in atlas.lairs.indices) {
                 val id = atlas.lairs[z]
                 check((seen[id] || seen[id+1]) == (z != 3)) { "First fight $z in seed $seed" }
             }
             check(seen[porch.id])
+            // No first fight may depend on another one. A sealed floor
+            // hatch, secret vent or dormant hall cannot be used en route.
+            for (z in atlas.entrances.indices) if (z != 3)
+                check(seen[atlas.entrances[z]]) { "Court $z blocked on seed $seed" }
+            for (c in atlas.cells) if (c.instrument)
+                check(seen[c.id] == (c.zone != 3)) { "Instrument ${c.zone} in seed $seed" }
+            var seams = 0
+            for (c in atlas.cells) if (c.zone == 3 && !c.interior) {
+                for (k in steps.indices) if (c.links and (1 shl k) != 0) {
+                    val neighbor = atlas.cells[c.id+steps[k]]
+                    if (neighbor.zone != 3) {
+                        check(neighbor.id == atlas.deepGate)
+                        if (k >= 2) check(!neighbor.enemy && neighbor.wisps == 0 && !neighbor.slideGate)
+                        seams++
+                    }
+                }
+            }
+            check(seams == 1)
             for (c in atlas.cells) if (!c.interior && (c.item == Gear.BOOSTER ||
                 c.item == Gear.SLIDE || c.item == Gear.JETS)) check(seen[c.id])
             val size = atlas.cells.count { it.zone >= 0 }
+            val extra = atlas.cells.count { it.course }
+            check(extra in Atlas.ZONES*3..Atlas.ZONES*5 && size-extra <= 690)
+            check(atlas.cells.count { it.heartPiece } == 2*Atlas.ZONES)
             small = minOf(small, size)
             large = maxOf(large, size)
             var broken = false
@@ -465,6 +495,11 @@ class AtlasTest {
                 }
                 if (route == 15) broken = true
                 atlas.unlock(keys)
+                if (keys == Doors.ALL) {
+                    traceApproaches(atlas.deepGate,deep=true)
+                    val orrery = atlas.cells.single { it.zone == 3 && it.instrument }
+                    check(seen[orrery.id]) { "Orrery behind Iris in seed $seed" }
+                }
                 var n = 1
                 var j = 0
                 queue[0] = atlas.start
@@ -524,6 +559,6 @@ class AtlasTest {
         }
         assertTrue(origins.count { it } >= 50)
         assertTrue(openings.size >= 4)
-        assertTrue(small >= 300 && large <= 690 && large > small)
+        assertTrue(small >= 300 && large <= 690+Atlas.ZONES*5 && large > small)
     }
 }

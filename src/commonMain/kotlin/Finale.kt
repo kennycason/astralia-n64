@@ -3,7 +3,9 @@ package game.astralia
 import com.kengine.render.RenderContext
 
 internal object Finale {
-    const val RECORD = 150
+    const val IRIS = 150
+    const val PAGE = 270
+    const val RECORD = PAGE*5
     const val DAWN = RECORD+270
     const val REST = DAWN+480
 }
@@ -96,7 +98,7 @@ internal class GuardianBurst {
 
 // Break the shell at six points, then send the last pulse up the shaft.
 internal fun Astralia.shatter(r: RenderContext) {
-    val t = endingTick
+    val t = Finale.IRIS-irisFall
     val x = fight.x-cameraX+160
     val y = 120+cameraY-fight.y
     if (t < 108) {
@@ -194,18 +196,95 @@ internal fun Astralia.horizon(r: RenderContext) {
     }
     when {
         t >= 480 -> {
-            r.center("THE EYE OPENS",16,PALE,2)
-            r.center(if (linked) "TWO MINDS   ONE HORIZON" else "SIX GUARDIANS AT REST",39,MINT)
+            r.center("HOME",16,PALE,2)
+            r.center(if (linked) "I PUT TWO CUPS ON THE TABLE." else "THE KETTLE BEGINS TO SING.",39,MINT)
             r.center("START   RETURN TO TITLE",220,GOLD)
         }
         t >= 274 -> {
-            r.center(if (linked) "ASTRA" else "THE SIGNAL",21,MINT)
-            r.center(if (linked) "HOW FAR DOES THE BLUE GO?" else "A LIGHT ANSWERS FROM BELOW",37,PALE)
+            r.center(if (linked) "ASTRA" else "THE PILGRIM",21,MINT)
+            r.center(if (linked) "SHALL WE GO HOME FOR TEA?" else "I WANT TO GO HOME AND MAKE TEA.",37,PALE)
         }
-        t >= 78 -> r.center("THE MACHINE FALLS SILENT",30,PALE)
+        t >= 78 -> r.center("THE LIGHT ON THE WATER IS ENOUGH.",30,PALE)
     }
     if (t < 32) {
         r.fillRect(0,0,160-t*5,240,PALE)
         r.fillRect(160+t*5,0,160-t*5,240,PALE)
     }
+}
+
+// The final volley has gone. Each half second spent with an open hand
+// returns a crystal to the eye. Squeezing again only holds the moment.
+internal fun Astralia.transcendence(r: RenderContext) {
+    r.clear(INK)
+    val t = endingTick
+    val page = if (complete) t/Finale.PAGE else -1
+    val age = t%Finale.PAGE
+    val time = if (complete) t else tick
+    val radius = when (page) {
+        -1 -> 58-releaseTicks/4
+        0 -> minOf(53,age/3)
+        1 -> 53
+        2 -> 53-minOf(53,age/3)
+        3 -> minOf(76,age/2)
+        else -> 76-minOf(66,age/4)
+    }
+    val cy = 93
+    // One point becomes two interlocking circles. Each star in the last
+    // circle has another, smaller sky of its own.
+    if (radius > 0) {
+        val split = if (page == 0 || page == 1) radius/2 else 0
+        for (i in 0..31) {
+            val a = (i+time/8) and 31
+            val d = radius*(2+i%4)/2
+            val x = 160+wave[a]*d/190
+            val y = cy+wave[(a+8) and 31]*d/310
+            val hue = Atlas.colors[i%6]
+            if (page == 3 && i%4 == 0) {
+                r.nimbus(x,y,radius/6,hue)
+                r.star(x,y,4,PALE)
+            } else r.fillRect(x,y,2,2,hue)
+        }
+        r.nimbus(160-split,cy,radius,MINT)
+        if (split > 0) r.nimbus(160+split,cy,radius,GOLD)
+    }
+    if (page < 0) {
+        for (i in releaseTicks/30..5) {
+            val d = if (i == releaseTicks/30) radius*(30-releaseTicks%30)/30 else radius
+            val a = tick+i*48
+            val x = 160+fight.drift(a,9)*d/256
+            val y = cy+fight.drift(a+72,9)*d/256
+            r.crystal(x,y,i,true,8)
+        }
+        r.center("LET GO",176,GOLD,2)
+        r.center(if (keyboardHints) "RELEASE K OR B" else "RELEASE B",206,MINT)
+    } else {
+        when (page) {
+            0 -> {
+                r.center("NOTHING AND EVERYTHING",177,GOLD,2)
+                r.center("EACH GIVES THE OTHER ITS SHAPE.",201,PALE)
+                r.center("NEITHER HAD TO COME FIRST.",214,PALE)
+            }
+            1 -> {
+                r.center("IN EVERY DIRECTION",177,MINT,2)
+                r.center("ALL THE SKIES THAT COULD HAVE BEEN.",201,PALE)
+                r.center("MY MIND DRAWS THIS ONE FROM INFINITY.",214,PALE)
+            }
+            2 -> {
+                r.center("I DIE",177,GOLD,2)
+                r.center("THIS BREATH REALLY IS MY LAST.",201,PALE)
+                r.center("THE WORLD GOES ON WITHOUT ME.",214,PALE)
+            }
+            3 -> {
+                r.center("I BREATHE IN",177,MINT,2)
+                r.center("NO TIME HAS PASSED BEHIND MY EYES.",201,PALE)
+                r.center("EVERY OPEN EYE IS MINE.",214,PALE)
+            }
+            else -> {
+                r.center("I LET GO",177,GOLD,2)
+                r.center("EVEN OF THE QUESTION.",201,PALE)
+                r.center("FOR A MOMENT I KNOW WHAT GOD SEES.",214,PALE)
+            }
+        }
+    }
+    if (page != 2 || radius > 0) r.star(160,cy,3+radius/6,PALE)
 }

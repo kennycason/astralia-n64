@@ -39,6 +39,7 @@ class LabyrinthTest {
 
     @Test fun warpPreservesProgressAndRestoresTheArenaExits() {
         val g = Astralia().apply { begin(1,hardMode=true) }
+        g.awaken(0)
         val arena = g.world.cells[g.world.lairs[0]]
         g.body.reset(arena.x+125,arena.y+16)
         g.update(idle)
@@ -67,6 +68,7 @@ class LabyrinthTest {
         val g = Astralia().apply { begin(0x1af142) }
         g.owned = 31
         g.world.unlock(Doors.ALL)
+        g.awaken(3)
         val west = g.world.cells[g.world.lairs[3]]
         g.body.reset(west.x-28,west.y+16)
         g.update(idle)

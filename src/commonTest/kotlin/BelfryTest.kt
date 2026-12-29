@@ -207,6 +207,7 @@ class BelfryTest {
                 g.begin(0x1af142,hard)
                 g.owned = 31
                 g.world.unlock(Doors.ALL)
+                g.awaken(z)
                 val c = g.world.cells[g.world.lairs[z]]
                 g.body.reset(c.centerX,c.y+16)
                 g.update(idle)

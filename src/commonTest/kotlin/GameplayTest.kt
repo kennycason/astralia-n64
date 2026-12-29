@@ -351,6 +351,7 @@ class GameplayTest {
         assertFalse(AudioAssetId.sound("thud") in g.sounds())
         g.strike(g.fight.health)
         assertTrue(AudioAssetId.sound("crumble") in g.sounds())
+        g.awaken(3)
         val boss = g.world.cells[g.world.lairs[3]]
         g.body.reset(boss.x+80,boss.y+16)
         g.update(idle)

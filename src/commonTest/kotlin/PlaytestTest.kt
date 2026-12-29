@@ -11,6 +11,7 @@ class PlaytestTest {
     private val idle = pad()
 
     private fun Astralia.enterArena(zone: Int, east: Boolean = false) {
+        awaken(zone)
         val room = world.cells[world.lairs[zone]]
         body.reset(room.x+if (east) 480 else 80,room.y+16)
         update(idle)

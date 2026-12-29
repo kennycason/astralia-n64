@@ -238,7 +238,7 @@ internal class GuardianHazard {
                 r.fillRect(a,bottom-5,b-a,5,color)
                 r.fillRect(a,bottom-2,b-a,2,PALE)
             }
-            for (x in a+8 until b-7 step 18) {
+            for (x in a+8..b-8 step 18) {
                 if (live) {
                     val y = bottom-5
                     r.drawTriangle(x-7,floor-208,x+7,floor-208,x,y,tint)

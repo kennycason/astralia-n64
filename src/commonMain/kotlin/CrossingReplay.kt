@@ -27,7 +27,7 @@ class CrossingReplay : PortableGame {
         game.world.cells[game.world.lairs[0]].boss = false
         game.owned = Relic.PLUME
         game.body.gear = Gear.BOOSTER or Gear.SLIDE or Gear.JETS
-        game.world.unlock(game.keys)
+        game.restoreGates()
     }
 
     override fun update(input: InputState) {

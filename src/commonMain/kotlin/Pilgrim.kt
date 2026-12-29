@@ -65,7 +65,7 @@ internal class Pilgrim {
             slide -> -5
             low -> 3
             roll -> 2
-            run -> if (body?.boosted == true) 7 else 5
+            run -> if (body != null && body.boosted) 7 else 5
             walk -> 2
             pose == Art.BRAKE -> -5
             pose == Art.LAND -> 4

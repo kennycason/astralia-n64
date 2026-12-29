@@ -12,11 +12,13 @@ class RebirthTest {
 
     @Test fun lethalHitHoldsTheSceneThenReturnsToTheLatestCheckpoint() {
         val g = Astralia().apply { begin(1) }
+        g.awaken(0)
         val home = g.world.cells[g.world.lairs[0]]
         g.body.reset(home.x+80,home.y+16)
         g.update(idle)
         g.awaitArrival()
         g.strike(g.fight.health)
+        g.awaken(1)
         val c = g.world.cells[g.world.lairs[1]]
         g.body.reset(c.x+398,c.y+16)
         g.cameraX = c.x+411

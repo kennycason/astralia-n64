@@ -24,7 +24,9 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
     FORK("CLIMB TO THE OBSERVATORY AND TOWER"),
     WINGS("JET WINGS   ONE FLOOR UP"),
     SLIDE("SLIDE   ONE FLOOR UP"),
-    CRYSTAL("JUMP FOR THE SPEED BOOSTER")
+    CRYSTAL("JUMP FOR THE SPEED BOOSTER"),
+    CRUMBLE("GOLD LEDGES CRUMBLE   KEEP MOVING"),
+    CHARGE("RUN WITH Z   TAP DOWN   THEN UP + R","RUN WITH SHIFT   TAP DOWN   THEN UP + E")
 }
 
 // Remember lessons across deaths. Time and consume them in update only,
@@ -48,12 +50,16 @@ internal class Lessons {
         val next = when {
             g.inBattle || g.pickupTicks > 0 || g.timer > 0 || g.nearDoor -> null
             g.target.boss -> null
-            c.switchX != 0 || c.links != c.exits || c.underpass && !g.body.hasSlide -> null
+            c.switchX != 0 || c.links != c.exits || c.slideGate && !g.body.hasSlide -> null
             g.body.bank > 0 -> Lesson.BURST
             c.wingGate > 0 && c.exits and Way.N != 0 -> if (c.wingGate == 1) Lesson.DOUBLE else Lesson.TRIPLE
             c.item == Gear.BOOSTER -> Lesson.CRYSTAL
             g.body.boosted -> Lesson.SPEED
-            c.kind == Place.CHIMNEY -> Lesson.WALL
+            c.kind == Place.CHIMNEY || c.kind == Place.NEEDLE -> Lesson.WALL
+            c.kind == Place.RUNWAY -> if (g.body.hasBooster) Lesson.CHARGE else Lesson.TRIPLE
+            c.kind == Place.ASCENT -> Lesson.DOUBLE
+            c.kind == Place.CRUMBLE -> Lesson.CRUMBLE
+            c.crossing -> Lesson.OVERLOOK
             c.id == g.world.ascent && g.world.start == g.world.coast -> Lesson.TURN
             c.id == g.world.ascent+Atlas.COLS && g.world.start == g.world.coast && !g.body.hasBooster -> Lesson.RELAY
             c.id == g.world.junction-Atlas.COLS -> Lesson.FORK

@@ -11,6 +11,15 @@ private fun Chunk.side(u: Int, w: Int) = if (reversed) 320-u-w else u
 private fun Chunk.balcony(u: Int, v: Int) = shelf(side(u,96),v)
 private fun Chunk.terrace(u: Int, v: Int) = step(side(u,128),v)
 
+// The first landing reaches over the starting deck. On the next two
+// jumps, steer across the gap and back. Wings or a wall kick can skip it.
+internal fun Chunk.switchback() {
+    val rise = 72+variant%3*8
+    val side = 48+variant/3*4
+    balcony(side,rise)
+    balcony(224-side,160)
+}
+
 // Leave a standing jump through the center of every riser. Side balconies
 // offer alternate takeoffs and catches when dropping through several stories.
 // The final two ledges are the two ordinary jumps before the next room.

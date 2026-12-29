@@ -5,6 +5,7 @@ import struct
 import sys
 import wave
 import resonance
+import drift
 from pathlib import Path
 
 assets = Path(__file__).resolve().parents[1] / "assets"
@@ -257,33 +258,4 @@ cue("bank",[(98,294,310)])
 cue("launch",[(262,45,360)])
 cue("hurt",[(114,44,185)])
 
-# Sixteen seconds at 90 BPM. All voices decay within a beat or wrap at integral
-# cycles. Delay taps wrap around the track, keeping the loop free of hard cuts.
-rate = 22050
-length = 16 * rate
-beat = length // 24
-bass = (55, 49, 44, 49)
-line = (220, 330, 392, 247, 196, 294, 370, 330, 175, 262, 330, 392, 196, 294, 220, 247)
-signal = []
-def tone(f, t):
-    return math.sin(math.tau*f*t)
-for i in range(length):
-    t = i / rate
-    u = (i % beat) / rate
-    section = i // (beat*6)
-    root = bass[section]
-    slow = (i % (beat*6)) / (beat*6)
-    chord = (tone(root,t) + .55*tone(root*2+1,t) + .39*tone(3*root,t)) * math.sin(math.pi*slow)**2
-    n = i // (beat*3//2)
-    v = (i % (beat*3//2)) / rate
-    pluck = (tone(line[n],v)+.26*tone(line[n]*1.5,v))*min(1,v*60)*math.exp(-5*v)*(1-v)
-    kick = math.sin(math.tau*(47*u+1.8*(1-math.exp(-31*u))))*math.exp(-12*u)
-    pad = tone(110,t+.002*tone(.125,t)) + .6*tone(165,t+.003*tone(.25,t))
-    signal.append(.24*chord+.16*pluck+.09*pad+.25*kick)
-with wave.open(str(assets/"drift.wav"),"wb") as out:
-    out.setparams((1,2,rate,0,"NONE","not compressed"))
-    samples = bytearray()
-    for i,s in enumerate(signal):
-        s += .26*signal[i-beat*3//4]+.15*signal[i-beat*3//2]
-        samples.extend(struct.pack("<h",max(-32767,min(32767,round(s*24600)))))
-    out.writeframes(samples)
+drift.build()

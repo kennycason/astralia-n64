@@ -25,6 +25,7 @@ kengineN64 {
     })
     realTimeClock.set(!garden && !replay && !crossings)
     updateHz.set(60)
+    cpuAudioMixer.set(!garden)
     showPerformanceOverlay.set(replay || stats || crossings)
     val art = if (garden) "garden" else "astralia"
     worldMeshHeader.set(layout.buildDirectory.file("generated/n64/$art/kengine_n64_world_mesh.h"))
@@ -55,6 +56,12 @@ kengineN64 {
             tileWidth.set(56)
             tileHeight.set(56)
             columns.set(3)
+        }
+        spriteSheet("skulls") {
+            source.set(project.file("assets/skulls.png"))
+            tileWidth.set(9)
+            tileHeight.set(7)
+            columns.set(2)
         }
         spriteSheet("petals") {
             source.set(layout.buildDirectory.file("generated/n64/astralia/petals.png"))

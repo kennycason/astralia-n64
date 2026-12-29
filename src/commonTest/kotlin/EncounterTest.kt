@@ -24,6 +24,7 @@ class EncounterTest {
         val pad = InputState()
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
+            g.awaken(0)
             val arena = g.world.cells[g.world.lairs[0]]
             pad.reset()
             pad.set(InputButton.RIGHT)
@@ -64,6 +65,7 @@ class EncounterTest {
         val pad = InputState()
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
+            g.awaken(0)
             var t = 0
             while (!g.inBattle && t < 3400) {
                 pad.reset()
@@ -103,6 +105,7 @@ class EncounterTest {
 
     @Test fun ordinaryBossMovementCannotHurtThePlayerOnContact() {
         val g = Astralia().apply { begin(1) }
+        g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
@@ -160,6 +163,7 @@ class EncounterTest {
 
     @Test fun theLanternShowsNameAndProportionalMeterWithoutNumbers() {
         val g = Astralia().apply { begin(1) }
+        g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
         g.update(idle)
@@ -244,6 +248,7 @@ class EncounterTest {
 
     @Test fun shotsCannotLeaveThroughTheSealedArenaEntrance() {
         val g = Astralia().apply { begin(1) }
+        g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         val west = g.world.cells[c.id-1]
         assertTrue(c.exits and Way.W != 0)
@@ -263,6 +268,7 @@ class EncounterTest {
 
     @Test fun geyserWarningsAllowMovementBeforeTheDamageWindow() {
         val g = Astralia().apply { begin(1) }
+        g.awaken(1)
         val c = g.world.cells[g.world.lairs[1]]
         g.body.reset(c.x+160,c.y+16)
         g.update(idle)
@@ -329,6 +335,7 @@ class EncounterTest {
     @Test fun anOrdinaryJumpClearsTheLanternBeam() {
         for (jump in listOf(false,true)) {
             val g = Astralia().apply { begin(1) }
+            g.awaken(0)
             val c = g.world.cells[g.world.lairs[0]]
             g.body.reset(c.x+80,c.y+16)
             // Isolate the low beam from the opening aimed shot.
@@ -351,6 +358,7 @@ class EncounterTest {
         val colors = mutableSetOf<Int>()
         for (z in listOf(0,1,2,4,5)) {
             g.begin(1)
+            g.awaken(z)
             val c = g.world.cells[g.world.lairs[z]]
             g.body.reset(c.x+420,c.y+16)
             g.cameraX = c.x+360
@@ -417,6 +425,7 @@ class EncounterTest {
 
     @Test fun irisBreaksApartInTheEastHalfThenRevealsTheSky() {
         val g = Astralia().apply { begin(1) }
+        g.openDeep()
         val c = g.world.cells[g.world.lairs[3]]
         g.body.gear = Gear.ECHO
         g.body.reset(c.x+420,c.y+16)
@@ -427,12 +436,20 @@ class EncounterTest {
         for (i in 0..2) g.strike(99,i)
         val x = g.fight.x
         g.strike(Hydra.CORE_HP,Hydra.CORE)
-        assertTrue(g.complete)
+        assertFalse(g.complete)
+        assertTrue(g.world.ascended)
+        assertEquals(Empyrean.ENTRY,c.door)
         assertEquals(x,g.fight.x)
         val r = RenderContext(512)
         val audio = AudioContext(16)
         val lines = mutableSetOf<String>()
-        repeat(Finale.REST+2) {
+        repeat(Finale.IRIS+Empyrean.RELEASE+Finale.REST+2) {
+            if (it == Finale.IRIS) {
+                assertEquals(0,g.irisFall)
+                assertEquals("SIXTH CRYSTAL",g.pickupTitle)
+                g.visitWitness()
+                g.strike(g.fight.health)
+            }
             for (mesh in listOf(false,true)) {
                 r.beginFrame(320,240,mesh)
                 g.draw(r)
@@ -444,11 +461,44 @@ class EncounterTest {
             assertEquals(0,audio.droppedCommandCount)
             g.update(idle)
         }
-        assertTrue("HOW FAR DOES THE BLUE GO?" in lines)
+        assertTrue("RELEASE B" in lines)
+        assertTrue("NOTHING AND EVERYTHING" in lines)
+        assertTrue("I PUT TWO CUPS ON THE TABLE." in lines)
         assertTrue("START   RETURN TO TITLE" in lines)
         g.update(InputState().apply { set(InputButton.START) })
         assertTrue(g.title)
         assertEquals(0,g.endingTick)
+    }
+
+    @Test fun bellWardenChangesTheBeatAtHalfHealthWithoutCrowdingOutCombat() {
+        val g = Astralia().apply { begin(0x1af142) }
+        g.awaken(5)
+        val arena = g.world.cells[g.world.lairs[5]]
+        g.body.reset(arena.x+80,arena.y+16)
+        g.update(idle)
+        g.awaitArrival()
+        val drums = List(3) { AudioAssetId.sound("drum$it") }
+        val audio = AudioContext()
+        fun firstBar(): List<Int> {
+            val score = Score()
+            val hits = mutableListOf<Int>()
+            repeat(8*12) {
+                audio.beginFrame()
+                score.play(g,audio)
+                assertEquals(0,audio.droppedCommandCount)
+                assertTrue(audio.commandCount <= 3)
+                for (i in 0 until audio.commandCount) {
+                    val index = drums.indexOf(audio.commandField(i,1))
+                    if (index >= 0) hits.add(index)
+                }
+            }
+            return hits
+        }
+        val first = firstBar()
+        g.fight.health = g.fight.maximum/2
+        val second = firstBar()
+        assertEquals(first.dropLast(2)+listOf(0,1),second)
+        assertNotEquals(first,second)
     }
 
     @Test fun eachSurfaceCourtVaultAndGuardianHasItsOwnMusicAndDistrictVoice() {
@@ -457,6 +507,7 @@ class EncounterTest {
         val scores = mutableSetOf<List<Int>>()
         for (z in 0..5) for (location in 0..3) {
             val battle = location == 3
+            if (battle) g.awaken(z)
             val c = when (location) {
                 0 -> g.world.cells[g.world.entrances[z]]
                 1 -> g.world.cells[g.world.cells[g.world.entrances[z]].door]

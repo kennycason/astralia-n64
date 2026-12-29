@@ -2,6 +2,7 @@ package game.astralia
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
+import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderCommandType
 import com.kengine.render.RenderContext
 import kotlin.test.*
@@ -154,7 +155,14 @@ class ExplorationTest {
         }
     }
 
-    @Test fun aSignalMarksEveryUncollectedSiteAndOneSkullPerLivingArena() {
+    private fun RenderContext.skulls(frame: Int, x: Int? = null, y: Int? = null) =
+        (0 until commandCount).count { i ->
+            commandField(i,0) == RenderCommandType.DRAW_SPRITE &&
+                commandField(i,6) == RenderAssetId.sprite("skulls") && commandField(i,7) == frame &&
+                (x == null || commandField(i,1) == x) && (y == null || commandField(i,2) == y)
+        }
+
+    @Test fun aSignalMarksEveryUncollectedSiteAndOneSkullPerArena() {
         val g = Astralia().apply { begin(0x1af142) }
         val cells = g.world.cells
         val r = RenderContext(512)
@@ -171,34 +179,72 @@ class ExplorationTest {
                     r.commandField(i,5) == color
             }
         fun dot(c: Chunk) = rect(26+c.col*6,47+(Atlas.SURFACE-1-c.row)*5,3,2,PINK)
-        fun skull(c: Chunk) = rect(28+c.col*6,45+(Atlas.SURFACE-1-c.row)*5,5,7,-1)
+        fun skull(c: Chunk, frame: Int = 0) = r.skulls(frame,26+c.col*6,45+(Atlas.SURFACE-1-c.row)*5)
         val gear = cells.filter { it.item != 0 && !it.interior }
         assertEquals(13,gear.size)
+        val pieces = cells.filter { it.heartPiece }
+        assertEquals(12,pieces.size)
         surface()
-        for (c in gear) assertEquals(0,dot(c))
+        for (c in gear+pieces) assertEquals(0,dot(c))
+        for (id in g.world.lairs) {
+            assertEquals(0,skull(cells[id]))
+            assertEquals(0,skull(cells[id],1))
+        }
         g.visit(cells.first { it.zone == 0 && it.chart })
         surface()
-        for (c in gear) assertEquals(if (c.zone == 0) 1 else 0,dot(c))
+        for (c in gear+pieces) assertEquals(if (c.zone == 0) 1 else 0,dot(c))
         val slide = gear.single { it.item == Gear.SLIDE }
         g.body.reset(slide.itemX,slide.y+16)
         g.update(idle)
         assertTrue(g.body.hasSlide)
         for (c in cells) if (c.chart) g.visit(c)
         surface()
-        for (c in gear) assertEquals(if (c === slide) 0 else 1,dot(c))
+        for (c in gear+pieces) assertEquals(if (c === slide) 0 else 1,dot(c))
+        val refuge = pieces.first { it.trail == Trail.REFUGE }
+        g.body.reset(refuge.pickupX,refuge.y+16)
+        g.update(idle)
+        assertEquals(1,g.heartPieces)
+        surface()
+        for (c in pieces) assertEquals(if (c === refuge) 0 else 1,dot(c))
         for (id in g.world.lairs) assertEquals(1,skull(cells[id]))
+        g.awaken(0)
         val first = cells[g.world.lairs[0]]
         val approach = cells[first.id-1]
         g.visit(approach)
         r.beginFrame(320,240)
         g.minimap(r,9)
-        assertEquals(1,rect(287,25,5,7,-1))
-        first.boss = false
+        assertEquals(1,r.skulls(0,285,25))
+        assertEquals(0,r.skulls(1))
+        g.visit(first)
+        repeat(ARRIVAL) { g.update(idle) }
+        g.strike(999)
+        assertFalse(first.boss)
+        g.visit(approach)
         surface()
         assertEquals(0,skull(first))
+        assertEquals(1,skull(first,1))
         r.beginFrame(320,240)
         g.minimap(r,9)
-        assertEquals(0,rect(287,25,5,7,-1))
+        assertEquals(0,r.skulls(0))
+        assertEquals(1,r.skulls(1,285,25))
+        // When standing inside, the neighboring half carries the skull.
+        for (half in 0..1) {
+            g.visit(cells[first.id+half])
+            r.beginFrame(320,240)
+            g.minimap(r,9)
+            assertEquals(1,r.skulls(1,281-18*half,25))
+            surface()
+            assertEquals(1,skull(first,1))
+            val y = 48+(Atlas.SURFACE-1-first.row)*5
+            assertEquals(1,rect(25+first.col*6,y-4,11,9,PALE))
+            assertEquals(1,rect(26+first.col*6+half*5,y+5,4,1,PALE))
+        }
+        g.begin(0x1af142)
+        val east = cells[g.world.lairs[0]+1]
+        east.seen = true
+        surface()
+        assertEquals(1,skull(cells[east.id-1]))
+        assertEquals(0,skull(cells[east.id-1],1))
     }
 
     @Test fun fragmentedChartsKeepEverySkullAndTheLegendWithinBudget() {
@@ -208,13 +254,17 @@ class ExplorationTest {
             g.begin(seed)
             for (c in g.world.cells) if (c.chart) g.visit(c)
             for (c in g.world.cells) if (c.zone >= 0) c.seen = c.id%2 == 0
-            r.beginFrame(320,240,true)
-            g.drawPause(r,PausePage.SURFACE)
-            assertEquals(0,r.droppedCommandCount)
-            assertEquals(7,(0 until r.commandCount).count {
-                r.commandField(it,3) == 5 && r.commandField(it,4) == 7 && r.commandField(it,5) == -1
-            })
-            assertTrue((0 until r.commandCount).any { r.commandText(it) == "GEAR" })
+            for (beaten in 0..g.world.lairs.size) {
+                if (beaten > 0) g.world.cells[g.world.lairs[beaten-1]].boss = false
+                r.beginFrame(320,240,true)
+                g.drawPause(r,PausePage.SURFACE)
+                assertEquals(0,r.droppedCommandCount)
+                // One sample of each sprite in the legend.
+                assertEquals(g.world.lairs.size-beaten+1,r.skulls(0))
+                assertEquals(beaten+1,r.skulls(1))
+                for (label in listOf("BOSS","BEATEN","ITEM","TIME"))
+                    assertTrue((0 until r.commandCount).any { r.commandText(it) == label })
+            }
         }
     }
 
@@ -231,8 +281,14 @@ class ExplorationTest {
             val x = 25+g.here.col*6
             val y = 46+(Atlas.SURFACE-1-g.here.row)*5
             var marks = 0
+            var emptySockets = 0
             for (i in 0 until r.commandCount) {
-                if (r.commandField(i,0) != RenderCommandType.FILL_RECT || r.commandField(i,2) !in 43..194) continue
+                if (r.commandField(i,0) != RenderCommandType.FILL_RECT) continue
+                if (r.commandField(i,2) == 189 && r.commandField(i,5) == RULE) {
+                    assertEquals(98+11*emptySockets++,r.commandField(i,1))
+                    continue
+                }
+                if (r.commandField(i,2) !in 43..194) continue
                 val left = r.commandField(i,1)
                 val top = r.commandField(i,2)
                 assertTrue(left >= x-2 && left+r.commandField(i,3) <= x+7)
@@ -240,6 +296,7 @@ class ExplorationTest {
                 marks++
             }
             assertTrue(marks > 0)
+            assertEquals(5,emptySockets)
             assertEquals(0,r.droppedCommandCount)
             g.pausePage = null
             g.world.unlock(Doors.ALL)

@@ -119,6 +119,7 @@ internal class Patterns {
                 2 -> 84+pressure*12
                 4 -> 144+pressure*18
                 5 -> 150+pressure*18
+                Empyrean.ZONE -> 360
                 else -> Hydra.LIFE
             }
             if (hard) life+life/5 else life
@@ -215,6 +216,7 @@ internal class Patterns {
         warning = 0
         windup = 0
         bodyAttack = false
+        if (c.cosmic) return witness(c,body)
         if (c.zone == 0) return lantern(c,body)
         // Track the player across both screens without jumping at the seam.
         val base = c.y
@@ -350,7 +352,7 @@ internal class Patterns {
         if (c.boss) {
             if (c.zone == 3) for (i in 0..2) if (hydra.flash[i] > 0) hydra.flash[i]--
             when {
-                phaseTicks > 0 -> phaseTicks--
+                phaseTicks > 0 -> phaseTicks -= 1
                 recovery > 0 -> {
                     recovery--
                     bodyAttack = false
@@ -366,7 +368,8 @@ internal class Patterns {
             if (c.trial) {
                 // Mark the previous footing, never track through the tell.
                 // The spike retracts before the first patrol strike.
-                val cycle = c.medium?.cycle ?: bladePeriod
+                val medium = c.medium
+                val cycle = if (medium == null) bladePeriod else medium.cycle
                 trapAge = (time-1)%cycle
                 if (trapAge == 0) trapX = body.x.coerceIn(c.x+26,c.x+294)
             }

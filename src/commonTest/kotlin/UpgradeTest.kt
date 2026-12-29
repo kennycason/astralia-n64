@@ -36,6 +36,7 @@ class UpgradeTest {
         val g = Astralia()
         for (first in listOf(Gear.JETS,Gear.PINION)) {
             g.begin(0x1af142)
+            g.awaken(0)
             val c = g.world.cells[g.world.lairs[0]]
             g.body.reset(c.centerX,c.y+16)
             g.update(idle)

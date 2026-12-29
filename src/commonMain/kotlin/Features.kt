@@ -112,7 +112,7 @@ internal fun Astralia.drawFeature(r: RenderContext, c: Chunk) {
 // A stationary vent in a few later, flat passages. Its timing and location
 // come from existing room data, without consuming a new generator roll.
 internal fun Chunk.canPlaceVent(): Boolean {
-    if (zone !in 2..5 || interior || links != (Way.W or Way.E) ||
+    if (crossing || zone !in 2..5 || interior || links != (Way.W or Way.E) ||
         feature || underpass || ramp || basin != 0 || trail != Trail.NONE || seals != 0 ||
         shortcutWalls != 0 || lair >= 0 || medium != null || sunblade || item != 0 ||
         door >= 0 || shrine || cache || chart || shard || lift >= 0) return false

@@ -2,6 +2,7 @@ package game.astralia
 
 import com.kengine.PortableFrameDriver
 import com.kengine.audio.AudioCommandType
+import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -85,7 +86,7 @@ class AstraliaTest {
     private fun checkClimbs(a: Atlas) {
         val types = mutableSetOf<Int>()
         val b = Runner(a)
-        for (c in a.cells) if (c.exits and Way.N != 0 && c.kind != Place.CHIMNEY && c.basin == 0 && c.wingGate == 0) {
+        for (c in a.cells) if (c.exits and Way.N != 0 && c.kind != Place.CHIMNEY && c.kind != Place.SWITCHBACK && !c.climb && c.basin == 0 && c.wingGate == 0) {
             types.add(c.variant)
             b.reset(c.x+160,c.y+16)
             val heights = listOf(c.y+16, c.blocks[c.count-2].top, c.blocks[c.count-1].top, c.y+256)
@@ -200,6 +201,7 @@ class AstraliaTest {
     @Test fun runningAcrossBothArenaScreensCannotLeaveOrResetTheGuardian() {
         val g = Astralia()
         g.begin(1)
+        g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         val east = g.world.cells[c.id+1]
         val westDoor = g.world.cells[c.id-1]
@@ -241,6 +243,7 @@ class AstraliaTest {
         val g = Astralia()
         val p = InputState()
         g.begin(1)
+        g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         val exits = c.exits
         g.body.reset(c.x+1,c.y+16)
@@ -323,6 +326,7 @@ class AstraliaTest {
         assertEquals(360,g.body.bank)
 
         // Simulate direct hits at a safe distance from the Lantern itself.
+        g.awaken(0)
         val arena = g.world.cells[g.world.lairs[0]]
         g.body.reset(arena.x+80,arena.y+16)
         g.update(idle)
@@ -445,6 +449,7 @@ class AstraliaTest {
             val render = PortableFrameDriver(g,supportsWorld3D=true,renderCapacity=512)
             val p = InputState()
             for (z in order) {
+                g.awaken(z)
                 val c = g.world.cells[g.world.lairs[z]]
                 assertTrue(g.world.accessible(z,g.keys))
                 g.body.reset(c.x+80,c.y+16)
@@ -461,11 +466,12 @@ class AstraliaTest {
                 assertFalse(c.boss)
                 if (z != 3) {
                     assertTrue(Doors.open(Doors.inner[z],g.keys))
-                    assertEquals(g.keys == Doors.ALL,g.pickupLabel == "VIOLET DEEP OPEN")
+                    assertEquals(g.keys == Doors.ALL,g.pickupLabel == "5 CRYSTALS   VIOLET DEEP OPEN")
                 }
                 assertTrue(g.fight.petals.none { it.life > 0 })
             }
-            assertTrue(g.complete)
+            assertFalse(g.complete)
+            assertTrue(g.world.ascended)
             assertEquals(31,g.owned)
         }
     }
@@ -537,6 +543,7 @@ class AstraliaTest {
         g.update(press(InputButton.B))
         g.audio(audio)
         assertEquals(1,audio.commandCount)
-        assertEquals(57,audio.commandField(0,2))
+        assertEquals(AudioAssetId.sound("pulse"),audio.commandField(0,1))
+        assertEquals(71,audio.commandField(0,2))
     }
 }

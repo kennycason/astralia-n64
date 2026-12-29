@@ -131,6 +131,9 @@ internal fun Astralia.drawInventory(r: RenderContext) {
     }
     r.drawText(kind,DETAIL-kind.length*3,118,tint,1)
     describe(r,item)
+    r.drawText("HEART PIECES",158,200,VIOLET,1)
+    r.healthNumber(heartPieces,250,200,PINK)
+    r.drawText("/12",250,200,PALE,1)
     if (inv.count > 1) {
         r.drawTriangle(15,221,19,217,23,221,VIOLET)
         r.drawTriangle(15,223,19,227,23,223,VIOLET)

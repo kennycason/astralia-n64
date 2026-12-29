@@ -74,43 +74,52 @@ internal fun Astralia.instrument(r: RenderContext, c: Chunk) {
 }
 
 private class SkyMemory(
-    val title: String, val first: String, val second: String,
-    val horizon: Int, val points: IntArray
+    val first: String, val second: String, val horizon: Int, val points: IntArray
 )
 
-// Ordered pairs trace the drawing. Repeated points close a shape or
-// branch off an existing star without building paths in the frame loop.
+// Same district order as Atlas.guardians. A negative x lifts the pen to
+// start another stroke, so the stars need no lines across eyes or limbs.
 private val sky = arrayOf(
-    SkyMemory("THE KITE",
-        "I FOUND A SPOOL OF THREAD IN THE GEARS.",
-        "WAS SOMEONE TRYING TO HOLD ON TO THE SKY?",
-        0xff993b82.toInt(),
-        intArrayOf(175,32,211,52,175,85,146,46,175,32,175,85,153,98,155,115,123,127)),
-    SkyMemory("THE MINNOW",
-        "A SILVER FISH LIVED IN THE COOLING TANK.",
-        "IT FOLLOWED MY LIGHT FROM END TO END.",
-        0xff97712c.toInt(),
-        intArrayOf(104,78,142,48,186,56,216,90,241,62,241,107,216,90,167,109,126,101,104,78)),
-    SkyMemory("THE MOTH",
-        "A MOTH LANDED ON MY ONLY WORKING LENS.",
-        "FOR ONE NIGHT I HAD WINGS.",
-        0xff6141bd.toInt(),
-        intArrayOf(168,73,122,38,105,58,130,86,124,109,146,118,168,73,212,38,230,58,206,86,212,109,190,118,168,73)),
-    SkyMemory("THE BELL",
-        "THE LAST BELL RANG LONG AFTER THEY LEFT.",
-        "I KEPT THE NOTE SO I COULD SING IT BACK.",
-        0xffab4268.toInt(),
-        intArrayOf(115,103,136,79,144,48,166,36,191,48,199,79,219,103,115,103,153,103,166,119,181,103)),
-    SkyMemory("THE SEED",
-        "A ROOT SLIPPED THROUGH A CRACK IN MY CASE.",
-        "I MOVED A WIRE TO GIVE IT ROOM.",
-        0xff797237.toInt(),
-        intArrayOf(159,124,167,88,126,77,105,49,145,55,167,88,181,51,223,34,205,71,167,88)),
-    SkyMemory("THE SWALLOW",
-        "I COUNTED THE BIRDS WHEN WINTER CAME.",
-        "IN SPRING I KNEW WHICH ONE WAS MISSING.",
-        0xffc27c59.toInt(),
-        intArrayOf(96,47,133,58,164,87,192,51,238,40,202,77,168,96,145,120,151,92,116,78,96,47))
+    // Lantern with a hanging flame and tassel.
+    SkyMemory("THE LANTERN BURNS INSIDE MY EYE.",
+        "WHAT BURNS OUT THERE BEYOND MY SIGHT?",0xff993b82.toInt(),
+        intArrayOf(148,43,155,33,175,33,182,43,202,56,197,86,181,98,149,98,133,86,128,56,148,43,182,43,
+            -128,56,202,56,-133,86,197,86,-165,98,165,111,157,120,-165,111,173,120,
+            -161,65,154,75,165,81,176,74,170,61,161,65)),
+    // Tidemother's bell and four trailing tentacles.
+    SkyMemory("EACH TIDE BRINGS HER BACK TO ME.",
+        "IS IT EVER THE SAME WATER?",0xff97712c.toInt(),
+        intArrayOf(111,72,116,53,137,38,162,32,186,37,207,52,214,72,197,67,180,74,163,67,146,74,129,67,111,72,
+            -129,67,122,87,134,102,119,115,-146,74,155,92,145,110,
+            -180,74,172,90,186,107,173,121,-197,67,208,87,199,100,211,110)),
+    // Crown of antlers.
+    SkyMemory("THE FIRE COULD HAVE TAKEN ANY SHAPE.",
+        "WHY DID IT CHOOSE A STAG?",0xffab4268.toInt(),
+        intArrayOf(141,66,161,59,181,66,177,88,168,111,154,111,145,88,141,66,
+            -141,66,119,55,108,35,-119,55,131,47,131,32,-141,66,148,48,145,33,
+            -181,66,203,55,214,35,-203,55,191,47,191,32,-181,66,174,48,177,33,
+            -145,78,154,82,-177,78,168,82,-154,100,168,100)),
+    // Three crowns bending together over the eye of Iris.
+    SkyMemory("I TRIED TO PICTURE NOTHING.",
+        "WHO WAS LOOKING AT THE DARK?",0xff613958.toInt(),
+        intArrayOf(150,95,138,71,117,68,104,56,124,43,142,50,138,71,
+            -163,90,163,56,146,46,163,30,180,46,163,56,
+            -176,95,188,71,184,50,202,43,222,56,209,68,188,71,
+            -126,104,150,95,163,90,176,95,200,104,163,121,126,104,
+            -163,96,172,104,163,114,154,104,163,96)),
+    // The cap and its branching roots.
+    SkyMemory("A THOUSAND CAPS DRINK FROM ONE ROOT.",
+        "WHERE DOES ONE LIFE END?",0xff797237.toInt(),
+        intArrayOf(103,73,119,53,145,37,165,33,188,39,208,55,224,73,184,79,145,79,103,73,
+            -103,73,151,65,180,65,224,73,-151,79,143,99,124,110,106,104,
+            -124,110,120,121,-143,99,166,110,166,121,-166,110,187,99,178,79,
+            -187,99,204,111,222,105,-204,111,212,121)),
+    // Glass bell, clapper and sound waves.
+    SkyMemory("THE BELL STOPPED RINGING YEARS AGO.",
+        "I CAN STILL HEAR IT.",0xffc27c59.toInt(),
+        intArrayOf(158,43,153,35,163,30,173,35,168,43,188,51,194,77,210,94,116,94,132,77,138,51,158,43,168,43,
+            -132,77,194,77,-150,94,155,108,171,108,176,94,
+            -117,56,110,68,112,80,-209,56,216,68,214,80,-138,111,163,120,188,111))
 )
 
 private fun RenderContext.planet(x: Int, y: Int, hue: Int) {
@@ -138,7 +147,7 @@ private fun RenderContext.planet(x: Int, y: Int, hue: Int) {
 }
 
 internal fun Astralia.skyView(r: RenderContext) {
-    val index = world.skyMemories[here.zone]
+    val index = here.zone
     val memory = sky[index]
     val t = skyTime
     r.clear(INK)
@@ -155,18 +164,19 @@ internal fun Astralia.skyView(r: RenderContext) {
     // Leave the planet's ring clear on either side of the sky.
     val offset = if (side == 0) 15 else -28
     val drift = wave[(t/8) and 31]/90-4
-    for (i in 2 until p.size step 2) {
-        val x = p[i-2]
+    for (i in 2..p.lastIndex step 2) {
+        if (p[i] < 0) continue
+        val x = kotlin.math.abs(p[i-2])
         val y = p[i-1]+drift
         val progress = (t-2*i+4).coerceIn(0,4)
         if (progress > 0) r.drawLine(x+offset,y,x+offset+(p[i]-x)*progress/4,
             y+(p[i+1]+drift-y)*progress/4,MINT)
     }
-    for (i in p.indices step 2) {
+    for (i in 0..p.lastIndex step 2) {
         val y = p[i+1]+drift
         val radius = if (t in 2*i..2*i+6) 7 else if (i%6 == 0) 4 else 2
-        r.star(p[i]+offset,y,radius,if (t >= 2*i) PALE else VIOLET)
-        r.fillRect(p[i]+offset-1,y-1,3,3,GOLD)
+        r.star(kotlin.math.abs(p[i])+offset,y,radius,if (t >= 2*i) PALE else VIOLET)
+        r.fillRect(kotlin.math.abs(p[i])+offset-1,y-1,3,3,GOLD)
     }
     // Mountain silhouettes against the light of the planet.
     for (i in 0..11) {
@@ -181,12 +191,17 @@ internal fun Astralia.skyView(r: RenderContext) {
     r.drawText("SKY",15,12,MINT,1)
     r.healthNumber(skySeen.countOneBits(),44,12,PALE)
     r.drawText("/6",44,12,PALE,1)
-    r.fillRect(139,151,42,13,INK)
-    r.center("ASTRA",154,MINT)
-    r.center(memory.title,167,GOLD,2)
+    r.fillRect(119,151,82,13,INK)
+    r.center("THE PILGRIM",154,MINT)
+    r.center(Atlas.guardians[index],167,GOLD,2)
     r.center(memory.first,186,PALE)
     r.center(memory.second,198,PALE)
-    r.drawText(if (newSkyMemory) "SKY MEMORY   HEALTH RESTORED" else "SKY MEMORY   REPLAY",15,219,MINT,1)
+    val status = when {
+        !newSkyMemory -> "SKY MEMORY   REPLAY"
+        !world.cells[world.lairs[index]].boss -> "SKY MEMORY   HEALTH RESTORED"
+        else -> "BOSS PATH OPEN   HEALTH RESTORED"
+    }
+    r.drawText(status,15,219,MINT,1)
     val key = if (keyboardHints) "SPACE   BACK" else "A   BACK"
     r.drawText(key,305-key.length*6,219,VIOLET,1)
 }

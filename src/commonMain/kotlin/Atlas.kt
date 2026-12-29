@@ -47,6 +47,13 @@ internal object Place {
     const val TERRACE = 8
     const val GROTTO = 9
     const val INSTRUMENT = 10
+    const val CROSSING = 11
+    const val CRUMBLE = 12
+    const val ASCENT = 13
+    const val RUNWAY = 14
+    const val NEEDLE = 15
+    const val SUMMIT = 16
+    const val SWITCHBACK = 17
 }
 
 internal object Way {
@@ -103,6 +110,8 @@ internal object Gear {
 internal enum class Site { OPEN, RESERVED, LANDMARK }
 internal enum class Trail { NONE, VENT, RUNWAY, PRIZE, SPUR, REFUGE, BREACH, LOFT, ALCOVE }
 
+private const val FIRST_COURSE = 1800
+
 internal class Chunk(val id: Int) {
     val col = id % Atlas.COLS
     val row = id / Atlas.COLS
@@ -111,6 +120,7 @@ internal class Chunk(val id: Int) {
     var zone = -1
     var kind = Place.PASSAGE
     var room = -1
+    val course get() = room in FIRST_COURSE until FIRST_COURSE+Atlas.ZONES
     var lift = -1
     var links = 0
     var exits = 0
@@ -141,6 +151,7 @@ internal class Chunk(val id: Int) {
     val roost get() = row == Atlas.COURT+3 && !instrument || trail == Trail.LOFT
     var trail = Trail.NONE
     val lowGate get() = trail == Trail.VENT || trail == Trail.REFUGE
+    val slideGate get() = underpass && variant == 4
     val secret get() = lowGate || trail == Trail.RUNWAY || trail == Trail.PRIZE
     val guarded get() = roost || trail == Trail.PRIZE
     val trial get() = (guarded || belfry) && enemy && item != 0
@@ -148,6 +159,12 @@ internal class Chunk(val id: Int) {
     var switchX = 0
     var wisps = 0
     var basin = 0
+    // Ticks 0..107 fit in the last spare byte of a cartridge room.
+    var crumble: Byte = 0
+    val crossing get() = kind == Place.CROSSING || kind == Place.CRUMBLE
+    val climb get() = kind == Place.ASCENT || kind == Place.RUNWAY || kind == Place.NEEDLE
+    val heartPiece get() = cache && (trail == Trail.REFUGE || kind == Place.SUMMIT)
+    val prize get() = item != 0 || heartPiece
     var contour = Contour.FLAT
     val ramp get() = contour != Contour.FLAT
     val rollingCave get() = contour == Contour.CAVE_WEST || contour == Contour.CAVE_MIDDLE ||
@@ -205,10 +222,10 @@ internal class Atlas {
         const val HEIGHT = ROWS * 240
         const val ZONES = 6
         const val LINTEL = 96
-        val names = arrayOf("LOTUS DUSK","TIDAL VAULT","CINDER WOOD","VIOLET DEEP","SPORE HOLLOW","RIME CHOIR")
-        val guardians = arrayOf("THE LANTERN","TIDEMOTHER","ASH STAG","IRIS   NIGHT HYDRA","THE MYCELIUM","BELL WARDEN")
+        val names = arrayOf("LOTUS DUSK","TIDAL VAULT","CINDER WOOD","VIOLET DEEP","SPORE HOLLOW","RIME CHOIR","THE EMPYREAN")
+        val guardians = arrayOf("THE LANTERN","TIDEMOTHER","ASH STAG","IRIS   NIGHT HYDRA","THE MYCELIUM","BELL WARDEN","THE WITNESS")
         val colors = intArrayOf(0xffad67ff.toInt(),0xffdeff4d.toInt(),0xff527aff.toInt(),
-            0xffff9dcc.toInt(),0xff7ce2b6.toInt(),0xffffcc83.toInt())
+            0xffff9dcc.toInt(),0xff7ce2b6.toInt(),0xffffcc83.toInt(),GOLD)
         val rewards = intArrayOf(Relic.PLUME, Relic.PRISM, Relic.ORBIT, 0, Relic.BLOOM, Relic.FROST)
         // Independent of retries so the title can preview the district.
         // Violet Deep remains behind the five guardian seals.
@@ -221,8 +238,9 @@ internal class Atlas {
     }
     val cells = Array(COLS * ROWS) { Chunk(it) }
     val lairs = IntArray(ZONES)
+    var deepGate = -1
+        private set
     val entrances = IntArray(ZONES)
-    val skyMemories = IntArray(ZONES)
     val backDoors = IntArray(ZONES)
     private val hubs = IntArray(ZONES*4)
     private val origins = IntArray(ZONES)
@@ -270,8 +288,6 @@ internal class Atlas {
         require(number in 0..MAX_SEED)
         motorTick = 0
         seed = number
-        boosterRoute.clear()
-        skillRoute.clear()
         // A crowded roll may leave no safe approach to a protected reward.
         // Retry deterministically from this seed, reusing the same buffers.
         for (attempt in 0 until 16) {
@@ -282,6 +298,8 @@ internal class Atlas {
     }
 
     private fun roll(): Boolean {
+        boosterRoute.clear()
+        skillRoute.clear()
         for (c in cells) {
             c.zone = -1
             c.room = -1
@@ -309,6 +327,7 @@ internal class Atlas {
             c.switchX = 0
             c.wisps = 0
             c.basin = 0
+            c.crumble = 0
             c.contour = Contour.FLAT
             c.lift = -1
             c.door = -1
@@ -432,14 +451,8 @@ internal class Atlas {
         repeat(4) { for (z in 0 until ZONES) branch(z,false) }
         finishTunnels()
         buildLandscapes()
-        addRefuges()
-        // Cover every approach, including an overlook grown across a border.
-        for (c in cells) if (c.zone == 3 && !c.interior) {
-            for (i in offsets.indices) if (c.links and (1 shl i) != 0) {
-                val other = c.id+offsets[i]
-                if (cells[other].zone != 3) seal(c.id,other)
-            }
-        }
+        if (!addRefuges()) return false
+        if (!placeDeepGate()) return false
         // A blocked upper gallery or the far landing of an arena may have
         // no safe way to extend. Leave a refill at the end of the detour.
         for (c in cells) {
@@ -454,9 +467,18 @@ internal class Atlas {
         placePatrols()
         val zone = startZone(seed)
         if (zone != 0 && !placeOpening(zone)) return false
-        // Roll the new rooms last so existing seeds keep their routes and gear.
+        // Place extra rooms after the starting routes and gear are settled.
         placeInstruments()
+        varyPassages()
+        // Two pieces in each district. A crowded seed retries rather
+        // than leaving the last heart impossible to finish.
+        for (z in 0 until ZONES) if (!addCourse(z)) return false
         unlock(0)
+        markReachable(useExits=true)
+        for (z in 0 until ZONES) if (z != 3) {
+            if (!reachable[lairs[z]] && !reachable[lairs[z]+1]) return false
+            if (!connectCourt(z)) return false
+        }
         for (c in cells) c.floorVent = c.canPlaceVent() && c.room != cells[lairs[c.zone]].room &&
             c.id != start && boosterRoute.way(c.id) == 0 && skillRoute.way(c.id) == 0
         return true
@@ -526,7 +548,7 @@ internal class Atlas {
                     val id = c.id+offsets[k]
                     val next = cells[id]
                     if (parent[id] >= 0 || next.zone != root.zone || !reachable[id] ||
-                        next.secret || next.underpass || next.basin != 0 || next.feature ||
+                        next.secret || next.lair >= 0 || next.underpass || next.basin != 0 || next.feature ||
                         next.medium != null || next.sunblade) continue
                     parent[id] = c.id
                     queue[tail++] = id
@@ -623,8 +645,8 @@ internal class Atlas {
     }
 
     // Add dead ends only after routing. A single low entrance protects
-    // the refill without changing the path to a guardian or another item.
-    private fun addRefuges() {
+    // the heart piece without changing the path to a guardian or another item.
+    private fun addRefuges(): Boolean {
         var placed = 0
         for (c in cells) {
             if (c.trail != Trail.SPUR || c.basin != 0 || c.ramp || placed and (1 shl c.zone) != 0) continue
@@ -643,6 +665,7 @@ internal class Atlas {
                 break
             }
         }
+        return placed.countOneBits() == ZONES
     }
 
     private fun branch(z: Int, hidden: Boolean): Boolean {
@@ -846,7 +869,8 @@ internal class Atlas {
     }
 
     private fun Chunk.clearLane(): Boolean {
-        if (ramp) return false
+        // A floor or ceiling gate needs the center of the shaft for its gems.
+        if (ramp || id == deepGate && seals and (Way.S or Way.N) != 0) return false
         for (i in 0 until count) {
             val b = blocks[i]
             if (!b.oneWay && b.left < x+304 && b.right > x+16 && b.top > y+16 && b.bottom < y+224)
@@ -1054,12 +1078,85 @@ internal class Atlas {
             top.kind = Place.INSTRUMENT
             top.site = Site.LANDMARK
             join(base.id,top.id)
-
-            // Inside-out shuffle. Each story is available exactly once.
-            val slot = choose(z+1)
-            skyMemories[z] = skyMemories[slot]
-            skyMemories[slot] = z
         }
+    }
+
+    private fun varyPassages() {
+        // A low ceiling is safe only on a genuine shortcut. Flood once
+        // without ANY of the candidates, so two shortcuts cannot lock
+        // each other. Both ends must already belong to the free network.
+        markReachable(useExits=true, avoidTunnels=true)
+        for (c in cells) {
+            if (c.zone < 0 || c.interior || c.room == 0 || c.lair >= 0 || c.seals != 0 ||
+                c.shortcutWalls != 0 || c.id == start || c.room == cells[lairs[c.zone]].room ||
+                c.item != 0 || c.door >= 0 || c.shrine || c.enemy || c.wisps != 0 ||
+                c.ramp || c.basin != 0 || c.feature || c.wingGate != 0 ||
+                c.trail != Trail.NONE && c.trail != Trail.SPUR ||
+                boosterRoute.way(c.id) != 0 || skillRoute.way(c.id) != 0) continue
+            if (c.underpass) {
+                if (c.links == (Way.W or Way.E) && reachable[c.id-1] && reachable[c.id+1])
+                    c.variant = 4
+                continue
+            }
+            if (c.cache || c.kind == Place.WORKS || c.kind == Place.CHIMNEY ||
+                c.kind == Place.RELAY || c.id == junction || c.id == junction+2*COLS) continue
+            if (c.links == (Way.W or Way.E) && choose(4) == 0) {
+                c.kind = if (choose(3) == 0) Place.CRUMBLE else Place.CROSSING
+            } else if (c.links and Way.N != 0 && choose(3) == 0) c.kind = Place.SWITCHBACK
+        }
+    }
+
+    // Grow an optional L-shaped room from a spare side wall. Never use a
+    // live arena, a protected reward or either marked starting route as a
+    // through path. All cells are empty before we join the single entrance.
+    private fun addCourse(z: Int): Boolean {
+        var startId = -1
+        var width = 0
+        var dir = 0
+        var best = -1
+        val span = 3+choose(2)
+        for (c in cells) {
+            if (c.zone != z || !borderRoom(c) || c.row >= SURFACE-1 ||
+                c.basin != 0 || c.ramp || c.crossing || c.item != 0 || c.shrine || c.medium != null ||
+                c.trail == Trail.ALCOVE || c.room == cells[lairs[z]].room ||
+                c.id == start || boosterRoute.way(c.id) != 0 || skillRoute.way(c.id) != 0) continue
+            for (d in -1..1 step 2) {
+                for (n in 1..span) {
+                    val id = c.id+d*n
+                    if (c.col+d*n !in 0 until COLS || cells[id].zone >= 0) break
+                    if (cells[id+COLS].zone >= 0) continue
+                    val score = n*32+choose(32)
+                    if (score > best) {
+                        best = score
+                        startId = c.id
+                        dir = d
+                        width = n
+                    }
+                }
+            }
+        }
+        if (width < 2) return false
+        val end = startId+dir*width
+        line(startId,end,z)
+        line(end,end+COLS,z)
+        val brittle = 1+choose(width-1)
+        for (i in 1..width+1) {
+            val c = cells[if (i == width+1) end+COLS else startId+i*dir]
+            c.room = FIRST_COURSE+z
+            c.site = Site.RESERVED
+            c.kind = when (i) {
+                width+1 -> Place.SUMMIT
+                width -> when (z) {
+                    0,1 -> Place.ASCENT
+                    2,4 -> Place.RUNWAY
+                    else -> Place.NEEDLE
+                }
+                brittle -> Place.CRUMBLE
+                else -> Place.CROSSING
+            }
+            c.cache = i == width+1
+        }
+        return true
     }
 
     private fun buildLandscapes() {
@@ -1261,28 +1358,31 @@ internal class Atlas {
             val locked = z == 3 || free == 0
             if (route(from,targets,locked,16) >= 0) {
                 if (!locked) free--
-            } else {
-                route(from,early and from.inv(),true,9)
+                continue
             }
+            route(from,early and from.inv(),true,9)
         }
         return true
     }
 
     // Stepping into either half of a live arena shuts its doors. Only
     // extend the free network from the component on this side of a fight.
-    private fun markReachable(useExits: Boolean = false) {
+    private fun markReachable(useExits: Boolean = false, avoidTunnels: Boolean = false,
+                              origin: Int = start, district: Int = -1) {
         reachable.fill(false)
-        reachable[start] = true
-        queue[0] = start
+        reachable[origin] = true
+        queue[0] = origin
         var head = 0
         var tail = 1
         while (head < tail) {
             val c = cells[queue[head++]]
+            if (c.lair >= 0) continue
             val paths = if (useExits) c.exits else c.links and c.seals.inv()
             for (i in offsets.indices) {
                 if (paths and (1 shl i) == 0) continue
                 val id = c.id+offsets[i]
-                if (reachable[id] || cells[id].lair >= 0 || useExits && cells[id].lowGate) continue
+                if (reachable[id] || district >= 0 && cells[id].zone != district ||
+                    useExits && cells[id].slideGate || avoidTunnels && cells[id].underpass) continue
                 reachable[id] = true
                 queue[tail++] = id
             }
@@ -1392,6 +1492,97 @@ internal class Atlas {
                 break@search
             }
         }
+    }
+
+    // The front door used to be optional. If it rolled behind its own
+    // guardian, trade places with the vault exit or move to a free landing.
+    private fun connectCourt(z: Int): Boolean {
+        val old = cells[entrances[z]]
+        if (reachable[old.id]) return true
+        val front = cells[old.door]
+        val back = cells[backDoors[z]]
+        if (reachable[back.id]) {
+            pair(old,cells[back.door],back.lock)
+            pair(back,front,front.lock)
+            entrances[z] = back.id
+            backDoors[z] = old.id
+            return true
+        }
+        var best = -1
+        var distance = Int.MAX_VALUE
+        for (c in cells) {
+            if (c.zone != z || c.interior || !reachable[c.id] || c.id == start ||
+                c.course || c.kind == Place.CHIMNEY || c.crossing || !c.openingSite() ||
+                c.room == cells[lairs[z]].room || c.cache || c.id == junction ||
+                boosterRoute.way(c.id) != 0 || skillRoute.way(c.id) != 0) continue
+            val d = abs(c.col-old.col)+abs(c.row-old.row)
+            if (d < distance) {
+                best = c.id
+                distance = d
+            }
+        }
+        if (best < 0) return false
+        old.door = -1
+        old.lock = 0
+        val porch = cells[best]
+        porch.reserveLanding()
+        porch.site = Site.LANDMARK
+        pair(porch,front,front.lock)
+        entrances[z] = best
+        return true
+    }
+
+    // Tunnels and overlooks can both reach Violet Deep. Keep one seam
+    // into the part of the district containing the Empty Cathedral.
+    // Trim only the shared edge. Each half remains a local passage.
+    private fun placeDeepGate(): Boolean {
+        markReachable(origin=entrances[3], district=3)
+        val lair = lairs[3]
+        if (!reachable[lair] && !reachable[lair+1]) return false
+        var best = -1
+        var direction = -1
+        var score = -1
+        for (c in cells) {
+            if (c.zone != 3 || c.interior || !reachable[c.id]) continue
+            for (i in offsets.indices) if (c.links and (1 shl i) != 0) {
+                val outer = cells[c.id+offsets[i]]
+                if (outer.zone == 3) continue
+                val weight = (if (i < 2) 4 else 0) + (if (outer.door < 0) 2 else 0) +
+                    (if (outer.basin == 0) 1 else 0)
+                if (weight > score) {
+                    best = c.id
+                    direction = i
+                    score = weight
+                }
+            }
+        }
+        if (best < 0) return false
+        deepGate = best+offsets[direction]
+        if (direction >= 2) {
+            val shaft = cells[deepGate]
+            shaft.enemy = false
+            shaft.wisps = 0
+            // Closing the shaft must not turn the approach into a slide tunnel.
+            if (shaft.kind == Place.PASSAGE && (shaft.variant == 0 || shaft.variant == 4))
+                shaft.kind = Place.HALL
+        }
+        for (c in cells) if (c.zone == 3 && !c.interior) {
+            for (i in offsets.indices) if (c.links and (1 shl i) != 0) {
+                val other = cells[c.id+offsets[i]]
+                if (other.zone == 3) continue
+                if (c.id == best && i == direction) {
+                    seal(c.id,other.id)
+                } else {
+                    val here = (1 shl i).inv()
+                    val there = (1 shl (i xor 1)).inv()
+                    c.links = c.links and here
+                    c.seals = c.seals and here
+                    other.links = other.links and there
+                    other.seals = other.seals and there
+                }
+            }
+        }
+        return true
     }
 
     // A single outdoor entrance. Nothing generated later can reach the
@@ -1665,8 +1856,40 @@ internal class Atlas {
             c.exits = exits
             c.gates = 0
             terrain(c)
-            if (c.lift >= 0) lifts[liftCount++] = c.id
+            if (c.lift >= 0 || c.kind == Place.CRUMBLE) lifts[liftCount++] = c.id
         }
+    }
+
+    // Keep the generator's route graph separate from live shutters.
+    // Restoring any temporary gate also restores the unanswered seals.
+    fun closeSleeping(awake: Int) {
+        for (z in lairs.indices) {
+            val hall = cells[lairs[z]]
+            if (hall.boss && awake and (1 shl z) == 0) sealArena(hall)
+        }
+    }
+
+    fun sleepingSide(c: Chunk): Int {
+        if (c.lair >= 0 || c.interior) return 0
+        var blocked = c.links and c.exits.inv()
+        while (blocked != 0) {
+            val side = blocked.takeLowestOneBit()
+            val next = cells[c.id+offsets[side.countTrailingZeroBits()]]
+            if (next.lair >= 0) return side
+            blocked = blocked xor side
+        }
+        return 0
+    }
+
+    // Keep the court marker after leaving a shutter, including a first
+    // encounter from a shaft above or below either half of the arena.
+    fun sawApproach(zone: Int): Boolean {
+        for (half in 0..1) {
+            val c = cells[lairs[zone]+half]
+            for (k in offsets.indices) if (c.gates and (1 shl k) != 0 &&
+                cells[c.id+offsets[k]].seen) return true
+        }
+        return false
     }
 
     // Prize rooms have a single entrance. Solidify the landing only after
@@ -1735,11 +1958,16 @@ internal class Atlas {
                 c.block(WorldArt.CRAG,side*192,minOf(176,level*64),128,64)
             return
         }
+        if (c.cosmic && !arena) return c.skyTerrain()
         val openDeck = south && c.room > 0 && cells[c.id-COLS].room == c.room
         // A shaft has a landing in the middle. Leave its sides open unless
         // the player can walk in from that side. Keep arena floors continuous.
         val centerLanding = south && c.basin < 4 && !arena && !c.guarded && !c.instrument && c.shortcutWalls == 0 && c.id != junction
-        if (c.basin >= 4 && south) {
+        if (c.kind == Place.SUMMIT && cells[c.id-COLS].kind == Place.RUNWAY) {
+            // A charge can finish near either wall. Catch every vertical
+            // launch and let the player walk over to the heart.
+            c.block(WorldArt.BRIDGE,0,0,320,16)
+        } else if (c.basin >= 4 && south) {
             c.block(WorldArt.SHELF,0,0,96,16)
             c.block(WorldArt.SHELF,224,0,96,16)
         } else if (centerLanding) {
@@ -1768,9 +1996,18 @@ internal class Atlas {
         val foot = if (centerLanding) 0 else 16
         if (exits and Way.W == 0) c.block(WorldArt.WALL,0,foot,16,240-foot)
         if (exits and Way.E == 0) c.block(WorldArt.WALL,304,foot,16,240-foot)
-        if (c.row == ROWS-1 || cells[c.id+COLS].zone < 0 || c.seals and Way.N != 0 && !north ||
+        if (c.row == ROWS-1 || c.row == SURFACE-1 || cells[c.id+COLS].zone < 0 || c.seals and Way.N != 0 && !north ||
             c.trail == Trail.ALCOVE && !north ||
-            c.guarded || c.instrument || c.switchX != 0) c.block(WorldArt.FLOOR,0,224,320,16)
+            c.guarded || c.instrument || c.crossing || c.kind == Place.SUMMIT || c.switchX != 0) c.block(WorldArt.FLOOR,0,224,320,16)
+        if (c.kind == Place.SWITCHBACK) {
+            c.switchback()
+            return
+        }
+        if (c.crossing || c.climb) {
+            c.courseTerrain()
+            return
+        }
+        if (c.kind == Place.SUMMIT) return
         if (north && cells[c.id+COLS].instrument) {
             // Overlapping landings make the entire climb possible with one jump.
             c.step(64,80)
@@ -1855,9 +2092,10 @@ internal class Atlas {
             // even in a low grotto, and leave a full runway to cracked walls.
             when (c.variant) {
                 0,4 -> if (c.underpass) {
-                    // Vault the shorter lintel or slide. Deep grottoes have
-                    // a solid pillar all the way to the roof.
-                    c.block(WorldArt.TUNNEL,c.tunnelLeft,48,64,if (c.variant == 4) 176 else 48)
+                    // Keep ordinary routes jumpable without advertising a
+                    // slide. Every actual low gate meets the ceiling.
+                    if (c.variant == 4) c.block(WorldArt.TUNNEL,c.tunnelLeft,48,64,176)
+                    else c.block(WorldArt.ROCK,128,16,64,48)
                 }
                 1 -> c.step(96,80)
                 2 -> { c.step(48,80); c.step(144,144) }
@@ -1911,6 +2149,10 @@ internal class Atlas {
         motorTick = tick
         for (i in 0 until liftCount) {
             val c = cells[lifts[i]]
+            if (c.kind == Place.CRUMBLE) {
+                c.updateCrumble(body)
+                continue
+            }
             val platform = c.blocks[c.lift]
             val x = c.x+driveX(c,tick)
             val y = c.y+driveY(c,tick)

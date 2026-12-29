@@ -27,6 +27,22 @@ fun main(args: Array<String>) {
         g.font = Font("SansSerif", if (bold) Font.BOLD else Font.PLAIN, size)
         g.drawString(s,x,y)
     }
+    fun piece(x: Int, y: Int) {
+        g.color = Color(0xff60bf)
+        g.fillOval(x-7,y-5,8,8)
+        g.fillOval(x-1,y-5,8,8)
+        g.fillPolygon(intArrayOf(x-7,x+7,x),intArrayOf(y-1,y-1,y+6),3)
+        g.color = paper
+        g.fillRect(x-4,y-3,2,2)
+    }
+    fun gate(x: Int, y: Int) {
+        g.color = ink
+        g.fillRect(x-8,y-9,17,19)
+        g.color = hues[3]
+        g.fillPolygon(intArrayOf(x,x+8,x),intArrayOf(y-9,y,y+9),3)
+        g.color = paper
+        g.fillPolygon(intArrayOf(x,x-8,x),intArrayOf(y-9,y,y+9),3)
+    }
     fun skull(x: Int, y: Int) {
         g.color = ink
         g.fillRect(x-9,y-8,18,16)
@@ -70,9 +86,17 @@ fun main(args: Array<String>) {
         } else g.fillRoundRect(x-9,y-9,18,18,5,5)
         g.color = hues[c.zone]
         if (c.kind != Place.PASSAGE) g.drawRoundRect(x-9,y-9,18,18,5,5)
-        if (c.lowGate) {
+        if (c.id == world.deepGate) gate(x,y)
+        if (c.heartPiece) piece(x,y)
+        if (c.slideGate) {
             g.color = gold
-            g.fillRect(x-6,y-1,13,3)
+            g.fillRect(x-6,y+if (c.heartPiece) 6 else -1,13,3)
+        } else if (c.climb) {
+            text(when (c.kind) {
+                Place.ASCENT -> "2"
+                Place.NEEDLE -> "W"
+                else -> "↑"
+            },x-6,y+5,13,mint,true)
         } else if (c.trail == Trail.RUNWAY || c.trail == Trail.BREACH) {
             if (c.switchX != 0) {
                 g.color = gold
@@ -141,6 +165,11 @@ fun main(args: Array<String>) {
     text("Booster  /  Slide  /  Halo  /  Lance",col+30,776,16,paper)
     text("Jets  /  Breaker  /  Pinion  /  Kinetic",col+30,798,15,paper)
     text("R  Ripple     M  Seeker     U  High Jump",col+30,820,14,paper)
+    piece(51,763)
+    text("Heart piece",68,768,16,paper)
+    text("W   Wall jump       ↑   Vertical burst       Gold bar   Slide",225,768,16,mist)
+    gate(806,763)
+    text("Hell Gate  /  5 crystals",824,768,16,paper)
     text("Beyond the gates",36,813,26,paper,true)
     text("White doors lead to courts. Gold doors lead to vaults.  +  Map signal     ★  Memory",328,811,16,mist)
     val keys = arrayOf("The Lantern","Tidemother","Ash Stag","All five","The Mycelium","Bell Warden")

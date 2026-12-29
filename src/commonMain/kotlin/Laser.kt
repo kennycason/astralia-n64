@@ -61,9 +61,9 @@ internal class Laser {
         }
         // The dotted center stays fixed as the rails close in.
         if (vertical) {
-            for (i in 0 until h step 19) r.fillRect(x+HALF,y+i,1,6,PALE)
+            for (i in 0..h-1 step 19) r.fillRect(x+HALF,y+i,1,6,PALE)
         } else {
-            for (i in 0 until w step 19) if (x+i in -5..319) r.fillRect(x+i,y+HALF,6,1,PALE)
+            for (i in 0..w-1 step 19) if (x+i in -5..319) r.fillRect(x+i,y+HALF,6,1,PALE)
         }
     }
 }

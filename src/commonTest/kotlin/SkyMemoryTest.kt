@@ -54,18 +54,15 @@ class SkyMemoryTest {
         }
     }
 
-    @Test fun repeatableShuffleAndNoGearRequiredToClimbOrReturn() {
+    @Test fun repeatableLocationsAndNoGearRequiredToClimbOrReturn() {
         val w = Atlas()
         val runner = Runner(w)
-        val orders = mutableSetOf<List<Int>>()
+        val layouts = mutableSetOf<List<Int>>()
         for (seed in listOf(0,1,2,3,4,5,42,0x1af142,Atlas.MAX_SEED)) {
             w.generate(seed)
-            val order = w.skyMemories.toList()
-            orders.add(order)
             val positions = w.cells.filter { it.instrument }.map { it.id }
-            assertEquals((0 until Atlas.ZONES).toSet(),order.toSet())
+            layouts.add(positions)
             w.generate(seed)
-            assertEquals(order,w.skyMemories.toList())
             assertEquals(positions,w.cells.filter { it.instrument }.map { it.id })
             for (id in positions) {
                 val c = w.cells[id]
@@ -86,10 +83,33 @@ class SkyMemoryTest {
                 assertSame(base,w.cell(runner.x,runner.y))
             }
         }
-        assertTrue(orders.size >= 6)
+        assertTrue(layouts.size >= 2)
     }
 
-    @Test fun memoriesAreOptionalAndOnlyRestoreHealthOncePerRun() {
+    @Test fun theSameStarsAlwaysTraceTheLocalGuardian() {
+        val g = Astralia()
+        val constellations = mutableMapOf<String,List<List<Int>>>()
+        for (seed in listOf(42,0,0x1af142,Atlas.MAX_SEED)) {
+            g.begin(seed)
+            for (c in g.world.cells.filter { it.instrument }) {
+                g.visit(c)
+                g.update(pad(UP))
+                repeat(180) { g.update(idle) }
+                val r = g.frame(true)
+                val name = Atlas.guardians[c.zone]
+                assertTrue(name in r.labels())
+                val lines = (0 until r.commandCount).filter {
+                    r.commandField(it,0) == RenderCommandType.DRAW_LINE && r.commandField(it,5) == MINT
+                }.map { i -> (1..4).map { r.commandField(i,it) } }
+                assertTrue(lines.isNotEmpty())
+                assertEquals(constellations.getOrPut(name) { lines },lines)
+                g.update(pad(B))
+            }
+        }
+        assertEquals(Atlas.ZONES,constellations.values.distinct().size)
+    }
+
+    @Test fun memoriesAwakenTheirGuardianAndOnlyRestoreHealthOncePerRun() {
         for (keyboard in listOf(false,true)) {
             val g = Astralia(keyboardHints=keyboard).apply { begin(42) }
             val titles = mutableSetOf<String>()
@@ -113,6 +133,7 @@ class SkyMemoryTest {
                     val title = (0 until r.commandCount).single {
                         r.commandField(it,0) == RenderCommandType.DRAW_TEXT && r.commandField(it,3) == 2
                     }
+                    assertEquals(Atlas.guardians[z],r.commandText(title))
                     if (mesh) assertTrue(titles.add(r.commandText(title)))
                     assertTrue(Doors.courts[z] in r.labels())
                     for (i in 0 until r.commandCount) if (r.commandField(i,0) == RenderCommandType.DRAW_TEXT) {

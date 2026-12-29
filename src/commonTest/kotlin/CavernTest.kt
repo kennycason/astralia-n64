@@ -151,6 +151,7 @@ class CavernTest {
         val g = Astralia()
         g.begin(1)
         g.take(Gear.HALO)
+        g.awaken(0)
         val lair = g.world.cells[g.world.lairs[0]]
         g.body.reset(lair.x+80,lair.y+16)
         g.update(idle)
@@ -173,6 +174,7 @@ class CavernTest {
     @Test fun hydraHasThreeIndependentCrownsAndAShieldedCore() {
         val g = Astralia()
         g.begin(42)
+        g.openDeep()
         val c = g.world.cells[g.world.lairs[3]]
         g.body.reset(c.x+140,c.y+16)
         g.update(idle)
@@ -201,7 +203,8 @@ class CavernTest {
         assertTrue(f.petals.any { it.life > 0 })
         assertTrue(h.flash.all { it == 0 })
         g.strike(f.health,Hydra.CORE)
-        assertTrue(g.complete)
+        assertFalse(g.complete)
+        assertTrue(g.world.ascended)
     }
 
     @Test fun weatherAndStoneFitBothRenderersAtCorners() {

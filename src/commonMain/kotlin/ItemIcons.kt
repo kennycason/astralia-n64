@@ -13,7 +13,8 @@ private val gearId = RenderAssetId.sprite(SHEET)
 internal object AstraliaArt : PortableAssetCatalog by EmptyPortableAssetCatalog {
     override val spriteSheets = listOf(
         PortableSpriteSheetAsset(SHEET,"assets/gear.png",TILE,TILE,6),
-        PortableSpriteSheetAsset("instruments","assets/instruments.png",56,56,3)
+        PortableSpriteSheetAsset("instruments","assets/instruments.png",56,56,3),
+        PortableSpriteSheetAsset("skulls","assets/skulls.png",9,7,2)
     )
 }
 
@@ -52,7 +53,7 @@ internal fun RenderContext.itemIcon(item: Item, x: Int, y: Int, tint: Int) {
             star(x,y,13,PALE)
         }
         Item.BLOOM -> {
-            for (i in 0 until 32 step 4) {
+            for (i in 0..31 step 4) {
                 val u = x+wave[i]/14
                 val v = y+wave[(i+8) and 31]/14
                 drawTriangle(x,y,u-(v-y)/4,v+(u-x)/4,u+(v-y)/4,v-(u-x)/4,tint)

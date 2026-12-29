@@ -109,7 +109,9 @@ internal fun Astralia.guardianDoors(r: RenderContext, c: Chunk) {
         val wall = i < 2
         val x = left+when (side) { Way.W -> 9; Way.E -> 311; else -> 160 }
         val y = bottom-when (side) { Way.S -> 9; Way.N -> 231; else -> 77 }
-        if (wall && x !in -22..342 || !wall && y !in -24..264) continue
+        // The Hell Gate reaches farther into the room than a padlock.
+        val margin = if (c.id == world.deepGate) 100 else 24
+        if (wall && x !in -24..344 || !wall && y !in -margin..240+margin) continue
         val closed = c.exits and side == 0
         val lock = world.sealKey(c,side)
         val z = if (lock == Doors.ALL) 3 else Doors.inner.indexOf(lock)
@@ -143,8 +145,12 @@ internal fun Astralia.guardianDoors(r: RenderContext, c: Chunk) {
                 r.drawTriangle(u,y-6,u,y+6,u-d*8,y,glow)
             }
         }
+        if (lock == Doors.ALL) {
+            // A single row of sockets, even when both sides are visible.
+            if (c.id == world.deepGate) hellGate(r,side,x,y,closed)
+            continue
+        }
         if (!closed) continue
-        // Five inset lights on the final border track individual victories.
         val u = x+when (side) { Way.W -> 8; Way.E -> -8; else -> 0 }
         val v = y+when (side) { Way.S -> -9; Way.N -> 9; else -> 0 }
         for (d in -1..1 step 2) {
@@ -153,16 +159,5 @@ internal fun Astralia.guardianDoors(r: RenderContext, c: Chunk) {
             r.drawTriangle(u-12,v,u,v+14*d,u+12,v,metal)
         }
         r.padlock(u,v,if ((tick/24)%2 == 0) PALE else PINK)
-        if (lock == Doors.ALL) {
-            val wins = keys
-            for (j in 0..4) {
-                val offset = (j-2)*7
-                val px = if (wall) u else u+offset
-                val py = if (wall) v-36+offset else v+if (side == Way.S) -19 else 19
-                val goal = Doors.inner[if (j < 3) j else j+1]
-                r.fillRect(px-3,py-3,7,7,INK)
-                r.fillRect(px-1,py-1,3,3,if (wins and goal != 0) MINT else PINK)
-            }
-        }
     }
 }

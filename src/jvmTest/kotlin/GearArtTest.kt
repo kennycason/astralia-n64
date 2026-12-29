@@ -15,6 +15,10 @@ class GearArtTest {
         checkFrames("instruments",Atlas.ZONES)
     }
 
+    @Test fun liveAndBeatenGuardiansHaveDifferentMarkers() {
+        checkFrames("skulls",2)
+    }
+
     private fun checkFrames(id: String, count: Int) {
         val sheet = Astralia().assets.spriteSheets.single { it.id == id }
         val image = ImageIO.read(File(sheet.source))
