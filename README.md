@@ -816,9 +816,12 @@ dodges with starting equipment, damage across rooms and the draw budget.
 exercises both air pickup orders, gold walls, lift motion, hazard timing,
 route difficulty, all six scores and the return to Drift.
 
-[Score.kt](src/commonMain/kotlin/Score.kt) sequences a 24-bar surface theme,
-two eight-bar interior themes and a four-bar guardian theme per district
-at 60 ticks per second.
+[Score.kt](src/commonMain/kotlin/Score.kt) defines a 24-bar surface theme,
+two eight-bar interior themes and a four-bar guardian theme per district.
+Kengine's `StepSequencer` advances at 60 ticks per second. Each song has its
+own `StepPattern` so entering a different room theme starts on the first
+note even when both songs share a tempo. Give each bar one harmony digit
+and keep the melody rows and both rhythm rows the same length.
 Each district repeats its opening call every eight bars on a lute, water
 drop, anvil, bass pulse, hollow log or glass bell. The same instrument
 plays a variation inside the court. Electric keys, moving bass chords
@@ -828,9 +831,10 @@ The Empyrean and the Witness have separate eight-bar themes that share
 a rising figure and the Rime Choir chimes.
 
 On N64, Astralia uses Kengine’s CPU mixer. Channel zero sustains a chord
-while seven channels share percussion, melody and effects. Keep the
-outgoing chord at zero gain for six ticks so a buffer refill can pick up
-the fade. Cues use 5/3 gain after fades. The mixer smooths voice changes
+while seven channels share percussion, melody and effects. Kengine's
+`MusicLoop` fades the outgoing chord by 35 volume units per tick and
+holds it at zero for six ticks so a buffer refill can pick up the fade.
+Astralia scales authored levels by 5/3. The mixer smooths voice changes
 and limits combined peaks. Run `python3 tools/score.py` to regenerate
 the 667,216-byte PCM bank. Keep the number of instruments in sync with
 `n64.gradle.kts`.
@@ -839,7 +843,11 @@ Run `python3 tools/growls.py` to regenerate the six guardian voices in
 `assets/score`. They add 301,648 bytes of mono PCM to the N64 bank.
 Run `python3 tools/combat.py` to rebuild the eight short combat effects
 (63,816 bytes). [CombatSounds.kt](src/commonMain/kotlin/CombatSounds.kt)
-allows one of them per tick and spaces rapid impacts seven ticks apart.
+uses one `SoundCueSlot` for these effects. Impacts share a seven-tick
+cooldown and calls share a 36-tick cooldown. Calls and warnings take
+priority over impacts. A guardian's entrance growl mutes that tick's
+selection. [CombatSoundsTest.kt](src/commonTest/kotlin/CombatSoundsTest.kt)
+checks these rules.
 Run `python3 tools/resonance.py` to rebuild the low pickup, doorway and
 signal chords independently of the title music and Garden. Run
 `python3 tools/forge.py` to regenerate the Garden pilgrim GLB, sound cues and

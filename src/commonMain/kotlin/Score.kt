@@ -2,13 +2,23 @@ package game.astralia
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
+import com.kengine.audio.MusicLoop
+import com.kengine.audio.StepPattern
+import com.kengine.audio.StepSequencer
 
 // One eighth note per column, D3 F G A C D E F G A Bb C5. An asterisk plays
 // the district's own instrument in place of a drum, leaving a voice for FX.
 // L, M, H play that instrument in three registers. A short call returns
 // every eight bars and fragments of it follow the player indoors.
-private class Song(val ticks: Int, val harmony: String, val down: String, val answer: String,
-                   vararg val bars: String)
+private class Song(ticks: Int, val harmony: String, val down: String, val answer: String,
+                   vararg val bars: String) {
+    val pattern = StepPattern(ticks, down.length, bars.size)
+
+    init {
+        require(harmony.length == bars.size && answer.length == down.length)
+        for (bar in bars) require(bar.length == down.length)
+    }
+}
 
 // The same rising figure opens both sides of the last threshold.
 private val ascent = Song(13,"06245103","0-2--*-2","--2-1-2-",
@@ -136,32 +146,18 @@ internal class Score {
     private val low = IntArray(Atlas.ZONES) { AudioAssetId.sound("low$it") }
     private val high = IntArray(Atlas.ZONES) { AudioAssetId.sound("high$it") }
     private val accents = IntArray(Atlas.ZONES) { AudioAssetId.sound("accent$it") }
-    private var current: Song? = null
-    private var bar = 0
-    private var column = 0
-    private var age = 0
-    private var playing = 0
-    private var level = 0
-    private var quietTicks = 0
+    private val sequencer = StepSequencer()
 
     // An N64 buffer spans about 2.4 game ticks. Two ticks at zero could
     // disappear between polls, letting a chord cut off mid-wave. Leave
     // room for a mixer poll even when four updates share a frame.
-    private fun sustain(audio: AudioContext, chord: Int, gain: Int) {
-        val changing = playing != 0 && playing != chord && quietTicks < 6
-        val next = if (changing) playing else chord
-        val volume = if (changing) maxOf(0,level-21) else gain
-        if (playing != next || level != volume) audio.loopMusic(next,mixLevel(volume))
-        quietTicks = if (volume > 0) 0 else minOf(6,quietTicks+1)
-        playing = next
-        level = volume
-    }
+    private val music = MusicLoop(fadeStep = mixLevel(21), silentTicks = 6)
 
     fun play(g: Astralia, audio: AudioContext) {
         if (g.title || g.complete || g.releaseTicks >= 0) {
             val gain = if (g.title || g.endingTick >= Finale.DAWN) 106 else 34
-            sustain(audio,drift,gain)
-            current = null
+            music.sustain(audio,drift,mixLevel(gain))
+            sequencer.reset()
             return
         }
         val zone = if (g.inBattle) g.target.zone else g.here.zone
@@ -170,8 +166,8 @@ internal class Score {
         val duel = if (zone == Empyrean.ZONE) witness else battles[z]
         if (g.arrivalTicks > 0) {
             // Give the gate and the voice space before the first beat.
-            sustain(audio,pads[duel.harmony[0]-'0'],if (g.paused) 14 else 28)
-            current = null
+            music.sustain(audio,pads[duel.harmony[0]-'0'],mixLevel(if (g.paused) 14 else 28))
+            sequencer.reset()
             return
         }
         val song = when {
@@ -181,21 +177,17 @@ internal class Score {
             g.here.interior -> courts[z]
             else -> songs[z]
         }
-        if (song !== current) {
-            current = song
-            bar = 0
-            column = 0
-            age = 0
-        }
-        val beat = song.down.length
+        sequencer.tick(song.pattern)
+        val bar = sequencer.bar
+        val column = sequencer.step
+        val beat = song.pattern.stepsPerBar
         val chord = pads[song.harmony[bar]-'0']
-        val duration = song.ticks
-        // Reusing the same ID changes the volume without restarting the pad.
-        val edge = minOf(column*duration+age,((beat-column)*duration-age-4).coerceAtLeast(0))
+        val time = sequencer.tickInBar
+        val edge = minOf(time,(song.pattern.ticksPerBar-time-4).coerceAtLeast(0))
         val volume = if (g.deathTicks > 0) 18 else if (g.paused) 32 else if (g.here.vault) 64 else 89
         val gain = volume * minOf(12,edge/3*3) / 12
-        sustain(audio,chord,gain)
-        if (age == 0 && !g.paused && g.deathTicks == 0) {
+        music.sustain(audio,chord,mixLevel(gain))
+        if (sequencer.onStep && !g.paused && g.deathTicks == 0) {
             val note = song.bars[bar][column]
             val quiet = g.here.interior && !g.inBattle
             val lead = when (note) {
@@ -220,13 +212,6 @@ internal class Score {
             } else if (!quiet && drum != '-') {
                 val strength = if (drum == '2') 60 else if (g.inBattle) 105 else 95
                 audio.cue(drums[drum-'0'],strength)
-            }
-        }
-        if (++age == duration) {
-            age = 0
-            if (++column == beat) {
-                column = 0
-                bar = (bar+1)%song.bars.size
             }
         }
     }
