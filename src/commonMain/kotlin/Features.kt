@@ -109,17 +109,36 @@ internal fun Astralia.drawFeature(r: RenderContext, c: Chunk) {
     }
 }
 
+internal const val SPIKE_BED = -1
+private const val TEETH = 64
+private const val TOOTH_HEIGHT = 20
+private val Chunk.teethLeft get() = x+176
+
 private const val REACH = 52
 private const val HALF_HEIGHT = 15
 private val Chunk.nozzleY get() = y+if (variant and 1 == 0) 84 else 144
-private val Chunk.fromWest get() = ventSide.toInt() == Way.W
+private val Chunk.fromWest get() = ventSide == Way.W
 
 // Use the rolled terrain without consuming another generator draw. Keep a
 // full jump over floor vents and the whole central climb beside wall traps.
-internal fun Chunk.chooseVent(): Int {
-    if (crossing || feature || underpass || ramp || basin != 0 || trail != Trail.NONE ||
+internal fun Chunk.chooseTrap(): Int {
+    // Keep both entrances and the refill at x=80 clear. A fall through
+    // the overlook can be caught on either of its two side shelves.
+    if (basin == 3) return SPIKE_BED
+    if (crossing || feature || underpass || ramp || basin != 0 ||
+        trail != Trail.NONE && trail != Trail.SPUR ||
         seals != 0 || shortcutWalls != 0 || lair >= 0 || medium != null || sunblade ||
         item != 0 || door >= 0 || shrine || cache || chart || shard || lift >= 0) return 0
+    if (links == (Way.W or Way.E) && room != 0 && wisps == 0 &&
+        (trail == Trail.SPUR || zone < 2)) {
+        for (i in 0 until count) {
+            val b = blocks[i]
+            if (!b.oneWay && b.top > y+16 && b.bottom < y+168 &&
+                b.left < teethLeft+TEETH+24 && b.right > teethLeft-24) return 0
+        }
+        return SPIKE_BED
+    }
+    if (zone == 0 || trail != Trail.NONE) return 0
     if (zone >= 2 && links == (Way.W or Way.E)) {
         for (i in 0 until count) {
             val b = blocks[i]
@@ -161,8 +180,9 @@ private fun Runner.inVent(x0: Int, ground: Int, age: Int): Boolean {
 
 private fun extension(age: Int) = minOf(REACH,eruption(age))
 
-internal fun Chunk.erupting(tick: Int) = ventSide.toInt() != 0 && ventAge(tick) == RISE
+internal fun Chunk.erupting(tick: Int) = ventSide != 0 && ventAge(tick) == RISE
 internal fun Chunk.ventHits(b: Runner, tick: Int): Boolean {
+    if (spikeBed) return b.x >= teethLeft && b.x < teethLeft+TEETH && b.y < y+16+TOOTH_HEIGHT
     if (floorVent) return b.inVent(ventX,y+16,ventAge(tick))
     if (!wallVent || b.y >= nozzleY+HALF_HEIGHT || b.y+b.height <= nozzleY-HALF_HEIGHT) return false
     val reach = extension(ventAge(tick))
@@ -201,6 +221,11 @@ private fun Astralia.drawWallVent(r: RenderContext, c: Chunk) {
 internal fun Astralia.drawTraps(r: RenderContext, c: Chunk) {
     if (c.wallVent) return drawWallVent(r,c)
     val floor = cameraY+104-c.y
+    if (c.spikeBed) {
+        val x = c.teethLeft+160-cameraX
+        if (x in -TEETH..319 && floor in -4..260) r.spikes(x,floor,TEETH,TOOTH_HEIGHT)
+        return
+    }
     val left = 160-cameraX+c.x
     if (c.trial) {
         val side = if (c.shielded) c.exits else c.gates

@@ -93,7 +93,6 @@ class Astralia(
         private set
     internal var heartPieces = 0
         private set
-    private var arrivedFromRight = false
     internal var memories = 0
         private set
     internal var crossing = 0
@@ -404,7 +403,6 @@ class Astralia(
             fx = fx or 256
             tell("THE STILL POINT   HEALTH RESTORED")
         }
-        if (c.crossing) arrivedFromRight = body.x > c.centerX
         // A real walk crosses at a shared edge. A respawn, door or direct
         // relocation already has its own cut and should start in the new scene.
         if (reset || here.interior != c.interior || here.cosmic != c.cosmic ||
@@ -551,7 +549,7 @@ class Astralia(
     private fun doorStep() {
         if (--crossing != Doors.DURATION/2) return
         val dest = world.cells[here.door]
-        body.reset(dest.centerX,dest.y+16)
+        body.reset(dest.centerX,dest.y+16,keepCharge = true)
         firing = false
         aim.release()
         chargeTicks = 0
@@ -803,10 +801,11 @@ class Astralia(
             return
         }
         if (gateTicks > 0) {
-            when (++gateTicks) {
+            gateTicks++
+            when (gateTicks-GATE_HOLD) {
                 20,40,60,80,100 -> fx = 1024
                 112 -> fx = 32
-                GATE_DURATION -> {
+                GATE_OPENING -> {
                     gateTicks = -1
                     restoreGates()
                     grace = maxOf(grace,60)
@@ -861,7 +860,7 @@ class Astralia(
         // Doors and instruments require a fresh Up, separate from aiming.
         if (use && (nearDoor || nearInstrument) && !inBattle && !jump && !input.isPressed(InputButton.B) &&
             !input.isPressed(InputButton.R) &&
-            body.bank == 0 && body.slide == 0 && abs(input.leftStickX) < 400) {
+            body.slide == 0 && abs(input.leftStickX) < 400) {
             if (nearInstrument) {
                 newSkyMemory = !hasSkyMemory(here.zone)
                 if (newSkyMemory) {
@@ -1077,13 +1076,9 @@ class Astralia(
                 if (deathTicks > 0) return
             }
         }
-        if (!inBattle && c.pitHits(body,tick) && body.burst == 0) {
-            hurt()
-            if (deathTicks > 0) return
-            explode(body.x,body.y+12,c.zone)
-            body.reset(c.bankX(arrivedFromRight),c.y+16)
-        }
-        if (!inBattle && (c.feature && c.hazardHits(body,tick) || c.ventHits(body,tick))) {
+        // Keep steering and jumping out of a pit. Normal hit grace spaces
+        // out damage while the player is still below the surface.
+        if (!inBattle && (c.pitHits(body,tick) || c.feature && c.hazardHits(body,tick) || c.ventHits(body,tick))) {
             hurt()
             if (deathTicks > 0) return
         }
@@ -1094,7 +1089,7 @@ class Astralia(
     override fun audio(audio: AudioContext) {
         score.play(this,audio)
         if (fx and 1024 != 0)
-            score.crystalNote(audio,if (gateTicks > 0) gateTicks/20-1 else 5-(releaseTicks-102)/16)
+            score.crystalNote(audio,if (gateTicks > 0) (gateTicks-GATE_HOLD)/20-1 else 5-(releaseTicks-102)/16)
         for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.cue(sounds[i], levels[i])
         if (fx and 512 != 0) audio.cue(growls[if (target.cosmic) 5 else target.zone],136)
         combatSounds.play(audio,fx and 512 != 0 || complete)

@@ -125,8 +125,17 @@ internal fun Astralia.front(r: RenderContext) {
         return
     }
     val district = Atlas.startZone(seed)
-    r.fillRect(113,112,94,13,INK)
-    r.center(Atlas.names[district],115,Atlas.colors[district])
+    val region = Atlas.names[district]
+    val first = seedModifier(seed)
+    val last = seedSubject(seed)
+    val half = (region.length+first.length+last.length+4)*3
+    val x = 160-half
+    val divider = x+region.length*6+8
+    r.fillRect(x-6,112,2*half+12,13,INK)
+    r.drawText(region,x,115,Atlas.colors[district],1)
+    r.drawStar(divider,118,3,VIOLET)
+    r.drawText(first,divider+10,115,GOLD,1)
+    r.drawText(last,divider+16+first.length*6,115,GOLD,1)
     r.fillRect(63,126,194,87,INK)
     r.center("BEGIN",133,if (titleRow == 0) MINT else LILAC,2)
     val color = if (seedFocus) GOLD else LILAC

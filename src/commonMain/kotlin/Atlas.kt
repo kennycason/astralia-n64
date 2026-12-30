@@ -140,9 +140,11 @@ internal class Chunk(val id: Int) {
     var medium: MediumEnemy? = null
     var wounds = 0
     var feature = false
-    var ventSide: Byte = 0 // Way.S for the floor, Way.W/E for shaft walls.
-    val floorVent get() = ventSide.toInt() == Way.S
-    val wallVent get() = ventSide.toInt() == Way.W || ventSide.toInt() == Way.E
+    var trap: Byte = 0 // Fixed spikes or a timed vent facing into the room.
+    val spikeBed get() = trap.toInt() == SPIKE_BED
+    val ventSide get() = if (spikeBed) 0 else trap.toInt()
+    val floorVent get() = ventSide == Way.S
+    val wallVent get() = ventSide == Way.W || ventSide == Way.E
     val mutation get() = !sunblade && medium == null && !sentry && (id*13+variant*7+row)%9 < 4
     // Most enemies belong to the biome. Rare roaming sentries split the
     // rhythm in open rooms, including the deeper galleries.
@@ -481,11 +483,7 @@ internal class Atlas {
         // than leaving the last heart impossible to finish.
         for (z in 0 until ZONES) if (!addCourse(z)) return false
         for (z in 0 until ZONES) extendCourse(z)
-        for (c in cells) if (c.crossing) c.contour = when (c.zone) {
-            1 -> tidalBanks
-            2,3 -> lavaBanks
-            else -> Contour.FLAT
-        }
+        for (c in cells) if (c.crossing) c.contour = c.pitContour()
         unlock(0)
         markReachable(useExits=true)
         for (z in 0 until ZONES) if (z != 3) {
@@ -493,10 +491,10 @@ internal class Atlas {
             if (!connectCourt(z)) return false
         }
         for (c in cells) {
-            c.ventSide = 0
-            if (c.zone !in 1 until ZONES || c.interior || c.room == cells[lairs[c.zone]].room ||
+            c.trap = 0
+            if (c.zone !in 0 until ZONES || c.interior || c.room == cells[lairs[c.zone]].room ||
                 c.id == start || boosterRoute.way(c.id) != 0 || skillRoute.way(c.id) != 0) continue
-            c.ventSide = c.chooseVent().toByte()
+            c.trap = c.chooseTrap().toByte()
         }
         return true
     }

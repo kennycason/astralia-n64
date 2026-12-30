@@ -12,7 +12,7 @@ class CrossingReplay : PortableReplay<Astralia>(Astralia(true)) {
         private const val CINDER = 14 * Atlas.COLS + 13
         private const val SPORE = 19 * Atlas.COLS + 14
         private const val FIRST = 450
-        const val LENGTH = FIRST + 360
+        const val LENGTH = FIRST + 410
     }
 
     private val pad = InputState()
@@ -36,14 +36,18 @@ class CrossingReplay : PortableReplay<Astralia>(Astralia(true)) {
             game.cameraY = approach.y+102
         }
         pad.reset()
-        if (t in 30 until (if (cinder) 421 else 310)) {
-            pad.set(if (t < 215) InputButton.LEFT else InputButton.RIGHT)
+        val turn = if (cinder) 215 else 174
+        if (t in 30 until (if (cinder) 421 else 390)) {
+            pad.set(if (t < turn) InputButton.LEFT else InputButton.RIGHT)
             pad.set(InputButton.Z)
         }
         if (cinder && (t == 70 || t == 365)) {
             pad.set(InputButton.DOWN)
             pad.set(InputButton.A)
         }
+        // Clear the open thorn bed at full speed, then turn on the far
+        // bank. The return jump needs a longer hold from a slower start.
+        if (!cinder && (t in 126..140 || t in 216..254)) pad.set(InputButton.A)
         game.update(pad)
         if (t == 210 && game.here.id != approach.id - (if (cinder) 3 else 2) ||
             t == (if (cinder) FIRST-1 else LENGTH-FIRST-1) && game.here !== approach) fail()

@@ -157,6 +157,33 @@ class UpgradeTest {
         return g
     }
 
+    @Test fun storedChargeSurvivesDoorAndUpWithRStillLaunches() {
+        val g = storedBurst()
+        val door = g.world.cells[g.world.entrances[0]]
+        val b = g.body
+        b.translate(door.centerX-b.x,door.y+16-b.y)
+        g.update(idle)
+        assertTrue(g.nearDoor)
+        g.timer = 0
+        val r = RenderContext(512)
+        r.beginFrame(320,240,true)
+        g.draw(r)
+        assertTrue((0 until r.commandCount).any { r.commandText(it) == g.doorHint(door) })
+        val remaining = b.bank
+        assertTrue(remaining > 0)
+        val up = InputState().apply { set(InputButton.UP) }
+        g.update(up)
+        assertEquals(Doors.DURATION,g.crossing)
+        repeat(Doors.DURATION) { g.update(up) }
+        assertEquals(door.door,g.here.id)
+        assertEquals(remaining,b.bank)
+        g.update(idle)
+        up.set(InputButton.R)
+        g.update(up)
+        assertEquals(0,g.crossing)
+        assertTrue(b.burst > 0 && b.vy > 0 && b.bank == 0)
+    }
+
     @Test fun jumpAndSteerWithAStoredBurstThenLaunchAlongTheStick() {
         val g = storedBurst()
         val pad = InputState().apply { set(InputButton.A); set(InputButton.LEFT) }

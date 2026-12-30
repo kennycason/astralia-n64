@@ -107,18 +107,21 @@ internal fun Astralia.hellGate(r: RenderContext, side: Int, x: Int, y: Int, clos
     }
 }
 
-internal const val GATE_DURATION = 168
+internal const val GATE_HOLD = 60
+internal const val GATE_OPENING = 168
+internal const val GATE_DURATION = GATE_HOLD + GATE_OPENING
 
 // A front view keeps the five sockets in frame for floor and ceiling gates too.
 internal fun Astralia.openingGate(r: RenderContext) {
-    val t = gateTicks
+    // Let the player see the sealed doors before the first crystal flies.
+    val t = maxOf(0,gateTicks-GATE_HOLD)
     val split = (t-112).coerceIn(0,48)
     val gap = split*split/24
     r.clear(INK)
     r.verticalGradient(0xff250c1f.toInt(),0xff635dfa.toInt())
     for (i in 0..31) {
         val u = 80+i*97%160
-        val v = 207-(i*31+t*(1+i%3))%160
+        val v = 207-(i*31+gateTicks*(1+i%3))%160
         r.fillRect(u,v,2,3,if (i%2 == 0) GOLD else PINK)
     }
     // The road continues beyond the doors, towards the three crowns.

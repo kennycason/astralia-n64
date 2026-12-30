@@ -310,12 +310,19 @@ class AtlasTest {
                     check(c.shielded && c.exits == c.links && c.shortcutWalls == 0)
                     check(if (c.belfry) c.links == Way.W || c.links == Way.E else c.links == Way.S)
                 }
-                if (c.ventSide.toInt() != 0) {
+                if (c.spikeBed) {
+                    check(c.id != atlas.start && !c.interior && c.lair < 0 && c.medium == null)
+                    check(c.basin == 3 || c.links == (Way.W or Way.E))
+                    check(c.seals == 0 && c.shortcutWalls == 0 && !c.ramp && !c.feature)
+                    check(c.item == 0 && c.door < 0 && !c.shrine && c.wingGate == 0)
+                    check(atlas.boosterRoute.way(c.id) == 0 && atlas.skillRoute.way(c.id) == 0)
+                }
+                if (c.ventSide != 0) {
                     check(c.seals == 0 && c.shortcutWalls == 0)
                     if (c.floorVent) check(c.zone >= 2 && c.links == (Way.W or Way.E))
                     else {
                         check(c.wallVent && c.zone >= 1 && c.links and Way.N != 0)
-                        check(c.links and c.ventSide.toInt() == 0 && !c.enemy && c.wisps == 0)
+                        check(c.links and c.ventSide == 0 && !c.enemy && c.wisps == 0)
                         check(!c.course && c.wingGate == 0 && c.kind != Place.CHIMNEY && c.kind != Place.SWITCHBACK)
                     }
                     check(c.id != atlas.start && c.lair < 0 && !c.interior && !c.ramp && !c.feature)

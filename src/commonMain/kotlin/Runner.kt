@@ -96,9 +96,9 @@ internal class Runner(private val atlas: Atlas? = null) {
         py += dy * ONE
     }
 
-    fun reset(start: Int = Garden.START, floor: Int = 0) {
+    fun reset(start: Int = Garden.START, floor: Int = 0, keepCharge: Boolean = false) {
         speedTicks = 0
-        bank = 0
+        if (!keepCharge) bank = 0
         burst = 0
         slide = 0
         downHeld = false
@@ -420,7 +420,9 @@ internal class Runner(private val atlas: Atlas? = null) {
                 val oldX = previousX.coerceIn(ramp.x,ramp.x+320)
                 if (py == base+ramp.rampRise(oldX)*ONE) target = grade
             }
-            // Sideways motion can overtake the incline even during a jump.
+            // A step up a steep pool bank can outrun the first few pixels
+            // of a jump. Keep the ascent instead of cancelling the press.
+            if (ramp.crossing && vy > 0 && target <= grade) target = grade+vy
             if (py >= base && grade > floor) {
                 floor = grade
                 bridge = false

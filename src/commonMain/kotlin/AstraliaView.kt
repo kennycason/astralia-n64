@@ -131,7 +131,7 @@ private fun Astralia.scenery(r: RenderContext) {
         if (!inBattle) {
             roomLights(r,c)
             if (c.crossing || c.climb) drawCourse(r,c)
-            if (c.ventSide.toInt() != 0 || c.trial && c.shielded) drawTraps(r,c)
+            if (c.trap.toInt() != 0 || c.trial && c.shielded) drawTraps(r,c)
             if (c.feature || c.id == world.coast && c.kind == Place.TERRACE) drawFeature(r,c)
         }
         if (c.instrument) instrument(r,c)
@@ -585,9 +585,9 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
         here.shielded -> "STEP INSIDE TO CHALLENGE THE GUARD"
         !here.cosmic && !hasSkyMemory(here.zone) && world.sleepingSide(here) != 0 && !nearDoor ->
             wakeHint(here.zone)
-        nearInstrument && body.bank == 0 ->
+        nearInstrument ->
             if (hasSkyMemory(here.zone)) "UP   REPLAY SKY MEMORY" else Instruments.prompts[here.zone]
-        nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
+        nearDoor && timer <= 90 -> doorHint(here)
         here.id == world.deepGate && !nearDoor -> if (keys == Doors.ALL) "HELL GATE OPEN   VIOLET DEEP"
             else world.frontierHint(here,keys)
         nearHome -> "UP   GO HOME"

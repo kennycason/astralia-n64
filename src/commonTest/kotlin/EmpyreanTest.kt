@@ -151,6 +151,15 @@ class EmpyreanTest {
         }
     }
 
+    @Test fun witnessKeepsTheHardModeBonusOnTheReducedBaseLife() {
+        val g = sky()
+        g.visitWitness()
+        assertEquals(324,g.fight.maximum)
+        val fight = Patterns().apply { hard = true }
+        fight.enter(g.target,g.body,31)
+        assertEquals(388,fight.maximum)
+    }
+
     @Test fun stillPointRestoresHealthAndTheWalkHomeWaitsForThePlayer() {
         val g = sky()
         g.health = 1
@@ -214,7 +223,7 @@ class EmpyreanTest {
             g.visit(hall,hall.x+80)
             val shoot = pad(R,B,UP)
             repeat(1560) {
-                g.fight.health = if (it < 800) 360 else 170
+                g.fight.health = if (it < 800) g.fight.maximum else g.fight.maximum/2-10
                 if (it == 800) g.fight.changePhase(Empyrean.ZONE)
                 g.update(shoot)
                 checkFrame()

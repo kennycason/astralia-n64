@@ -294,6 +294,25 @@ class SignalTest {
         assertTrue(p.y < deck.top && !p.grounded)
     }
 
+    @Test fun seedLabelsUseBothHalvesOfTheCodeAndAllWordPairs() {
+        val labels = mutableSetOf<String>()
+        val subjects = mutableSetOf<String>()
+        for (seed in 0..4095) {
+            val first = seedModifier(seed)
+            val last = seedSubject(seed)
+            subjects.add(last)
+            assertTrue(labels.add("$first $last"))
+            assertTrue(first.length+last.length <= 18)
+            assertNotEquals(first,seedModifier(seed+1))
+            assertNotEquals(last,seedSubject(seed+1))
+        }
+        assertTrue("ASTRA" in subjects && "UNIVERSE" in subjects)
+        for (digit in 0..5) {
+            val seed = 1 shl (4*digit)
+            assertNotEquals(seedModifier(0)+seedSubject(0),seedModifier(seed)+seedSubject(seed))
+        }
+    }
+
     @Test fun titleAndPauseFitTheConsoleBuffer() {
         val g = Astralia()
         val r = RenderContext(512)
@@ -304,7 +323,7 @@ class SignalTest {
             .joinToString("") { r.commandText(it) }
         val district = Atlas.names[Atlas.startZone(g.seed)]
         val code = g.seed.toString(16).uppercase().padStart(6,'0')
-        assertEquals("ASTRALIA"+district+"BEGINSEED"+code+"MODECHILLHARDSHOW TIMEROFFONCHECKPOINTS ENABLED",text)
+        assertEquals("ASTRALIA"+district+seedModifier(g.seed)+seedSubject(g.seed)+"BEGINSEED"+code+"MODECHILLHARDSHOW TIMEROFFONCHECKPOINTS ENABLED",text)
         assertEquals(0,r.droppedCommandCount)
         g.begin(0x1af142)
         g.pausePage = PausePage.SETTINGS

@@ -4,18 +4,37 @@ import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
 import kotlin.math.abs
 
-// A crossing leaves 56 pixels of safe stone on both sides. Each arrangement
-// works in either direction, including the return trip without a stored burst.
-private const val BANK = 56
 private const val BREAK = 32
 private const val RESTORE = 108
 
-// Keep these separate from the landscape table. Growing a 16-element
-// enum to 18 would reserve another 128 KiB allocator page on N64.
-private fun banks(h: Int) = Contour(BANK/2,0, BANK-8,h, BANK-1,h, BANK,0,
-    319-BANK,0, 320-BANK,h, 328-BANK,h, 320-BANK/2,0)
-internal val tidalBanks = banks(44)
-internal val lavaBanks = banks(20)
+// Vary the gap and the route across it together, without rerolling the map.
+// Leave the cracked deck its own timing puzzle. The longest gaps have one
+// off-center foothold, and open gaps have enough dry ground for a run-up.
+private val Chunk.layout get() = (col+row+variant)%6
+internal val Chunk.pitBank get() = when {
+    kind == Place.CRUMBLE -> 56
+    layout < 2 -> 72
+    layout == 3 || layout == 4 -> 40
+    else -> 56
+}
+internal val Chunk.openGap get() = kind == Place.CROSSING && layout < 3
+
+// The four extra pixels above the highest wave contain the foam as well.
+// Keep these separate from the landscape table to reuse N64 allocation sizes.
+private fun banks(edge: Int, h: Int) = Contour(edge/2,0, edge-8,h, edge-1,h, edge,0,
+    319-edge,0, 320-edge,h, 328-edge,h, 320-edge/2,0)
+private val tidalBanks = banks(56,44)
+private val shortTide = banks(72,44)
+private val deepTide = banks(40,52)
+private val lavaBanks = banks(56,20)
+private val shortLava = banks(72,20)
+private val deepLava = banks(40,36)
+
+internal fun Chunk.pitContour() = when (zone) {
+    1 -> when (pitBank) { 40 -> deepTide; 72 -> shortTide; else -> tidalBanks }
+    2,3 -> when (pitBank) { 40 -> deepLava; 72 -> shortLava; else -> lavaBanks }
+    else -> Contour.FLAT
+}
 
 internal fun Chunk.courseTerrain() {
     crumble = 0
@@ -33,11 +52,15 @@ internal fun Chunk.courseTerrain() {
         }
         Place.CRUMBLE -> step(80+variant%3*16,64+variant/3*8)
         Place.CROSSING -> {
-            val low = (if (zone == 1) 64 else 56)+variant%3*8
-            val high = 72+variant/3*8
-            val inset = if (course) variant/4*8 else 0
-            block(WorldArt.SHELF,32+inset,if (variant%2 == 0) low else high,96,16)
-            block(WorldArt.SHELF,192-inset,if (variant%2 == 0) high else low,96,16)
+            if (openGap) return
+            if (pitBank == 40) {
+                block(WorldArt.SHELF,if (layout == 3) 88 else 136,72+variant%3*8,96,16)
+            } else {
+                val low = (if (zone == 1) 64 else 56)+variant%3*8
+                val high = 72+variant/3*8
+                block(WorldArt.SHELF,32,if (variant%2 == 0) low else high,96,16)
+                block(WorldArt.SHELF,192,if (variant%2 == 0) high else low,96,16)
+            }
         }
     }
 }
@@ -61,21 +84,31 @@ internal fun Chunk.updateCrumble(body: Runner) {
 
 private fun Chunk.depth(tick: Int): Int {
     val phase = crankPhase(tick)
+    val deep = pitBank == 40
     return when (zone) {
-        1 -> 8+minOf(phase,256-phase)/4
-        2,3 -> 11+wave[(tick/4+variant) and 31]/64
-        else -> 14
+        1 -> (if (deep) 16 else 8)+minOf(phase,256-phase)/4
+        2,3 -> (if (deep) 28 else 11)+wave[(tick/4+variant) and 31]/64
+        else -> if (deep) 28 else 20
     }
 }
 
 internal fun Chunk.pitHits(body: Runner, tick: Int): Boolean {
+    if (!crossing) return false
     val u = body.x-x
-    return crossing && u in BANK until 320-BANK && body.y < y+16+depth(tick)
+    val bank = pitBank
+    return u in bank until 320-bank && body.y < y+16+depth(tick)
 }
 
-// Use the arrival bank on a miss. Repeated damage while standing at the
-// bottom would let invincibility frames substitute for every jump.
-internal fun Chunk.bankX(fromRight: Boolean) = x+if (fromRight) 320-BANK/2 else BANK/2
+internal fun RenderContext.spikes(start: Int, base: Int, width: Int, height: Int) {
+    fillRect(start,base-2,width,5,INK)
+    for (i in 0 until width/16) {
+        val x = start+16*i
+        if (x !in -16..319) continue
+        val tip = base-height
+        drawTriangle(x,base,x+8,tip,x+16,base,PINK)
+        drawTriangle(x,base,x+8,tip,x+6,base,PALE)
+    }
+}
 
 internal fun Astralia.drawCourse(r: RenderContext, c: Chunk) {
     val left = c.x-cameraX+160
@@ -104,24 +137,25 @@ internal fun Astralia.drawCourse(r: RenderContext, c: Chunk) {
         return
     }
     if (base !in -16..350) return
-    val start = left+BANK
-    val end = left+320-BANK
+    val bank = c.pitBank
+    val start = left+bank
+    val end = left+320-bank
     val top = base-c.depth(tick)
     val acid = c.zone == 1
-    val liquid = acid || c.zone == 2 || c.zone == 3
-    val light = if (acid) 0xff36faff.toInt() else GOLD
-    r.fillRect(start,base-2,end-start,7,INK)
-    if (liquid) {
+    if (acid || c.zone == 2 || c.zone == 3) {
+        val light = if (acid) 0xff36faff.toInt() else GOLD
+        r.fillRect(start,base-2,end-start,7,INK)
         r.fillRect(start,top,end-start,base-top+3,if (acid) 0xff158aff.toInt() else 0xff3225c8.toInt())
         if (acid) {
             // A rolling lemon-yellow layer and bubbles under the surface
             // keep the rising acid distinct from the red furnace pools.
             val mid = (base+top)/2
             r.fillRect(start,top,end-start,mid-top,0xff0ac6ff.toInt())
+            val step = (end-start)/4
             for (i in 0..3) {
-                val u = start+52*i
+                val u = start+step*i
                 val w = (tick/3+i*9) and 31
-                r.drawTriangle(u,mid-1,u+52,mid-1,u+26,mid+(base-mid)*(256+wave[w])/640,0xff0ac6ff.toInt())
+                r.drawTriangle(u,mid-1,u+step,mid-1,u+step/2,mid+(base-mid)*(256+wave[w])/640,0xff0ac6ff.toInt())
                 val v = base-((tick/2+i*11) and 31)
                 if (v in top+5..base-3) {
                     val x = u+20+wave[w]/48
@@ -132,25 +166,21 @@ internal fun Astralia.drawCourse(r: RenderContext, c: Chunk) {
         }
         r.fillRect(start,top,end-start,3,light)
         // Face the inside edges of the banks all the way down to the bed.
-        val h = c.contour.rise(BANK-1)
+        val h = c.contour.rise(bank-1)
         r.fillRect(start-3,base-h,3,h+4,Atlas.colors[c.zone])
         r.fillRect(end,base-h,3,h+4,Atlas.colors[c.zone])
-    } else {
-        r.fillRect(start-2,base-3,4,7,GOLD)
-        r.fillRect(end-2,base-3,4,7,GOLD)
-    }
-    for (i in 0 until (320-2*BANK)/16) {
-        val x = start+16*i
-        if (x !in -16..319) continue
-        if (liquid) {
+        for (i in 0 until (end-start)/16) {
+            val x = start+16*i
+            if (x !in -16..319) continue
             val w = (tick/3+i*9) and 31
             r.drawTriangle(x,top+1,x+8,top-2-wave[w]/100,x+16,top+1,light)
             val dy = (tick/2+i*11) and 31
             if (dy < 14) r.fillRect(x+6,top-dy,2,2,if (dy < 7) PALE else light)
-        } else {
-            r.drawTriangle(x,base,x+8,top,x+16,base,PINK)
-            r.drawTriangle(x,base,x+8,top,x+6,base,PALE)
         }
+    } else {
+        r.spikes(start,base,end-start,base-top)
+        r.fillRect(start-2,base-3,4,7,GOLD)
+        r.fillRect(end-2,base-3,4,7,GOLD)
     }
     if (c.kind != Place.CRUMBLE) return
     val broken = c.crumble >= BREAK

@@ -63,7 +63,7 @@ class CourseTest {
         for (c in g.world.cells.filter { it.kind == Place.RUNWAY }) for (right in listOf(false,true)) {
             val dir = if (right) RIGHT else LEFT
             val run = pad(Z,dir)
-            g.visit(c,c.bankX(!right))
+            g.visit(c,c.x+if (right) 28 else 292)
             var t = 0
             while (!g.body.boosted && t++ < 90) g.update(run)
             assertTrue(g.body.boosted)
@@ -118,26 +118,71 @@ class CourseTest {
         }
     }
 
-    @Test fun aMissCostsOneHitAndReturnsToTheBankYouEnteredFrom() {
+    @Test fun stayInThePitDuringHitGraceAndJumpOutInEitherDirection() {
         val g = game()
-        for (c in g.world.cells.filter { it.course && it.crossing }) for (right in listOf(false,true)) {
-            val bank = c.bankX(right)
-            g.visit(g.world.cells[if (right) c.id+1 else c.id-1],c.x+if (right) 336 else -16)
-            g.visit(c,bank)
+        for (c in g.world.cells.filter { it.course && it.crossing }) for (dir in listOf(-1,1)) {
             g.health = g.capacity
             g.grace = 0
-            val walk = pad(if (right) LEFT else RIGHT)
-            repeat(2) {
-                repeat(6) { g.update(walk) }
-                assertNotEquals(bank,g.body.x)
-                var t = 0
-                do { g.update(walk) } while (g.body.x != bank && t++ < 40)
-                assertEquals(bank,g.body.x)
-                assertEquals(c.y+16,g.body.y)
-                assertTrue(g.body.grounded)
-                assertEquals(g.capacity-1,g.health)
+            g.visit(c)
+            assertEquals(g.capacity-1,g.health)
+            assertEquals(c.centerX,g.body.x)
+            assertTrue(g.body.grounded)
+            val grace = g.grace
+            repeat(grace-1) { g.update(idle) }
+            assertEquals(g.capacity-1,g.health)
+            g.update(idle)
+            assertEquals(g.capacity-2,g.health)
+            val walk = pad(if (dir > 0) RIGHT else LEFT)
+            repeat(8) { g.update(walk) }
+            val jump = pad(A,if (dir > 0) RIGHT else LEFT)
+            g.update(jump)
+            assertTrue(g.body.jumped)
+            var t = 0
+            while (!g.body.grounded && (g.body.x-c.centerX)*dir <= 160-c.pitBank && t++ < 100) g.update(jump)
+            assertTrue(g.here === c,"room ${c.id} x=${g.body.x-c.x}")
+            assertTrue(g.body.y > c.y+16 || (g.body.x-c.centerX)*dir >= 160-c.pitBank)
+            assertFalse(c.pitHits(g.body,g.tick))
+        }
+    }
+
+    @Test fun openAndDeepCrossingsLeaveRoomToRunAndSpikesReachEveryDistrict() {
+        val a = Atlas()
+        val b = Runner(a)
+        val zones = mutableSetOf<Int>()
+        var total = 0
+        var bare = 0
+        var single = 0
+        for (seed in 0..29) {
+            a.generate(seed)
+            for (c in a.cells) {
+                if (c.spikeBed) {
+                    zones.add(c.zone)
+                    b.reset(c.x+208,c.y+16)
+                    assertTrue(c.ventHits(b,0) && c.ventHits(b,90))
+                    b.reset(c.x+208,c.y+36)
+                    assertFalse(c.ventHits(b,0))
+                    b.reset(c.pickupX,c.y+16)
+                    assertFalse(c.ventHits(b,0))
+                }
+                if (!c.crossing) continue
+                total++
+                val shelves = (0 until c.count).count { c.blocks[it].oneWay }
+                if (c.openGap) {
+                    assertEquals(0,shelves)
+                    bare++
+                }
+                if (c.pitBank == 40) {
+                    assertEquals(1,shelves)
+                    if (c.zone == 2 || c.zone == 3) {
+                        b.reset(c.centerX,c.y+16+23)
+                        assertTrue((0..127).all { c.pitHits(b,it) })
+                    }
+                }
+                if (shelves == 1) single++
             }
         }
+        assertTrue(bare*3 > total && (bare+single)*5 > total*4)
+        assertEquals((0..5).toSet(),zones)
     }
 
     @Test fun solidBanksContainTheWholeTideAndLeaveDryRespawns() {
@@ -148,12 +193,12 @@ class CourseTest {
             assertTrue(pools.isNotEmpty())
             for (c in pools) {
                 val floor = c.y+16
-                val rim = c.rampRise(c.x+55)
+                val rim = c.rampRise(c.x+c.pitBank-1)
                 assertTrue(rim > 4)
-                assertEquals(rim,c.rampRise(c.x+264))
+                assertEquals(rim,c.rampRise(c.x+320-c.pitBank))
                 for (right in listOf(false,true)) {
-                    assertEquals(0,c.rampRise(c.bankX(right)))
-                    val edge = c.x+if (right) 263 else 56
+                    assertEquals(0,c.rampRise(c.x+if (right) 310 else 10))
+                    val edge = c.x+if (right) 319-c.pitBank else c.pitBank
                     b.reset(edge,floor)
                     assertTrue((0..255).all { c.pitHits(b,it) })
                     b.reset(edge,floor+rim-4) // Leave room for the wave tips too.
@@ -197,7 +242,7 @@ class CourseTest {
         val c = g.world.cells.first { it.kind == Place.CRUMBLE }
         val count = c.count
         val deck = c.blocks[count-1]
-        g.visit(c,c.bankX(false))
+        g.visit(c,c.x+28)
         repeat(120) { g.update(idle) }
         assertEquals(0,c.crumble.toInt())
         g.body.reset(c.centerX,deck.top)
@@ -207,7 +252,7 @@ class CourseTest {
         assertEquals(count-1,c.count)
         assertFalse(g.body.grounded)
         repeat(76) { g.update(idle) }
-        assertEquals(c.bankX(false),g.body.x)
+        assertEquals(c.centerX,g.body.x)
         assertEquals(count,c.count)
         assertEquals(0,c.crumble.toInt())
         assertSame(deck,c.blocks[c.count-1])
@@ -280,22 +325,26 @@ class CourseTest {
             a.openEmpyrean()
             a.unlock(Doors.ALL)
             for (c in a.cells) if (c.crossing) for (dir in listOf(-1,1)) {
-                b.reset(c.bankX(dir < 0),c.y+16)
+                b.reset(c.x+if (dir < 0) 315 else 5,c.y+16)
                 // Allow the brittle shelf to return before turning back.
                 repeat(110) { a.moveLifts(it,b) }
                 var t = 0
                 var jumps = 0
-                while ((b.x-c.centerX)*dir < 118 && t++ < 300) {
+                // Run across bare gaps. On the longer pools take off from
+                // the lip with a shorter jump to land on the lone shelf.
+                val highBank = c.pitBank == 40 && c.ramp
+                val takeoff = if (c.openGap) c.pitBank-20 else if (highBank) 34 else 21
+                while ((b.x-c.centerX)*dir < 160-c.pitBank && t++ < 300) {
                     a.moveLifts(t,b)
-                    val jump = t >= 9 && b.grounded
+                    val jump = (b.x-c.centerX)*dir >= takeoff-160 && b.grounded
                     if (jump) jumps++
-                    // Let go over the first of the paired ledges. Carry
-                    // full momentum for the single brittle platform.
-                    val steer = if (c.kind == Place.CROSSING && jumps == 1 && t > 22) 0 else dir
-                    b.step(steer,false,false,jump,b.vy > 0 || jump,false)
+                    val brake = !c.openGap && c.kind == Place.CROSSING && c.pitBank == 56 && jumps == 1 && t > 27
+                    val hold = !highBank || jumps > 1 || t < 45
+                    b.step(if (brake) 0 else dir,c.openGap,false,jump,hold,false)
                     assertFalse(c.pitHits(b,t),"seed $seed room ${c.id}, x=${b.x-c.x}")
                 }
                 assertTrue(t < 300)
+                if (c.openGap) assertEquals(1,jumps)
             }
         }
     }
@@ -306,7 +355,7 @@ class CourseTest {
             val g = game(seed)
             g.capacity = 21
             g.health = 21
-            for (c in g.world.cells) if (c.course || c.crossing || c.wallVent || c.kind == Place.SWITCHBACK) {
+            for (c in g.world.cells) if (c.course || c.crossing || c.wallVent || c.spikeBed || c.kind == Place.SWITCHBACK) {
                 g.visit(c,c.x+32)
                 g.cameraX = c.centerX
                 g.cameraY = c.y+105

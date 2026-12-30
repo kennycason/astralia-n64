@@ -17,12 +17,14 @@ The hand-built [Garden](GARDEN.md) is also playable separately.
 ## Begin a run
 
 **Begin** starts the six-digit hexadecimal seed shown on the title screen.
-The district above **Begin** previews where you’ll start. Two codes can
-start in the same district and give you different maps. Try `000000` and
-`000001` for two versions of Lotus Dusk. The game rolls once when you
-reach the title. Move Down to **Seed** to edit it or to **Mode** to
-choose **CHILL** or **HARD**. Both use the same
-world for a given seed. CHILL has checkpoints. HARD gives enemies and
+Above **Begin**, the starting district appears beside a gold seed name.
+For example, `000000` starts in Lotus Dusk and is called **Silent Universe**.
+Try `000001` for a different map in the same district. The 4,096 names
+can repeat, so share the six digits to replay an exact map.
+
+The game rolls once when you reach the title. Move Down to **Seed** to
+edit it or to **Mode** to choose **CHILL** or **HARD**. Both use the
+same world for a given seed. CHILL has checkpoints. HARD gives enemies and
 guardians more life, reduces the grace period after a hit, and ends the
 run on death. Select **Begin** or press Start to play. The HARD results
 show your time and a star for each guardian defeated. The seed stays
@@ -164,8 +166,9 @@ and Rime Choir have tougher enemies even when you start there.
    lights up in the defeated guardian’s color. A closed gate names a
    guardian you still need to defeat.
 9. Bring all five crystals to the **Hell Gate**. When you reach its
-   approach, the crystals take their places and the doors part. The
-   passage stays open for the rest of the run. Inside Violet Deep,
+   approach, the sealed doors stay in view for one second. The crystals
+   then fly into their sockets and the doors part. The passage stays
+   open for the rest of the run. Inside Violet Deep,
    climb **Empty Cathedral**. Tap **Up** at the orrery to awaken **Iris,
    Night Hydra** and open the way to her hall.
 10. Break the crowns and defeat the eye to earn the **sixth crystal**.
@@ -303,7 +306,7 @@ jet or a row of spikes. The arrow flashes pink before the trap fires.
 Climb near the middle or wait for the spikes to pull back. You can run
 under both kinds of trap.
 
-Medium patrols and duel guards have about 50% more health than in v0.21.
+Medium patrols and duel guards get a 50% health bonus, rounded up.
 The bonus applies after district, victory and difficulty bonuses. Their
 attack timing and damage stay the same.
 
@@ -384,7 +387,7 @@ Hold **Down + A** to drop back through a well. Ordinary jumps are enough
 for the full climb. The **Still Point** restores your health on your first
 visit and sets a CHILL checkpoint before the last hall.
 
-The Witness has 360 health on CHILL and 432 on HARD. Aim at the mask.
+The Witness has 324 health on CHILL and 388 on HARD. Aim at the mask.
 When the rings draw in, prepare to dodge the volley. At half health the
 sky goes dark, a third eye opens and a second fan comes from the other
 side of the mask. Watch for the converging chimes and the opening in
@@ -533,9 +536,15 @@ link six crossings before the climb. Jump over pink spikes, bubbling
 yellow-orange acid in Tidal Vault and red lava in Cinder Wood and Violet
 Deep. The sloped stone banks stay dry even at high tide.
 
-A cracked gold platform gives you just over half a second after landing
-before it falls. If you miss, you take a hit and return to the bank you
-entered from. Watch for the gold platform to reappear before trying again.
+Gaps range from 176 to 240 pixels. Take a running jump over the open
+ones. The longest pits are deeper and have a single landing off to one
+side. A cracked gold platform falls just over half a second after you
+land on it, then reappears.
+
+If you fall in, keep moving and jump out. You take damage where you land
+and can take another hit when the grace period ends. Look for pink spikes
+with white edges in the pits and on shorter stretches of floor in galleries
+and overlooks. The spikes stand 20 to 28 pixels tall.
 
 | Districts | Climb | Try this |
 |---|---|---|
@@ -576,7 +585,9 @@ into a jump. A fresh Down tap takes priority if you press R at the same
 time. Pressing **Down + A** together still slides or drops through a ledge.
 
 Gold sparks orbit you while the charge is stored. You can move and jump
-with **A**. Aim and tap **R** again to launch. The arrow previews the
+with **A**. Release **B** and **R**, then tap **Up** in a doorway to
+carry the charge through. **Up + R** still launches you vertically.
+Aim and tap **R** to launch in other directions. The arrow previews the
 direction, including downward in the air. On Mac, use **Shift**, **Down**,
 **Space** and **E**.
 
@@ -613,10 +624,10 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   Lotus Dusk on seed `000002`. It starts after The Lantern with Plume,
   Speed Booster, Slide and Jet Wings. It slides into Cinder Wood and back,
   skips to the higher approach, then crosses into Spore Hollow and back.
-  Each 810-tick lap takes about 13.5 seconds at 60 Hz. The district name
+  Each 860-tick lap takes about 14.3 seconds at 60 Hz. The district name
   appears below the health bar. Restart the ROM to exercise first-time
   mesh recording again. Later laps reuse the display lists.
-- `build/n64/astralia-replay.z64` loops a 24,352-tick diagnostic. It collects
+- `build/n64/astralia-replay.z64` loops a 24,412-tick diagnostic. It collects
   the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
   collects Slide outside, finds the map inside, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate and slides under it. After editing the seed,
@@ -812,7 +823,7 @@ across 10,001 sampled seeds.
 pickup choices on seeds `000002` and `000003` with controller inputs.
 For each seed, they also run through the three diamond-marked walls
 and check that the new passages stay open. On seed `1AF142`
-there are 165 distinct interior layouts in the non-boss screens, comparing
+there are 160 distinct interior layouts in the non-boss screens, comparing
 platform and obstacle bounds without the floor, ceiling, walls or scenery.
 
 [Astralia.kt](src/commonMain/kotlin/Astralia.kt) and Garden's

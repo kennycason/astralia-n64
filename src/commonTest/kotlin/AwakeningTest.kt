@@ -160,7 +160,7 @@ class AwakeningTest {
                     g.draw(r)
                     assertEquals(0,r.droppedCommandCount)
                     assertTrue((0 until r.commandCount).any { k ->
-                        r.commandText(k) == if (it < 111) "HELL GATE" else "VIOLET DEEP"
+                        r.commandText(k) == if (it < GATE_HOLD+111) "HELL GATE" else "VIOLET DEEP"
                     })
                 }
             }

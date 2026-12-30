@@ -387,7 +387,7 @@ class GameplayTest {
         for (seed in 1..24) {
             a.generate(seed)
             for (c in a.cells) if (c.wallVent) {
-                val side = c.ventSide.toInt()
+                val side = c.ventSide
                 sides.add(side)
                 zones.add(c.zone)
                 val start = (0 until 128).single { c.erupting(it) }

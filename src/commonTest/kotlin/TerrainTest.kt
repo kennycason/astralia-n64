@@ -45,9 +45,13 @@ class TerrainTest {
         }
         val expected = with(Contour) {
             setOf(CREST,WIDE_CREST,FOOTHILLS,SADDLE,TERRACES,MESA,PEAK,SCARP,WEST_BANK,EAST_BANK,
-                CAVE_WEST,CAVE_MIDDLE,CAVE_EAST,RIDGE_WEST,RIDGE_EAST,tidalBanks,lavaBanks)
+                CAVE_WEST,CAVE_MIDDLE,CAVE_EAST,RIDGE_WEST,RIDGE_EAST)
         }
-        assertEquals(expected,seen)
+        val banks = (1..2).flatMap { z -> (0..5).map { v ->
+            Chunk(0).apply { zone = z; kind = Place.CROSSING; variant = v }.pitContour()
+        } }.toSet()
+        assertEquals(6,banks.size)
+        assertEquals(expected+banks,seen)
     }
 
     @Test fun burstCrossesTheCrownWithoutLosingSpeedOrContact() {

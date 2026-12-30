@@ -120,7 +120,7 @@ internal class Patterns {
                 2 -> 84+pressure*12
                 4 -> 144+pressure*18
                 5 -> 150+pressure*18
-                Empyrean.ZONE -> 360
+                Empyrean.ZONE -> 324
                 else -> Hydra.LIFE
             }
             if (hard) life+life/5 else life
