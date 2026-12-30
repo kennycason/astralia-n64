@@ -111,6 +111,7 @@ internal class Bolt {
         private set
     var dy = 0
         private set
+    private var pierced = -1
     var power = 1
         private set
     var kind = 0
@@ -133,7 +134,8 @@ internal class Bolt {
         py = y * 256
         dx = vx
         dy = vy
-        power = if (item == Relic.PRISM) 3 else 1
+        pierced = -1
+        power = when (item) { Relic.HOLY -> 4; Relic.PRISM -> 3; else -> 1 }
         kind = item
         life = flight
     }
@@ -205,7 +207,7 @@ internal class Bolt {
         for (i in 0..2) if (c.wisps and (1 shl i) != 0 &&
             abs(x-c.wispX(i,w.tick)) <= 8+radius && abs(y-c.wispY(i,w.tick)) <= 8+radius) {
             w.scatter(c,i)
-            if (kind != Relic.RIPPLE) {
+            if (kind != Relic.RIPPLE && kind != Relic.HOLY) {
                 life = 0
                 return
             }
@@ -213,14 +215,17 @@ internal class Bolt {
         val medium = c.medium
         if (c.enemy && abs(x-w.enemyX(c)) <= (medium?.rx ?: 12)+radius &&
             abs(y-w.enemyY(c)) <= (medium?.ry ?: 12)+radius) {
-            life = 0
+            if (kind == Relic.HOLY && !c.trial) {
+                if (pierced == c.id) return
+                pierced = c.id
+            } else life = 0
             w.strike(damage,victim=c)
         } else if (w.inBattle) {
             val part = if (w.hydraBattle) target.hydra.partAt(target,x,y,radius+1,radius+1) else -1
             val hit = if (w.hydraBattle) part >= 0 else abs(x-target.x) <= 28+radius && abs(y-target.y) <= 28+radius
             if (!hit) return
             life = 0
-            w.strike(damage,part)
+            w.strike(if (kind == Relic.HOLY && w.target.cosmic) damage+3 else damage,part)
         }
     }
 

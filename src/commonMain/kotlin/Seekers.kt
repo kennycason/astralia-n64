@@ -213,6 +213,21 @@ internal fun RenderContext.beamTrail(b: Bolt, x: Int, y: Int) {
     val u = b.dx
     val v = -b.dy
     when (b.kind) {
+        Relic.HOLY -> {
+            for (i in 0..2) {
+                val d = 8+i*9
+                val hue = if (i == 0) GOLD else if (i == 1) PINK else MINT
+                drawTriangle(x-u*d/256+v/64,y-v*d/256-u/64,x-u*d/256-v/64,y-v*d/256+u/64,
+                    x-u*(d+13)/256,y-v*(d+13)/256,hue)
+            }
+            val dx = wave[(b.life*2) and 31]/26
+            val dy = wave[(b.life*2+8) and 31]/26
+            for (s in -1..1 step 2) {
+                drawLine(x+dx*s,y+dy*s,x+dy,y-dx,GOLD)
+                drawLine(x+dx*s,y+dy*s,x-dy,y+dx,GOLD)
+                fillRect(x+dx*s-1,y+dy*s-1,3,3,PALE)
+            }
+        }
         Relic.RIPPLE -> {
             // The orbit expands with the actual damage radius. A narrow
             // forward axis makes the near and far sides trade places.

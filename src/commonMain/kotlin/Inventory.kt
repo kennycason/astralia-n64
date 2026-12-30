@@ -12,6 +12,7 @@ internal enum class Item(val label: String, val gear: Int = 0, val relic: Int = 
     ECHO("ECHO",gear=Gear.ECHO,beam=Relic.ECHO),
     PRISM("PRISM",relic=Relic.PRISM,beam=Relic.PRISM),
     ORBIT("ORBIT",relic=Relic.ORBIT,beam=Relic.ORBIT),
+    HOLY("HOLY BEAM",gear=Gear.HOLY,beam=Relic.HOLY),
     RIPPLE("RIPPLE",gear=Gear.RIPPLE,beam=Relic.RIPPLE),
     SEEKER("TIDE SEEKER",gear=Gear.SEEKER),
     SALVO("ASH SEEKER",gear=Gear.SALVO),
@@ -168,6 +169,8 @@ private fun Astra.describe(r: RenderContext, item: Item) {
             if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
             if (keys) "E AIM   SHIFT + E STRAFE." else "R AIM   Z + R STRAFE.",
             "RESELECT A BEAM FOR PULSE.")
+        Item.HOLY -> r.lines("LIGHT THROUGH MATTER.", "PIERCES ORDINARY FOES.",
+            "BURNS THE WITNESS.", "EQUIP FROM INVENTORY.")
         Item.ECHO -> r.lines("ECHO FLIES BESIDE YOU.",
             "DIRECT HIT   1X DAMAGE", "BOUNCE FOR 2X, 3X OR 4X.",
             if (keys) "U   ECHO / PULSE" else "C-UP   ECHO / PULSE")

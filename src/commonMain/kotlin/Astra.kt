@@ -48,8 +48,8 @@ class Astra(
     // 0 is waiting for the player, positive ticks animate the sockets, -1 is open.
     internal var gateTicks = 0
         private set
-    internal val homeward get() = world.ascended && !world.cells[Empyrean.HALL].boss
-    internal val nearHome get() = here.id == Empyrean.HOME && homeward && atCenter
+    internal val homeward get() = world.ascended && !world.cells[world.tower.hall].boss
+    internal val nearHome get() = here.id == world.tower.home && homeward && atCenter
     // The camera cell and the encounter have different lifetimes.
     internal var target = here
         private set
@@ -111,7 +111,7 @@ class Astra(
     internal val nearThrone get() = here.throne && atCenter
     internal val nearInstrument get() = here.instrument && atCenter
     internal fun hasSkyMemory(z: Int) = skySeen and (1 shl z) != 0
-    internal fun mapped(c: Chunk) = c.zone >= 0 && (c.cosmic || c.seen || !c.secret &&
+    internal fun mapped(c: Chunk) = c.zone >= 0 && (c.cosmic && !c.tower || c.seen || !c.secret &&
         (if (c.vault) memories else charts) and (1 shl c.zone) != 0)
     internal var irisFall = 0
         private set
@@ -485,11 +485,11 @@ class Astra(
             timer = 0
             if (c.id == Empyrean.ENTRY && !here.cosmic) tell("THE EMPYREAN")
             else if (!c.seen && c.lair < 0 && !c.enemy && !c.crossing) {
-                val line = Empyrean.thought(c.room)
+                val line = c.thought()
                 if (line.isNotEmpty()) tell(line)
             }
         }
-        if (c.id == Empyrean.REST && !c.seen) {
+        if (c.id == world.tower.rest && c.cosmic && !c.seen) {
             dirty = true
             checkpoint = c.id
             health = capacity
@@ -502,7 +502,7 @@ class Astra(
             abs(here.col-c.col)+abs(here.row-c.row) != 1) {
             backdrop = c
             settling = 0
-        } else if (here.zone != c.zone || c.cosmic && (here.row != c.row || here.easternSky != c.easternSky)) settling = 0
+        } else if (here.zone != c.zone || c.cosmic && (here.sky != c.sky)) settling = 0
         here = c
         if (!c.seen) explored = true
         c.seen = true
@@ -523,7 +523,7 @@ class Astra(
     private fun settleScene() {
         val c = here
         if (inBattle || c.zone == backdrop.zone && (!c.cosmic ||
-            c.row == backdrop.row && c.easternSky == backdrop.easternSky)) {
+            c.sky == backdrop.sky)) {
             backdrop = c
             settling = 0
             return
@@ -587,6 +587,7 @@ class Astra(
     }
 
     private fun startTrial(c: Chunk) {
+        if (c.archangel && body.x-c.x !in 24..296) return
         if (body.y < c.y+16 || c.belfry && body.x-c.x !in 36..284) return
         world.trialDoor(c,true)
         fight.enter(c,body,owned)
@@ -623,6 +624,7 @@ class Astra(
             Gear.RAPID -> "ALL BEAMS FIRE FASTER"
             Gear.WARD -> "ABSORBS A HIT EVERY EIGHT SECONDS"
             Gear.COIL -> "STORED BURSTS LAST SIX SECONDS"
+            Gear.HOLY -> "PIERCES FOES   SEARS THE WITNESS"
             Gear.RIPPLE -> if (keyboardHints) "I   EXPANDING WAVE BEAM" else "C-DOWN   EXPANDING WAVE BEAM"
             Gear.ECHO -> if (keyboardHints) "U   BOUNCE SHOTS FOR MORE DAMAGE" else "C-UP   BOUNCE SHOTS FOR MORE DAMAGE"
             else -> when (missileCount) {
@@ -670,7 +672,7 @@ class Astra(
         val firstVisit = !dest.seen
         enter(dest,true)
         pickupTicks = 0
-        val needsMap = dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0 && firstVisit
+        val needsMap = !dest.cosmic && dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0 && firstVisit
         tell(when {
             !needsMap -> dest.placeName()
             dest.row == Atlas.COURT -> "SEEK THE SIGNAL   ONE LEVEL UP"
@@ -683,6 +685,10 @@ class Astra(
         if (c.chart) {
             c.chart = false
             charts = charts or (1 shl c.zone)
+            if (c.tower) {
+                announce("WHITE TOWER","THE CROWN WAITS ABOVE","TOWER MAP",150)
+                return
+            }
             val hint = when (world.cells[c.id+Atlas.COLS].item) {
                 Gear.JETS -> "JET WINGS ABOVE"
                 Gear.SLIDE -> "SLIDE ABOVE"
@@ -711,6 +717,7 @@ class Astra(
     internal fun strike(damage: Int, part: Int = -1, victim: Chunk = target) {
         if (victim.boss && (!inBattle || arrivalTicks > 0 || victim !== target)) return
         if (!victim.boss && !victim.enemy || victim.shielded) return
+        val wasSelf = victim.cosmic && fight.transcendent
         val wasLate = if (hydraBattle) fight.hydra.exposed else fight.secondPhase
         val hit = if (victim.boss && hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
         if (hit == 0) return
@@ -732,7 +739,8 @@ class Astra(
             fight.health = maxOf(0,fight.health-hit)
             fight.flash = 5
             if (fight.health > 0) {
-                if (victim.boss && !wasLate && (if (hydraBattle) fight.hydra.exposed else fight.secondPhase)) {
+                if (victim.boss && ((!wasLate && (if (hydraBattle) fight.hydra.exposed else fight.secondPhase)) ||
+                        victim.cosmic && !wasSelf && fight.transcendent)) {
                     fight.changePhase(victim.zone)
                     fx = fx or 512
                 }
@@ -797,9 +805,14 @@ class Astra(
             if (victim.trial) dirty = true else explored = true
             victim.enemy = false
             counterfire.forget(victim)
-            if (victim.item != 0) {
+            if (victim.id == world.tower.bellRoom) {
+                health = capacity
+                if (!world.cells[world.tower.rest].seen && !homeward) checkpoint = victim.id
+                tell("THE QUIET BELL   HEALTH RESTORED")
                 fx = fx or 256
-            } else if (health < capacity && (victim.variant % 3 == 0 || owned and Relic.BLOOM != 0)) victim.cache = true
+            } else if (victim.item != 0) {
+                fx = fx or 256
+            } else if (!victim.shrine && health < capacity && (victim.variant % 3 == 0 || owned and Relic.BLOOM != 0)) victim.cache = true
         }
     }
 
@@ -1094,7 +1107,7 @@ class Astra(
         collect(c)
         if (c.chart || c.shard) discover(c)
         val atShrine = abs(body.x - c.pickupX) < 18 && body.y < c.y+47
-        if (c.shrine && atShrine) {
+        if (c.shrine && !c.enemy && atShrine) {
             c.shrine = false
             capacity++
             health = capacity
@@ -1112,7 +1125,7 @@ class Astra(
                 else -> "3 PIECES   MAX HEALTH INCREASED"
             }
             announce(if (c.trail == Trail.REFUGE) "REFUGE" else "HEART SPIRE",hint,"HEALTH RESTORED")
-        } else if (c.cache && !c.heartPiece && atShrine && health < capacity) {
+        } else if (c.cache && !c.trial && !c.heartPiece && atShrine && health < capacity) {
             c.cache = false
             explored = true
             health++
@@ -1144,6 +1157,7 @@ class Astra(
             cooldown = when (selected) {
                 Relic.PRISM -> 24
                 Relic.ECHO -> 17
+                Relic.HOLY -> 18
                 Relic.ORBIT, Relic.RIPPLE -> 15
                 else -> 10
             }

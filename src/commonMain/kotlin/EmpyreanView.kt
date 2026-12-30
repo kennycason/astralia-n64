@@ -46,8 +46,13 @@ internal fun Astra.skyGate(r: RenderContext, c: Chunk) {
 // The sky changes as the climb turns back across itself. The lowest
 // horizon is a sea, the middle one inverted, the last a field of light.
 private fun Astra.firmament(r: RenderContext) {
-    val level = backdrop.row-Atlas.SURFACE
-    if (backdrop.easternSky) return choirSky(r,level == 1)
+    when (backdrop.sky) {
+        1 -> return ivoryHalls(r)
+        2 -> return choirSky(r)
+        4 -> return goldenTide(r)
+        5,6 -> return mirrors(r,backdrop.sky == 6)
+    }
+    val level = if (backdrop.tower) 1 else 0
     val night = (inBattle && fight.secondPhase) || releaseTicks in 0..71
     val top = when {
         night -> INK
@@ -62,7 +67,7 @@ private fun Astra.firmament(r: RenderContext) {
         else -> 0xffb4eaff.toInt()
     }
     r.verticalGradient(top,horizon)
-    val mid = 160+(world.cells[Empyrean.ENTRY].centerX+1440-cameraX)/21
+    val mid = 160+((if (backdrop.tower) 1920 else world.cells[Empyrean.ENTRY].centerX+640)-cameraX)/21
     val line = if (level == 1) 69 else 155
     val dir = if (level == 1) -1 else 1
     val y = line-dir*44+wave[(tick/14) and 31]/64
@@ -161,16 +166,33 @@ private fun Astra.skyTile(r: RenderContext, b: Block) {
 
 internal fun Astra.drawEmpyrean(r: RenderContext) {
     if (here.temple) cloister(r) else firmament(r)
+    if (!here.tower && !here.temple) whiteTower(r)
     window.update(world,here,cameraX,cameraY)
     world.visit(cameraX-160,cameraY-120,cameraX+159,cameraY+119) { c ->
         if (!window.shows(c)) return@visit
         for (i in 0 until c.count) skyTile(r,c.blocks[i])
         if (c.crossing) drawCourse(r,c)
         if (c.id == Empyrean.ENTRY) skyGate(r,c)
-        if (c.temple || c.door >= 0) sanctuary(r,c)
+        if (c.temple || c.door >= 0 && c.id != Tower.DOOR) sanctuary(r,c)
+        if (c.chart) {
+            val x = c.centerX-cameraX+160
+            val y = cameraY+76-c.y
+            r.drawStar(x,y,17,INK)
+            r.fillRect(x-3,y-12,7,25,MINT)
+            r.fillRect(x-12,y-3,25,7,MINT)
+            r.drawStar(x,y,7,PALE)
+        }
+        if (c.item == Gear.HOLY && !c.enemy) {
+            val x = c.itemX+160-cameraX
+            val y = cameraY+120-c.itemY
+            r.drawStar(x,y,14,GOLD)
+            r.nimbus(x,y,17,MINT)
+            r.drawStar(x,y,9,PALE)
+        }
+        if (c.shielded) drawTraps(r,c)
         if (c.enemy) angel(r,c)
-        if (c.cache) drawHeartPiece(r,c)
-        if (c.id == Empyrean.HOME) homeLight(r,c)
+        if (!c.enemy && (c.cache || c.shrine)) drawHeartPiece(r,c)
+        if (c.id == world.tower.home) homeLight(r,c)
         if (c.exits and Way.N != 0) {
             val x = c.centerX-cameraX+160
             val y = cameraY+36-c.y
@@ -179,7 +201,7 @@ internal fun Astra.drawEmpyrean(r: RenderContext) {
                 r.drawTriangle(x-8,v,x+8,v,x,v-6,if ((tick/9)%3 == i) IVORY else LAPIS)
             }
         }
-        if (c.id == Empyrean.SUMMIT) {
+        if (c.tower && c.floor == 23 && c.col == 5) {
             val x = c.centerX-cameraX+160
             val y = cameraY+4-c.y+wave[(tick/6) and 31]/36
             r.drawLine(x,y-120,x,y,INK)
@@ -188,7 +210,7 @@ internal fun Astra.drawEmpyrean(r: RenderContext) {
             r.fillRect(x-40,y+25,80,4,GOLD)
             r.drawStar(x+wave[(tick/5) and 31]/24,y+33,8,IVORY)
         }
-        if (c.id == Empyrean.REST) {
+        if (c.id == world.tower.rest || c.id == world.tower.bellRoom && !c.enemy) {
             val x = c.centerX-cameraX+160
             val y = cameraY+45-c.y
             r.nimbus(x,y,27,INDIGO_SKY)
@@ -240,6 +262,11 @@ private fun Astra.witnessFace(r: RenderContext) {
     val y = cameraY+120-fight.y
     val second = fight.secondPhase
     val light = if (fight.flash > 0 && t < 0) PINK else IVORY
+    if (fight.transcendent) {
+        self(r,x,y,light)
+        if (t < 0 && (fight.windup > 0 || fight.phaseTicks > 0)) r.nimbus(x,y,52-fight.windup,PINK)
+        return
+    }
     val edge = if (second) PINK else GOLD
     val radius = if (t < 0) 78-fight.windup else 78-t
     val tilt = 36+fight.drift(tick,6)/14
@@ -254,6 +281,7 @@ private fun Astra.witnessFace(r: RenderContext) {
             r.drawLine(x+u,h,x+v,k,color)
             if (i%4 == 0) r.fillRect(x+u-1,h-1,3,3,light)
         }
+        if (!second) continue
         for (i in 0..2) {
             val a = tick+96*i+if (side < 0) 48 else 0
             val dx = fight.drift(a,9)*radius/256
@@ -270,7 +298,7 @@ private fun Astra.witnessFace(r: RenderContext) {
     }
     // A tall split crown over a porcelain face. Its third eye opens in
     // the second phase and tracks the pilgrim during windup.
-    val split = if (t >= 0) t/4 else if (second) 5 else 1
+    val split = if (second) 6 else 1
     for (s in -1..1 step 2) {
         val u = x+s*split
         val tip = u+s*29

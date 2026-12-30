@@ -21,7 +21,7 @@ class AstraReplay : PortableReplay<Astra>(Astra(true)) {
         private const val BATTLE = 1750
         private const val EYE = 660
         private const val HALLS = INTRO+5*BATTLE+GATE_DURATION+EYE
-        private const val ASCENT = 3400
+        private const val ASCENT = 3800
         const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + HALLS + ASCENT + Finale.REST + 90
     }
     private val order = intArrayOf(1,4,2,5,3)
@@ -369,7 +369,23 @@ class AstraReplay : PortableReplay<Astra>(Astra(true)) {
                 if (walk < 70) pad.set(InputButton.RIGHT)
                 else if (walk == 70) {
                     if (!game.here.cosmic) fail()
-                    val rest = game.world.cells[Empyrean.REST]
+                    val door = game.world.cells[Tower.DOOR]
+                    place(door,door.centerX,door.y+16)
+                } else if (walk == 82) pad.set(InputButton.UP)
+                else if (walk == 150) {
+                    if (game.here.id != Tower.FOOT) fail()
+                    val chart = game.world.cells.first { it.tower && it.chart }
+                    place(chart,chart.centerX,chart.y+16)
+                } else if (walk == 154 || walk == 206) pad.set(InputButton.START)
+                else if (walk in 220..420 && (walk-220)%50 == 0) {
+                    if (game.charts and Tower.MAP == 0 || game.paused) fail()
+                    val tier = 1+(walk-220)/50
+                    val c = game.world.cells.first { it.cosmic && it.sky == tier && it.links and Way.N != 0 }
+                    place(c,c.centerX,c.y+16)
+                } else if (walk < 470) {
+                    if (walk >= 220) pad.set(InputButton.A)
+                } else if (walk == 470) {
+                    val rest = game.world.cells[game.world.tower.rest]
                     place(rest,rest.x+272,rest.y+16)
                 } else if (!game.homeward) fire()
                 else if (game.releaseTicks < 0 && !game.complete) {

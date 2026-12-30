@@ -17,7 +17,7 @@ internal fun Astra.openDeep() {
 }
 
 internal fun Astra.chooseHome() {
-    val c = world.cells[Empyrean.HOME]
+    val c = world.cells[world.tower.home]
     body.reset(c.centerX,c.y+16)
     update(InputState())
     assertTrue(nearHome)
@@ -27,7 +27,7 @@ internal fun Astra.chooseHome() {
 }
 
 internal fun Astra.visitWitness() {
-    val hall = world.cells[Empyrean.HALL]
+    val hall = world.cells[world.tower.hall]
     body.reset(hall.x+92,hall.y+16)
     cameraX = hall.centerX
     cameraY = hall.y+104
@@ -67,7 +67,7 @@ class EmpyreanTest {
             val w = g.world
             val iris = w.cells[w.lairs[3]+1]
             val entry = w.cells[Empyrean.ENTRY]
-            assertEquals(Empyrean.ROOMS,w.cells.count { it.cosmic })
+            assertTrue(w.cells.count { it.cosmic } > 100)
             g.body.gear = Gear.JETS
             g.visit(iris,iris.centerX-54)
             val jump = pad(A)
@@ -130,21 +130,34 @@ class EmpyreanTest {
         assertEquals(Runner.WALK,g.body.vx)
     }
 
-    @Test fun allSixWellsCanBeClimbedAndDescendedWithoutGear() {
+    @Test fun allTowerWellsCanBeClimbedAndDescendedWithoutGear() {
         for (seed in 0..7) {
             val g = sky(seed)
-            for (room in listOf(5,9,16,19,34,38)) {
-                val c = g.world.cells[Empyrean.cell(room)]
+            for (c in g.world.cells.filter { it.tower && it.exits and Way.N != 0 }) {
+                g.grace = 500
                 g.visit(c)
                 val up = pad(A)
-                repeat(3) {
-                    repeat(86) { g.update(up) }
+                val left = pad(A,LEFT)
+                val right = pad(A,RIGHT)
+                repeat(3) { i ->
+                    val target = if (i == 2) c.centerX else {
+                        val step = c.blocks[c.count-2+i]
+                        if (step.left < c.x+96) c.centerX-45 else c.centerX+45
+                    }
+                    repeat(86) {
+                        val dx = target-g.body.x
+                        g.update(when {
+                            dx < -5 -> left
+                            dx > 5 -> right
+                            else -> up
+                        })
+                    }
                     g.update(idle)
-                    assertEquals(c.y+96+80*it,g.body.y,"seed $seed well $room jump $it")
+                    assertEquals(c.y+96+80*i,g.body.y,"seed $seed well ${c.id} jump $i x=${g.body.x-c.x} variant=${c.variant}")
                 }
-                assertEquals(c.id+Atlas.COLS,g.here.id)
+                assertEquals(c.id+c.stride,g.here.id)
                 val down = pad(DOWN,A)
-                repeat(95) { g.update(down) }
+                repeat(95) { g.update(if (g.body.y > c.y+64) down else idle) }
                 assertEquals(c.y+16,g.body.y)
                 assertSame(c,g.here)
             }
@@ -165,19 +178,19 @@ class EmpyreanTest {
                 visit(c.door)
             }
             for (side in listOf(Way.W,Way.E,Way.S,Way.N)) if (c.exits and side != 0) {
-                val delta = when (side) { Way.W -> -1; Way.E -> 1; Way.S -> -Atlas.COLS; else -> Atlas.COLS }
-                if (id+delta != Empyrean.HALL) visit(id+delta)
+                val delta = when (side) { Way.W -> -1; Way.E -> 1; Way.S -> -c.stride; else -> c.stride }
+                if (id+delta != w.tower.hall) visit(id+delta)
             }
         }
         visit(Empyrean.ENTRY)
-        assertEquals(Empyrean.ROOMS-4,visited.size)
+        assertEquals(w.cells.count { it.cosmic }-4,visited.size)
         assertTrue(Empyrean.cell(Empyrean.THRONE) in visited)
     }
 
     @Test fun enterWalkToTheThroneMeditateAndReturn() {
         val g = sky()
         val w = g.world
-        val gate = w.cells[Empyrean.cell(Empyrean.PORTAL)]
+        val gate = w.cells[w.tower.portal]
         g.visit(gate)
         val up = pad(UP)
         fun enter() {
@@ -240,7 +253,7 @@ class EmpyreanTest {
         val seen = mutableSetOf<Int>()
         for (c in g.world.cells.filter { it.cosmic && it.enemy }) {
             seen.add(c.choir)
-            g.visit(c,c.x+22)
+            g.visit(c,c.x+32)
             g.grace = 500
             var warned = false
             var fired = false
@@ -272,7 +285,7 @@ class EmpyreanTest {
         g.selected = Relic.RIPPLE
         val fire = pad(B)
         for (c in g.world.cells.filter { it.cosmic && it.enemy }) {
-            g.visit(c,c.x+22)
+            g.visit(c,c.x+32)
             g.grace = 500
             repeat(144) { t ->
                 g.update(fire)
@@ -317,7 +330,7 @@ class EmpyreanTest {
 
     @Test fun witnessGivesMoreSpaceWhileKeepingTheVolleyOnBeat() {
         val g = sky()
-        val c = g.world.cells[Empyrean.HALL]
+        val c = g.world.cells[g.world.tower.hall]
         g.body.reset(c.x+320,c.y+16)
         for (hard in listOf(false,true)) {
             val p = Patterns().apply { this.hard = hard }
@@ -345,15 +358,15 @@ class EmpyreanTest {
     @Test fun stillPointRestoresHealthAndTheWalkHomeWaitsForThePlayer() {
         val g = sky()
         g.health = 1
-        g.visit(g.world.cells[Empyrean.REST])
+        g.visit(g.world.cells[g.world.tower.rest])
         assertEquals(g.capacity,g.health)
         g.visitWitness()
         g.grace = 0
         g.health = 1
         g.hostileHit(g.body.x,g.body.y+4)
         repeat(DEATH_DURATION) { g.update(idle) }
-        assertEquals(Empyrean.REST,g.here.id)
-        assertTrue(g.world.cells[Empyrean.HALL].boss)
+        assertEquals(g.world.tower.rest,g.here.id)
+        assertTrue(g.world.cells[g.world.tower.hall].boss)
         g.visitWitness()
         g.strike(g.fight.health)
         val held = pad(B)
@@ -372,7 +385,7 @@ class EmpyreanTest {
         assertTrue(g.complete)
     }
 
-    @Test fun theClimbAndBothPhasesFitTheCartridgeBuffers() {
+    @Test fun theClimbAndAllPhasesFitTheCartridgeBuffers() {
         val r = RenderContext(512)
         val audio = AudioContext(16)
         for (seed in listOf(0,1,0x1af142)) {
@@ -392,26 +405,25 @@ class EmpyreanTest {
                 g.audio(audio)
                 assertEquals(0,audio.droppedCommandCount)
             }
-            for (i in 0 until Empyrean.ROOMS) {
-                val c = g.world.cells[Empyrean.cell(i)]
-                if (c.lair >= 0) continue
+            for (c in g.world.cells) {
+                if (!c.cosmic || c.lair >= 0) continue
                 g.visit(c,c.x+28)
                 for (pan in -152..152 step 19) {
                     g.cameraX = c.centerX+pan
                     checkFrame()
                 }
             }
-            val hall = g.world.cells[Empyrean.HALL]
+            val hall = g.world.cells[g.world.tower.hall]
             g.visit(hall,hall.x+80)
             val shoot = pad(R,B,UP)
             repeat(1560) {
-                g.fight.health = if (it < 800) g.fight.maximum else g.fight.maximum/2-10
-                if (it == 800) g.fight.changePhase(Empyrean.ZONE)
+                g.fight.health = g.fight.maximum / (1 shl (it/520))
+                if (it == 520 || it == 1040) g.fight.changePhase(Empyrean.ZONE)
                 g.update(shoot)
                 checkFrame()
             }
             assertTrue(g.inBattle)
-            g.visit(g.world.cells[Empyrean.HALL+1])
+            g.visit(g.world.cells[g.world.tower.hall+1])
             checkFrame()
             g.strike(g.fight.health)
             repeat(Empyrean.RELEASE) {
@@ -442,7 +454,7 @@ class EmpyreanTest {
             return sample
         }
         val scores = mutableSetOf<List<Int>>()
-        for (id in listOf(Empyrean.ENTRY,Empyrean.cell(10),Empyrean.REST)) {
+        for (id in listOf(Empyrean.ENTRY,g.world.cells.first { it.cosmic && it.sky == 3 }.id,g.world.tower.rest)) {
             g.visit(g.world.cells[id])
             assertTrue(scores.add(notes()))
         }

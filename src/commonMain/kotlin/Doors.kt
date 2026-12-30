@@ -39,6 +39,9 @@ internal fun Astra.doorHint(c: Chunk): String {
     if (!Doors.open(c.lock,keys)) return Doors.requirement(c.lock,keys)
     val dest = world.cells[c.door]
     return when {
+        c.id == Tower.DOOR -> "UP   ENTER WHITE TOWER"
+        c.id == Tower.FOOT -> "UP   LEAVE WHITE TOWER"
+        c.temple -> "UP   RETURN TO TOWER"
         dest.temple -> "UP   ENTER SUN SHRINE"
         !dest.interior -> "UP   RETURN OUTSIDE"
         dest.vault -> "UP   ENTER THE VAULT"
@@ -49,6 +52,17 @@ internal fun Astra.doorHint(c: Chunk): String {
 internal val Chunk.eastTower get() = room == 0 && kind == Place.GROVE && exits and Way.E == 0
 
 internal fun Chunk.placeName() = when {
+    id == Tower.DOOR || id == Tower.FOOT -> "WHITE TOWER"
+    tower && room == Tower.GUARD+1 -> "THE QUIET BELL"
+    archangel -> "ARCHANGEL"
+    tower && room >= 100 -> when (sky) {
+        1 -> "THE IVORY HALLS"
+        2 -> "CHOIR OF WINGS"
+        3 -> "THE INVERSE"
+        4 -> "THE GOLDEN TIDE"
+        5 -> "INFINITE MIRRORS"
+        else -> "THE CROWN"
+    }
     cosmic -> Empyrean.name(room)
     kind == Place.SUMMIT -> "HEART SPIRE"
     kind == Place.NEEDLE -> "NEEDLE SHAFT"

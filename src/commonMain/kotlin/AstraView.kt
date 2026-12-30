@@ -319,6 +319,7 @@ private fun Astra.creature(r: RenderContext, c: Chunk, active: Boolean) {
 }
 
 private fun beamColor(beam: Int) = when (beam) {
+    Relic.HOLY -> PALE
     Relic.PRISM -> MINT
     Relic.ORBIT -> PINK
     Relic.ECHO -> 0xffffbd83.toInt()
@@ -537,7 +538,7 @@ internal fun Astra.drawAstra(r: RenderContext) {
         }
     }
     if (save.failed) r.key("SAVE FAILED",15,top+33,PINK)
-    val weapon = when (selected) { Relic.PRISM -> "PRISM"; Relic.ORBIT -> "ORBIT"; Relic.ECHO -> "ECHO"; Relic.RIPPLE -> "RIPPLE"; else -> "PULSE" }
+    val weapon = when (selected) { Relic.HOLY -> "HOLY"; Relic.PRISM -> "PRISM"; Relic.ORBIT -> "ORBIT"; Relic.ECHO -> "ECHO"; Relic.RIPPLE -> "RIPPLE"; else -> "PULSE" }
     for (i in 0 until missileCount) r.fillRect(114-i*6,top+23,4,3,if (i < missiles.active) PINK else GOLD)
     r.drawText(weapon,73,top+5,if (owned and 1 == 0) GOLD else MINT,1)
     if (showTimer) {
@@ -559,6 +560,7 @@ internal fun Astra.drawAstra(r: RenderContext) {
     }
     val warning = when {
         !inBattle || arrivalTicks > 0 -> ""
+        fight.phaseTicks > 0 && target.cosmic && fight.transcendent -> "THE SELF"
         fight.phaseTicks > 0 -> if (hydraBattle) "EYE OPENING" else "PHASE TWO"
         fight.laser.remaining > 0 -> fight.laser.cue
         fight.hazard.attack != null -> fight.hazard.attack?.cue.orEmpty()
@@ -583,8 +585,10 @@ internal fun Astra.drawAstra(r: RenderContext) {
     if (showPickup) pickupBanner(r)
     val text = when {
         hydraBattle && fight.hydra.exposed -> "IRIS   EYE EXPOSED"
+        inBattle && target.cosmic && fight.transcendent -> "THE WITNESS   SELF"
         inBattle -> Atlas.guardians[target.zone]
         showPickup -> ""
+        here.archangel && here.trial -> "ARCHANGEL"
         here.shielded -> "STEP INSIDE TO CHALLENGE THE GUARD"
         !here.cosmic && !hasSkyMemory(here.zone) && world.sleepingSide(here) != 0 && !nearDoor ->
             wakeHint(here.zone)
@@ -595,10 +599,10 @@ internal fun Astra.drawAstra(r: RenderContext) {
             else world.frontierHint(here,keys)
         nearThrone -> "UP   SIT AND MEDITATE"
         nearHome -> "UP   GO HOME"
-        here.id == Empyrean.HOME -> Empyrean.thought(here.room)
+        here.id == world.tower.home -> here.thought()
         timer > 0 -> notice
         here.cosmic && here.lair >= 0 && homeward -> "EAST   THE WAY HOME"
-        here.cosmic && (here.exits and Way.N != 0 || here.room == Empyrean.FOYER) -> Empyrean.thought(here.room)
+        here.cosmic && (here.exits and Way.N != 0 || here.room == Empyrean.FOYER) -> here.thought()
         here.cosmic -> ""
         world.ascended && here.lair == world.lairs[3] -> "EAST ON THE HIGH BRIDGE   EMPYREAN"
         here.id == world.coast && seekingEcho -> "ECHO   CLIMB EAST THEN WEST TO THE SHAFT"

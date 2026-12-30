@@ -60,6 +60,7 @@ internal class Patterns {
     var x = 0
     var y = 0
     var flash = 0
+    val transcendent get() = health*4 <= maximum
     val secondPhase get() = health * 2 <= maximum
 
     var pressure = 0
@@ -95,6 +96,7 @@ internal class Patterns {
         val level = pressureFor(c,relics)
         val medium = c.medium
         val base = when {
+            c.archangel -> 18
             c.cosmic -> if (c.choir == WHEEL) 6 else 4
             medium != null -> medium.life + if (c.zone == 0) 0 else 2
             c.sunblade -> 5
@@ -398,12 +400,13 @@ internal class Patterns {
     private val bladePeriod get() = 208-5*pressure
 
     private fun choirAttack(c: Chunk, body: Runner) {
-        val period = if (hard) 102 else 126
+        val period = if (c.archangel) 94 else if (hard) 102 else 126
         val beat = (time-1)%period
         val cycle = (time-1)/period
         warning = if (beat in 25..47) 48-beat else 0
         x = enemyX(c,time)
         y = enemyY(c,time)
+        if (c.archangel && beat == 69) fan(body,1)
         when (c.choir) {
             SERAPH -> if (beat == 48) fan(body,1)
             WHEEL -> if (beat == 48 || beat == 77) {

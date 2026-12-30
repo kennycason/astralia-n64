@@ -122,19 +122,19 @@ class InventoryTest {
         for (keys in listOf(false,true)) {
             val g = Astra(keyboardHints=keys)
             g.begin(1)
-            g.body.gear = (1 shl Gear.COUNT)-1
+            g.body.gear = (1 shl (Gear.COUNT+1))-1
             g.owned = 31
             g.tap(START,Z)
             g.openInventoryFromSurface()
             val seen = mutableSetOf<Item>()
             val tick = g.tick
-            assertEquals(1+Gear.COUNT+5,g.inventory.count)
+            assertEquals(Item.entries.size,g.inventory.count)
             repeat(g.inventory.count) {
                 val item = g.inventory.current
                 assertTrue(seen.add(item))
                 val labels = g.labels()
                 assertTrue(item.label in labels)
-                if (item.gear != 0) checkGear(item.gear,48)
+                if (item.gear != 0 && item != Item.HOLY) checkGear(item.gear,48)
                 else assertTrue(gearSprites().isEmpty())
                 assertTrue((if (keys) "ENTER" else "START") in labels)
                 assertEquals(item.beam > 0,"EQUIP" in labels)

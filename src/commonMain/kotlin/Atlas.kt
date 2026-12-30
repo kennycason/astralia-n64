@@ -85,9 +85,11 @@ internal object Gear {
     const val BARRAGE = 65536
     const val MISSILES = SEEKER or SALVO or SWARM or BARRAGE
     const val HIGH_JUMP = 1 shl 17
-    const val COUNT = 18
+    const val COUNT = 18 // Gear in the six districts
+    const val HOLY = 1 shl COUNT
 
     fun letter(item: Int) = when (item) {
+        HOLY -> "H"
         BOOSTER -> "Z"
         RAPID -> "F"
         WARD -> "W"
@@ -114,9 +116,29 @@ internal enum class Trail { NONE, VENT, RUNWAY, PRIZE, SPUR, REFUGE, BREACH, LOF
 
 private const val FIRST_COURSE = 1800
 
-internal class Chunk(val id: Int) {
-    val col = id % Atlas.COLS
-    val row = id / Atlas.COLS
+// A room can need nine blocks, but most need four and much of the atlas
+// is empty. Reuse the same blocks across seeds and gate rebuilds. A local
+// rebuild (a shutter closing, for example) retains the room's own slots.
+internal class TerrainPool {
+    // Size for the typical atlas up front. Retain extra pages if a very
+    // dense seed needs them. Even nine blocks in every slot fit this index.
+    private val pages = Array<Array<Block>?>(((Tower.BASE+Tower.SIZE)*9+255)/256) {
+        if (it < 15) Array(256) { Block() } else null
+    }
+    private var used = 0
+    fun reset() { used = 0 }
+    fun take(): Block {
+        val page = used ushr 8
+        val blocks = pages[page] ?: Array(256) { Block() }.also { pages[page] = it }
+        return blocks[used++ and 255]
+    }
+}
+
+private val vacant = Block()
+
+internal class Chunk(val id: Int, private val pool: TerrainPool? = null) {
+    val col = if (id < Tower.BASE) id % Atlas.COLS else (id-Tower.BASE)%Tower.WIDTH
+    val row = if (id < Tower.BASE) id / Atlas.COLS else Tower.Y+(id-Tower.BASE)/Tower.WIDTH
     val x = col * 320
     val y = row * 240
     var zone = -1
@@ -160,7 +182,7 @@ internal class Chunk(val id: Int) {
     val slideGate get() = underpass && variant == 4
     val secret get() = lowGate || trail == Trail.RUNWAY || trail == Trail.PRIZE
     val guarded get() = roost || trail == Trail.PRIZE
-    val trial get() = (guarded || belfry) && enemy && item != 0
+    val trial get() = enemy && (archangel || (guarded || belfry) && item != 0)
     val shielded get() = trial && gates == 0
     var switchX = 0
     var wisps = 0
@@ -185,8 +207,8 @@ internal class Chunk(val id: Int) {
     var chart = false
     var shard = false
     var site = Site.OPEN
-    val interior get() = row >= Atlas.COURT
-    val vault get() = row >= Atlas.VAULT
+    val interior get() = row in Atlas.COURT until Atlas.ROWS
+    val vault get() = row in Atlas.VAULT until Atlas.ROWS
     val centerX get() = x+160
     val arenaSide get() = if (id == lair) Way.W else Way.E
     // The center of a shaft always has a landing, even in a blind branch.
@@ -206,14 +228,11 @@ internal class Chunk(val id: Int) {
     val underpass get() = kind == Place.PASSAGE && (variant == 0 || variant == 4) &&
         exits and (Way.N or Way.S) == 0 && shortcutWalls == 0
     var seen = false
-    // The three rows reserved for the Empyrean have a fixed footprint.
-    // Leave the surrounding void empty instead of allocating 729 unused
-    // collision blocks. No allocations when Iris opens the bridge.
-    val blocks = if (row in Atlas.SURFACE until Atlas.COURT && !Empyrean.contains(id))
-        emptyArray() else Array(9) { Block() }
+    val blocks = Array(if (tower) 6 else 9) { vacant }
     var count = 0
     fun step(u: Int, v: Int) = block(WorldArt.STEP, u, v, 128, 16)
     fun block(shape: Int, u: Int, v: Int, w: Int, h: Int) {
+        if (blocks[count] === vacant) blocks[count] = pool?.take() ?: Block()
         blocks[count++].set(shape, x + u, y + v, w, h)
     }
 }
@@ -235,7 +254,7 @@ internal class Atlas {
         const val VAULT = COURT+4
         const val ROWS = VAULT+2
         const val WIDTH = COLS * 320
-        const val HEIGHT = ROWS * 240
+        const val HEIGHT = (Tower.Y+Tower.HEIGHT) * 240
         const val ZONES = 6
         const val LINTEL = 96
         val names = arrayOf("LOTUS DUSK","TIDAL VAULT","CINDER WOOD","VIOLET DEEP","SPORE HOLLOW","RIME CHOIR","THE EMPYREAN")
@@ -252,7 +271,9 @@ internal class Atlas {
 
         private val offsets = intArrayOf(-1,1,-COLS,COLS)
     }
-    val cells = Array(COLS * ROWS) { Chunk(it) }
+    val tower = WhiteTower()
+    private val pool = TerrainPool()
+    val cells = Array(Tower.BASE+Tower.SIZE) { Chunk(it,pool) }
     val lairs = IntArray(ZONES)
     var deepGate = -1
         private set
@@ -286,7 +307,13 @@ internal class Atlas {
     private val rng = XorShift32()
     private fun choose(n: Int) = rng.nextInt(n)
 
-    fun cell(x: Int, y: Int) = cells[y.coerceIn(0, HEIGHT-1)/240 * COLS + x.coerceIn(0, WIDTH-1)/320]
+    fun at(col: Int, row: Int) = cells[if (row >= Tower.Y) Tower.id(col,row-Tower.Y) else row*COLS+col]
+
+    fun cell(x: Int, y: Int): Chunk {
+        val row = y.coerceIn(0,HEIGHT-1)/240
+        return if (row >= Tower.Y) at((x/320).coerceIn(0,Tower.WIDTH-1),row)
+        else at(x.coerceIn(0,WIDTH-1)/320,minOf(row,ROWS-1))
+    }
 
     internal fun join(a: Int, b: Int) {
         val h = b == a+1
@@ -1902,7 +1929,9 @@ internal class Atlas {
     // landings decide which climbs a player can make.
     fun unlock(keys: Int, deepOpen: Boolean = true) {
         liftCount = 0
+        pool.reset()
         for (c in cells) {
+            c.blocks.fill(vacant)
             if (c.zone < 0) continue
             var exits = c.links
             var seals = c.seals
@@ -2223,9 +2252,11 @@ internal class Atlas {
     }
 
     inline fun visit(l: Int, b: Int, r: Int, t: Int, action: (Chunk) -> Unit) {
-        for (row in maxOf(0,b/240)..minOf(ROWS-1,t/240)) {
-            for (col in maxOf(0,l/320)..minOf(COLS-1,r/320)) {
-                val c = cells[row*COLS+col]
+        for (row in maxOf(0,b/240)..minOf(Tower.Y+Tower.HEIGHT-1,t/240)) {
+            if (row == ROWS) continue
+            val width = if (row >= Tower.Y) Tower.WIDTH else COLS
+            for (col in maxOf(0,l/320)..minOf(width-1,r/320)) {
+                val c = at(col,row)
                 if (c.zone >= 0) action(c)
             }
         }

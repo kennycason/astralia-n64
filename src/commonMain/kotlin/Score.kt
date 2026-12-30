@@ -187,8 +187,8 @@ internal class Score {
         val song = when {
             g.inBattle -> duel
             g.here.temple || g.here.cosmic && g.homeward -> home
-            g.here.cosmic && g.backdrop.row == Atlas.SURFACE+2 -> lastLight
-            g.here.cosmic && g.backdrop.row == Atlas.SURFACE+1 -> inverse
+            g.here.cosmic && g.backdrop.sky >= 5 -> lastLight
+            g.here.cosmic && g.backdrop.sky >= 3 -> inverse
             g.here.cosmic -> ascent
             g.here.vault -> vaults[z]
             g.here.interior -> courts[z]

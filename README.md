@@ -65,8 +65,8 @@ It starts on. Change it on the title screen or in **Settings** with
 Left for off, Right for on, or A to toggle. This choice lasts until you
 quit or power off. Each new run starts at zero.
 
-Each of the 18 gear pickups has its own floating icon. Inventory shows
-the same icon at twice the size. The map keeps the contents of pink dots
+Each of the 19 gear pickups has its own floating icon. Inventory shows
+a larger version. The map keeps the contents of pink dots
 a surprise.
 
 Each pickup gets a winged banner at the bottom for a few seconds. It stays
@@ -110,8 +110,11 @@ normal save flush procedure before switching games or powering down.
 Keep the ROM name stable in emulators that name saves after the ROM.
 The Mac preview uses `~/.kengine/saves/astra-64/run.dat`. Stats and replay
 builds don't access the run. [RunSave.kt](src/commonMain/kotlin/RunSave.kt)
-stores a versioned snapshot in 1,958 bytes. Bump its version if the world
-generator changes the meaning of saved room IDs.
+stores a versioned snapshot in 1,958 bytes. The White Tower uses three
+bitmaps in the space previously occupied by the three sky rows. Continue
+can read a v0.23 run. It keeps the bridge, Still Point and post-Witness
+checkpoints and generates an unexplored tower for the same seed. Once
+saved in the new format, a run needs the newer ROM.
 
 ## First steps
 
@@ -202,6 +205,8 @@ and Rime Choir have tougher enemies even when you start there.
     In the **right half of Iris’s hall**, jump onto the raised bridge and
     run right through the arch into the **Empyrean**. Walk left through
     the same arch to return. The floor below still leads through the hall.
+11. Keep walking east. Stand under the turning star and tap **Up** to
+    enter the **White Tower**. Find a path to the crown and the Witness.
 
 ### Reading the atlas
 
@@ -222,9 +227,12 @@ walk into them. You can finish the game with Pulse.
 
 White marks your position. The surface map tracks the five outer crystals.
 After Iris it shows all six and a gold arrow over her broken skull.
-In the Empyrean, pause for a separate map of the climb. The star marks
-the Still Point. The line below the crystals repeats Astra’s thought
-for the current room.
+In the Empyrean, pause for a separate map. The tower starts blank.
+Rooms turn mint as you explore. Look for a glowing cross at the end of
+a low side passage to reveal the rest of the tower in violet. Stars
+mark the Still Point and the Quiet Bell once you clear it. The left
+side shows the approach and Sun Shrine. A room’s thought appears
+under its name.
 The Hell Gate appears when you map its approach or earn your first crystal.
 A gold arrow points to the local court once you map its door or encounter
 a sleeping guardian’s shutter. Using the instrument moves that arrow to
@@ -259,7 +267,7 @@ at any time. The run timer keeps counting while you read.
 
 Press **A**, **B** or **Start** to return. Hold **Down + A** to drop back
 through the floor. The **Interior** page tracks the six sky memories.
-The six vault memories and all 18 gear pickups remain separate.
+The six vault memories and all 19 gear pickups remain separate.
 
 <details>
 <summary>All six interior routes and their keys</summary>
@@ -407,16 +415,21 @@ new position. Jump the ring and sidestep the column. On the next pass,
 find the mint gap and duck the high beam. Each crown has 60 health on
 CHILL and the eye has 144.
 
-The Empyrean spans 54 screens. The short climb heads east, west and
-east again. Hold **Down + A** to drop back through any of the six wells.
-Ordinary jumps are enough for the climb. The **Still Point** restores
-your health on your first visit and sets a CHILL checkpoint before the
-last hall.
+The **White Tower** rises 25 floors. Two routes wind up through the
+Ivory Halls, Choir of Wings, the Inverse, the Golden Tide and Infinite
+Mirrors. Galleries connect the routes every few floors. Steer between
+staggered platforms or use your wings to skip a landing. Ordinary jumps
+are enough to climb. Hold **Down + A** to fall through several platforms
+and release to catch the next one.
 
-For the **Sun Shrine**, keep going east past the first two wells on the
-lowest level. Climb the third well and go one room east. The long route
-climbs the fourth well, then doubles back west along the Golden Tide.
-Both lead to a star above a doorway. Tap **Up** to enter. The spring is
+Three optional archangels guard dead ends. Their doors close once you
+step inside. The first guards a permanent heart. The second awakens the
+**Quiet Bell**, refilling health and giving you a checkpoint halfway up.
+The last guards the **Holy Beam**. The **Still Point** restores health
+and sets a checkpoint just before the last hall.
+
+For the **Sun Shrine**, follow a side branch about halfway up the tower.
+The door can be on either side. Tap **Up** under the star to enter. The spring is
 three rooms west of the entrance. The throne is three rooms east. Jump
 the raised altar on the way. Tap **Up** at the throne to sit and recover
 all your health. Each line of the meditation gets about 3½ seconds. A, B or
@@ -435,9 +448,10 @@ The Witness has 324 health on CHILL and 388 on HARD. Aim at the mask.
 When the rings draw in, prepare to dodge the volley. At half health the
 sky goes dark, a third eye opens and a second fan comes from the other
 side of the mask. Watch for the converging chimes and the opening in
-the eclipse.
+the eclipse. At one quarter health the mask falls away. Aim for the
+light in the figure’s chest and watch for an extra ring of shots.
 
-After the mask breaks apart and the crystals rise, walk east to the
+After the Witness dissolves and the crystals rise, walk east to the
 house. You can still turn back. **Tap Up at the light** when you are
 ready to go home. That stops the clock, including time spent in menus,
 retries and the final walk. Your time, deaths, seed,
@@ -465,7 +479,7 @@ Sun Ward blocked the hit. At zero hearts, Astra bursts into shards and
 a blue spark rises from the spot. The return takes about two and a half seconds.
 
 **Progress lasts for this run.** In CHILL, death returns you to the last
-guardian you defeated or the start. Above Iris the sky bridge and the Still Point
+guardian you defeated or the start. Above Iris the sky bridge, Quiet Bell and Still Point
 serve as checkpoints. You keep equipped weapons, relics, gear, extra hearts, heart pieces, cleared
 enemies, shortcuts, maps, awakenings, crystals and memories. Reusing the seed recreates the
 same layout with fresh encounters.
@@ -561,10 +575,11 @@ guard to reveal the pickup on the right. Drop back through the bridge with
 | F | Firefly | Tidal Vault surface, Breaker and double jump | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | Cinder Wood surface, Breaker and double jump | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
 | R | Ripple | Lotus Dusk surface. Slide under a low gold gate, climb the shaft and defeat the Petal Mantis. | Four orbiting lights trace an expanding ring that pierces wisps. Walls stop them. |
+| H | Holy Beam | Defeat the archangel at the end of a Golden Tide side passage. | Pierces ordinary enemies for four damage. Deals seven to the Witness. Equips on pickup. Use Inventory to switch back. |
 | M | Seeker pods | Hidden climbs in Tidal, Cinder, Spore and Rime | Each pod adds one simultaneous homing missile, up to four. |
 
 At 60 ticks per second, Pulse fires every 10 ticks, Orbit and Ripple
-every 15, Echo every 17 and Prism every 24. Firefly takes three ticks off
+every 15, Echo every 17, Holy every 18 and Prism every 24. Firefly takes three ticks off
 each interval. Prism deals three damage per hit.
 
 Beams travel up to 540 pixels. Echo can travel up to 864 pixels and keeps
@@ -674,7 +689,7 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   Each 860-tick lap takes about 14.3 seconds at 60 Hz. The district name
   appears below the health bar. Restart the ROM to exercise first-time
   mesh recording again. Later laps reuse the display lists.
-- `build/n64/astra-64-replay.z64` loops a 24,532-tick diagnostic. It collects
+- `build/n64/astra-64-replay.z64` loops a 24,932-tick diagnostic. It collects
   the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
   collects Slide outside, finds the map inside, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate and slides under it. After editing the seed,
@@ -689,7 +704,8 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   each western skull to start the fight. It uses controller inputs against
   every guardian. It watches the Hell Gate open, closes in on each
   hydra head and jumps as the eye aims. It collects the six heart shrines,
-  crosses the raised bridge and skips to the Still Point. After the Witness
+  crosses the raised bridge, enters the White Tower, collects its map
+  and samples five tiers before skipping to the Still Point. After the Witness
   fight it walks home, taps Up and plays through the results and sunrise
   before starting the next lap.
 - `dreamAtlas` exports `docs/astra-64-<seed>.png` with every gate open and
@@ -743,20 +759,22 @@ door if it would strand the instrument behind its own guardian.
 shutters, sockets and gate. [AwakeningTest.kt](src/commonTest/kotlin/AwakeningTest.kt)
 checks the instrument controls, entrances, crystals and the Hell Gate.
 
-[Empyrean.kt](src/commonMain/kotlin/Empyrean.kt) activates 54 cells in
-the three spare rows between the surface and courts after Iris falls.
-The climb uses the existing collision and crossing systems. It draws its
-own sky and guardian in [EmpyreanView.kt](src/commonMain/kotlin/EmpyreanView.kt).
-[EmpyreanTest.kt](src/commonTest/kotlin/EmpyreanTest.kt) checks the bridge,
-all six wells, the Sun Shrine round trip, the three angel attacks, sustained
-Ripple fire, the checkpoint, the music, the command budgets and the walk
-home. The seed maps above show the six districts before the bridge opens.
+[Empyrean.kt](src/commonMain/kotlin/Empyrean.kt) opens the high bridge and
+Sun Shrine after Iris falls. [Tower.kt](src/commonMain/kotlin/Tower.kt)
+uses an independent seeded generator and a 12 × 25 grid above the atlas.
+The original six districts keep their room IDs. Active rooms share a
+reusable pool of collision blocks. [TowerView.kt](src/commonMain/kotlin/TowerView.kt)
+draws the facade, waterfalls, eclipse, mirrors and final transformation.
+[Choir.kt](src/commonMain/kotlin/Choir.kt) draws the angels and
+[Shrine.kt](src/commonMain/kotlin/Shrine.kt) draws the temple.
 
-[Choir.kt](src/commonMain/kotlin/Choir.kt) draws the eastern skies and
-angels. [Shrine.kt](src/commonMain/kotlin/Shrine.kt) draws the temple and
-shares the two-line verse layout with the sky memories and the sunrise.
-New thoughts appear briefly on quiet stretches. Open the Empyrean map to
-read the current room’s line again.
+[WhiteTowerTest.kt](src/commonTest/kotlin/WhiteTowerTest.kt) checks
+alternate routes, rewards, the map, Holy Beam damage and save migration.
+[EmpyreanTest.kt](src/commonTest/kotlin/EmpyreanTest.kt) checks the bridge,
+climbing and descending every shaft, the Sun Shrine round trip, the three
+angel attacks, sustained Ripple fire, the summit, music, command budgets
+and the walk home. The seed maps above show the six districts before the
+bridge opens.
 
 The generator checks both ends of a possible Slide shortcut with all
 such tunnels closed. Each spire has one entrance and stays within its

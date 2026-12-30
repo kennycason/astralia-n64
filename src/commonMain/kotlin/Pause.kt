@@ -34,7 +34,7 @@ private fun Astra.settings(r: RenderContext) {
     r.drawText("GEAR",36,52,VIOLET,1)
     r.drawDecimalRight(gear.countOneBits(),78,52,PALE)
     r.drawText("/",78,52,VIOLET,1)
-    r.drawDecimalRight(Gear.COUNT,96,52,VIOLET)
+    r.drawDecimalRight(if (world.ascended) Gear.COUNT+1 else Gear.COUNT,96,52,VIOLET)
     for (row in 0..1) {
         val y = 68+row*50
         val selected = row == settingsRow
@@ -153,10 +153,10 @@ internal fun Astra.minimap(r: RenderContext, top: Int) {
     r.fillRect(left-3,top,69,1,dim[here.zone])
     r.fillRect(left-3,top+38,69,1,dim[here.zone])
     val x0 = maxOf(0,here.col-3)
-    val y1 = minOf(Atlas.ROWS-1,here.row+2)
-    for (row in maxOf(0,here.row-2)..y1) {
-        for (col in x0..minOf(Atlas.COLS-1,here.col+3)) {
-            val c = world.cells[row*Atlas.COLS+col]
+    val y1 = minOf(if (here.tower) Tower.Y+Tower.HEIGHT-1 else Atlas.ROWS-1,here.row+2)
+    for (row in maxOf(if (here.tower) Tower.Y else 0,here.row-2)..y1) {
+        for (col in x0..minOf(here.stride-1,here.col+3)) {
+            val c = world.at(col,row)
             if (here.cosmic != c.cosmic || !mapped(c) || here.interior && (c.zone != here.zone || c.vault != here.vault)) continue
             val x = left+1+(col-here.col+3)*9
             val y = top+3+(here.row-row+2)*7
@@ -164,11 +164,11 @@ internal fun Astra.minimap(r: RenderContext, top: Int) {
             r.fillRect(x,y,7,5,color)
             if (col > x0 && c.exits and Way.W != 0 && mapped(world.cells[c.id-1]))
                 r.fillRect(x-2,y+1,2,3,color)
-            if (row < y1 && c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS]))
+            if (row < y1 && c.exits and Way.N != 0 && mapped(world.cells[c.id+c.stride]))
                 r.fillRect(x+2,y-2,3,2,color)
             if (c === here) continue
-            if (c.door >= 0 || world.skyThreshold(c) || c.id == Empyrean.HOME) {
-                r.door(x+1,y,if (c.id == Empyrean.HOME) homeward else Doors.open(c.lock,keys))
+            if (c.door >= 0 || world.skyThreshold(c) || c.id == world.tower.home) {
+                r.door(x+1,y,if (c.id == world.tower.home) homeward else Doors.open(c.lock,keys))
                 continue
             }
             val mark = when {
@@ -181,7 +181,7 @@ internal fun Astra.minimap(r: RenderContext, top: Int) {
         }
     }
     if (!here.interior) for (i in 0 until (if (here.cosmic) 1 else Atlas.ZONES)) {
-        val id = if (here.cosmic) Empyrean.HALL else world.lairs[i]
+        val id = if (here.cosmic) world.tower.hall else world.lairs[i]
         val c = world.cells[id]
         val dx = c.col-here.col
         val dy = here.row-c.row
@@ -209,7 +209,7 @@ internal fun Astra.minimap(r: RenderContext, top: Int) {
         val vertical = if (d < 0) Way.N else Way.S
         if (here.seals and here.exits.inv() and vertical != 0) r.fillRect(cx-1,cy+4*d,3,2,PINK)
         else if (here.exits and vertical != 0) {
-            val next = world.cells[here.id-d*Atlas.COLS]
+            val next = world.cells[here.id-d*here.stride]
             if (!next.secret && !mapped(next)) r.fillRect(cx-1,cy+5*d,3,2,MINT)
         }
     }
@@ -217,7 +217,7 @@ internal fun Astra.minimap(r: RenderContext, top: Int) {
 }
 
 private val Chunk.shaftOnly get() = exits and (Way.W or Way.E) == 0
-private fun Astra.upLink(c: Chunk) = c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS])
+private fun Astra.upLink(c: Chunk) = c.exits and Way.N != 0 && mapped(world.cells[c.id+c.stride])
 
 // One rectangle can paint a straight shaft or a row of adjacent rooms
 // with the same upper edge. Count the extra splits caused by exploration
@@ -494,33 +494,50 @@ private fun Astra.surfaceQuest(r: RenderContext) {
     }
 }
 
-// The sky uses the same columns on each level, with two choices of well.
+// One dot per discovered room with a separate strip for the Sun Shrine.
+// Only draw links between known rooms so blind branches stay mysterious.
 private fun Astra.skyChart(r: RenderContext) {
+    val charted = charts and Tower.MAP != 0
     r.drawText(here.placeName(),19,33,PALE,1)
-    for (i in 0 until Empyrean.ROOMS) {
-        val c = world.cells[Empyrean.cell(i)]
-        val x = 24+(c.col-world.cells[Empyrean.ENTRY].col)*16
-        val y = 134-(c.row-Atlas.SURFACE)*34
-        val tint = if (c.seen) MINT else VIOLET
-        if (c.exits and Way.E != 0) r.fillRect(x+5,y-1,6,3,tint)
-        if (c.exits and Way.N != 0) r.fillRect(x-2,y-26,4,19,tint)
-        if (c === here) r.fillRect(x-7,y-11,14,22,PALE)
-        r.fillRect(x-6,y-9,12,18,INK)
-        r.fillRect(x-5,y-8,10,16,if (c.seen) dim[c.zone] else if (c.temple) VIOLET else RULE)
-        when {
-            c.door >= 0 -> r.door(x-3,y-2,true)
-            c.throne -> r.drawStar(x,y,5,GOLD)
-            c.id == Empyrean.ENTRY || c.id == Empyrean.HOME -> r.door(x-3,y-2,c.id == Empyrean.ENTRY || homeward)
-            c.id == Empyrean.HALL -> r.mapSkull(x-2,y,c.boss)
-            c.id == Empyrean.REST -> r.drawStar(x,y,5,GOLD)
-            c.cache -> r.fillRect(x-5,y-2,4,4,PINK)
-        }
-        if (c === here) r.position(x,y+5)
+    val line = here.thought()
+    if (line.isNotEmpty()) r.drawText(line,19,44,MINT,1)
+    r.drawText("WHITE TOWER",22,59,GOLD,1)
+    r.drawText(if (charted) "MAPPED" else "EXPLORING",22,72,MINT,1)
+    r.drawText(if (homeward) "WAY HOME" else "THE WITNESS",22,92,PINK,1)
+    r.drawText("STILL POINT",22,108,GOLD,1)
+    r.drawStar(13,111,4,GOLD)
+    r.mapSkull(11,95,!homeward)
+    r.drawText("SUN SHRINE",22,128,PALE,1)
+    for (i in 0..6) {
+        val c = world.cells[Empyrean.cell(Empyrean.SHRINE+i)]
+        if (!c.seen && !charted) continue
+        val x = 21+i*10
+        r.fillRect(x,141,9,5,if (c.seen) MINT else VIOLET)
+        if (c === here) r.position(x+2,142)
     }
-    r.drawText("WEST   IRIS",21,149,GOLD,1)
-    r.drawText("SUN SHRINE",218,48,GOLD,1)
-    r.drawText("STILL POINT",40,48,GOLD,1)
-    r.drawText(if (homeward) "WAY HOME" else "THE WITNESS",116,48,PINK,1)
-    for (i in 0..5) r.crystal(115+i*18,175,i,true,6)
-    r.center(Empyrean.thought(here.room),193,PALE)
+    r.drawText("WEST   IRIS",22,166,GOLD,1)
+    for (i in 0..3) {
+        r.fillRect(23+i*16,180,15,5,VIOLET)
+        if (here.id == Empyrean.ENTRY+i) r.position(28+i*16,180)
+    }
+    val base = 195
+    for (id in Tower.BASE until Tower.BASE+Tower.SIZE) {
+        val c = world.cells[id]
+        if (!mapped(c)) continue
+        val x = 121+c.col*15
+        val y = base-c.floor*6
+        val color = if (c.seen) MINT else VIOLET
+        if (c.links and Way.W != 0 && mapped(world.cells[id-1])) r.fillRect(x-5,y+1,5,2,color)
+        if (c.links and Way.N != 0 && mapped(world.cells[id+Tower.WIDTH])) r.fillRect(x+4,y-2,2,2,color)
+        r.fillRect(x,y,10,4,color)
+        when {
+            c === here -> r.position(x+2,y)
+            id == world.tower.hall -> r.mapSkull(x+3,y+1,c.boss)
+            id == world.tower.rest || id == world.tower.bellRoom && !c.enemy -> r.drawStar(x+5,y+1,5,GOLD)
+            c.door >= 0 || id == world.tower.home -> r.door(x+2,y,true)
+            c.chart -> r.cross(x+2,y)
+            c.item != 0 || c.shrine -> r.itemDot(x+2,y)
+            c.trial -> r.fillRect(x+3,y,4,4,PINK)
+        }
+    }
 }

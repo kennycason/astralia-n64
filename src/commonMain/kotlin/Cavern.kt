@@ -43,7 +43,7 @@ internal class CavernCamera {
         val above = p.y-c.y > 144 && c.exits and Way.N != 0
         val below = p.y-c.y < 96 && c.exits and Way.S != 0
         val tx = if (above || below) {
-            val other = g.world.cells[c.id+if (above) Atlas.COLS else -Atlas.COLS]
+            val other = g.world.cells[c.id+if (above) c.stride else -c.stride]
             val gap = if (above) c.y+240-p.y else p.y-c.y
             x + (frameX(other,wantedX)-x)*(96-gap)/192
         } else x
@@ -123,7 +123,7 @@ internal class CavernWindow {
             for (i in 0..3) if (visible and (1 shl i) != 0) {
                 val side = i and 1
                 val level = i shr 1
-                val c = world.cells[(row+level)*Atlas.COLS+col+side]
+                val c = world.at(col+side,row+level)
                 if (east && c.exits and (Way.E shr side) != 0)
                     visible = visible or (1 shl (i xor 1))
                 if (north && c.exits and (Way.N shr level) != 0)

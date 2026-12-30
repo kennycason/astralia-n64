@@ -44,7 +44,7 @@ internal fun Astra.runRecord(r: RenderContext) {
     r.hexSeed(seed,122,168,PALE)
     r.drawText(if (hard) "HARD" else "CHILL",187,168,if (hard) PINK else MINT)
     r.drawText("GEAR",83,184,MINT,1)
-    r.drawDecimalRight(gear.countOneBits()*100/Gear.COUNT,131,184,PALE)
+    r.drawDecimalRight(gear.countOneBits()*100/(Gear.COUNT+1),131,184,PALE)
     r.drawText("%",132,184,PALE,1)
     r.drawText("MEMORIES",159,184,VIOLET,1)
     r.drawDecimalRight(memories.countOneBits(),220,184,PALE)

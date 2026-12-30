@@ -33,6 +33,15 @@ internal fun RenderContext.itemIcon(item: Item, x: Int, y: Int, tint: Int) {
     drawStar(x-44,y,3,tint)
     drawStar(x+44,y,3,tint)
     when (item) {
+        Item.HOLY -> {
+            nimbus(x,y,20,GOLD)
+            for (s in -1..1 step 2) {
+                drawTriangle(x,y+12,x+27*s,y-16,x+8*s,y+5,MINT)
+                drawTriangle(x,y+6,x+23*s,y-20,x+8*s,y-8,PALE)
+            }
+            drawStar(x,y,15,GOLD)
+            drawStar(x,y,8,PALE)
+        }
         Item.PULSE -> {
             for (i in 0..2) fillRect(x-21+i*4,y-5+i*5,19,2,tint)
             drawStar(x+8,y,11,PALE)

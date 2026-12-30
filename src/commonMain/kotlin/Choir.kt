@@ -7,7 +7,7 @@ import kotlin.math.abs
 internal const val SERAPH = 0
 internal const val WHEEL = 1
 internal const val CANTOR = 2
-internal val Chunk.choir get() = room%3
+internal val Chunk.choir get() = if (archangel) room-Tower.GUARD else (room+variant)%3
 
 // Only the central jewel is solid. Wings fold and the eyes turn gold
 // before firing. An idle sentinel keeps its patrol pose across a seam.
@@ -19,6 +19,15 @@ internal fun Astra.angel(r: RenderContext, c: Chunk) {
     val warning = active && fight.warning > 0
     val rim = if (warning) PINK else GOLD
     val white = if (active && fight.flash > 0) PINK else PALE
+    if (c.archangel) {
+        for (side in -1..1 step 2) for (i in 0..3) {
+            val u = x+side*(39+i*6)
+            val v = y-55+i*26+wave[(tick/5+i*2) and 31]/24
+            r.drawTriangle(x,y,u,v,u-side*25,v+9,if (i%2 == 0) GOLD else PINK)
+            r.drawLine(x,y,u,v,PALE)
+        }
+        r.drawStar(x,y-48,9,GOLD)
+    }
     when (c.choir) {
         SERAPH -> {
             for (s in -1..1 step 2) for (i in 0..2) {
@@ -71,16 +80,16 @@ internal fun Astra.angel(r: RenderContext, c: Chunk) {
 
 // The low arcades drift through shafts of light. Above them the same
 // vaults hang upside down over a gold tide with a double helix of stars.
-internal fun Astra.choirSky(r: RenderContext, upper: Boolean) {
-    val sun = 160+(world.cells[Empyrean.cell(35)].centerX-cameraX)/20
-    val y = if (upper) 75 else 126
-    r.verticalGradient(if (upper) 0xff62404c.toInt() else 0xffcc7861.toInt(),
-        if (upper) 0xff8bd6ff.toInt() else 0xffedcaee.toInt())
+internal fun Astra.choirSky(r: RenderContext) {
+    val sun = 160+(world.cells[Tower.FOOT].centerX-cameraX)/20
+    val y = 126
+    r.verticalGradient(0xffcc7861.toInt(),
+        0xffedcaee.toInt())
     for (i in 0..31 step 2) {
         val a = (i+tick/9) and 31
         val b = (a+1) and 31
         r.drawTriangle(sun,y,sun+wave[a]/2,y+wave[(a+8) and 31]/2,
-            sun+wave[b]/2,y+wave[(b+8) and 31]/2,if (upper) 0xff9394f4.toInt() else 0xfff2bba1.toInt())
+            sun+wave[b]/2,y+wave[(b+8) and 31]/2,0xfff2bba1.toInt())
     }
     r.nimbus(sun,y,49,PALE)
     for (s in -1..1 step 2) for (i in 0..5) {
@@ -92,8 +101,8 @@ internal fun Astra.choirSky(r: RenderContext, upper: Boolean) {
     for (i in 0..5) {
         val u = i*81-84+(8100-cameraX/4)%81
         val h = 37+abs(u-160)/3
-        val v = if (upper) h else 240-h
-        val end = if (upper) 0 else 240
+        val v = 240-h
+        val end = 240
         r.drawTriangle(u-33,end,u,v,u+33,end,0xff925879.toInt())
         r.drawLine(u,v,u,end,GOLD)
         r.drawStar(u,v,5,PALE)
@@ -103,7 +112,7 @@ internal fun Astra.choirSky(r: RenderContext, upper: Boolean) {
         val v = wave[a]/10
         val u = i*21-2
         r.fillRect(u,153+v,4,4,PALE)
-        r.fillRect(u,153-v,3,3,if (upper) PINK else GOLD)
+        r.fillRect(u,153-v,3,3,GOLD)
         if (i%4 == 0) r.drawLine(u,153+v,u,153-v,VIOLET)
     }
 }

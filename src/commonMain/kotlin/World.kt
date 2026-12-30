@@ -10,6 +10,7 @@ internal object Relic {
     const val FROST = 16
     const val ECHO = 32
     const val RIPPLE = 64
+    const val HOLY = 128
 }
 
 internal object Mark {
