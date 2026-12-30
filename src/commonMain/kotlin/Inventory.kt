@@ -168,8 +168,8 @@ private fun Astra.describe(r: RenderContext, item: Item) {
             if (keys) "HOLD K TO FIRE." else "HOLD B TO FIRE.",
             if (keys) "E AIM   SHIFT + E STRAFE." else "R AIM   Z + R STRAFE.",
             "RESELECT A BEAM FOR PULSE.")
-        Item.ECHO -> r.lines("DIRECT HIT   1X DAMAGE",
-            "EACH BOUNCE ADDS 1X.", "THREE BOUNCES DEAL 4X.",
+        Item.ECHO -> r.lines("ECHO FLIES BESIDE YOU.",
+            "DIRECT HIT   1X DAMAGE", "BOUNCE FOR 2X, 3X OR 4X.",
             if (keys) "U   ECHO / PULSE" else "C-UP   ECHO / PULSE")
         Item.PRISM -> r.lines("SLOW AND POWERFUL.",
             "SHOTS DEAL TRIPLE DAMAGE.",

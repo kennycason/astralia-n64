@@ -1,6 +1,8 @@
 package game.astra
 
 import com.kengine.PortableGame
+import com.kengine.storage.NoOpPortableStorage
+import com.kengine.storage.PortableStorage
 import com.kengine.assets.PortableAssetCatalog
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
@@ -183,10 +185,64 @@ class Astra(
         AudioAssetId.sound("signal"))
     private val levels = intArrayOf(66, 43, 69, 104, 72, 98, 95, 86, 94)
 
+    internal val save = RunSave()
+    internal var choosingRun = false
+        private set
+    private var dirty = false
+    internal var explored = false
+    override val storageNamespace get() = "astra-64"
+
+    override fun attachStorage(storage: PortableStorage) {
+        if (stats || storage === NoOpPortableStorage) return
+        save.attach(storage)
+        choosingRun = save.available
+    }
+
+    private fun resumeRun() {
+        // A HARD suspension is a single-use ticket. Leave it on the menu
+        // if the host cannot remove it. erase keeps the decoded bytes.
+        if (save.hard && !save.erase()) return
+        begin(save.seed,save.hard)
+        runTicks = save.ticks
+        deaths = save.deaths
+        body.gear = save.gear
+        owned = save.owned
+        selected = save.selected
+        charts = save.charts
+        memories = save.memories
+        skySeen = save.skySeen
+        capacity = save.capacity
+        heartPieces = save.pieces
+        gateTicks = if (save.gateOpen) -1 else 0
+        lessons.seen = save.lessons
+        checkpoint = save.restore(world)
+        restoreGates()
+        spawn()
+        health = save.health
+        ward = save.ward
+        inventory.refresh(gear,owned)
+        dirty = false
+        explored = false
+        tell(if (hard) "HARD   ONE LIFE   RUN RESUMED" else "CHECKPOINT RESTORED")
+    }
+
+    private fun startRun() {
+        if (save.occupied && !confirming) {
+            confirming = true
+            leaveFocus = false
+            return
+        }
+        confirming = false
+        leaveFocus = false
+        if (hard && !save.erase()) return
+        begin(seed,hard)
+    }
+
     init { showTitle() }
 
     private fun showTitle(rollSeed: Boolean = true) {
         title = true
+        choosingRun = save.available
         pausePage = null
         complete = false
         endingTick = 0
@@ -216,16 +272,41 @@ class Astra(
             }
             return
         }
+        val accept = edges.justPressed(InputButton.A) || edges.justPressed(InputButton.START)
+        if (choosingRun) {
+            when {
+                edges.justPressed(InputButton.UP) || edges.justPressed(InputButton.B) -> titleRow = 0
+                edges.justPressed(InputButton.DOWN) -> titleRow = 1
+                accept && titleRow == 0 -> resumeRun()
+                accept -> {
+                    choosingRun = false
+                    titleRow = 0
+                }
+            }
+            return
+        }
+        if (confirming) {
+            when {
+                edges.justPressed(InputButton.B) -> confirming = false
+                edges.justPressed(InputButton.LEFT) -> leaveFocus = true
+                edges.justPressed(InputButton.RIGHT) -> leaveFocus = false
+                accept -> if (leaveFocus) startRun() else confirming = false
+            }
+            return
+        }
         when {
-            edges.justPressed(InputButton.B) -> titleRow = 0
+            edges.justPressed(InputButton.B) -> {
+                if (titleRow == 0) choosingRun = save.available
+                titleRow = 0
+            }
             edges.justPressed(InputButton.UP) -> titleRow = maxOf(0,titleRow-1)
             edges.justPressed(InputButton.DOWN) -> titleRow = minOf(3,titleRow+1)
             titleRow == 2 && edges.justPressed(InputButton.LEFT) -> hard = false
             titleRow == 2 && edges.justPressed(InputButton.RIGHT) -> hard = true
             titleRow == 2 && edges.justPressed(InputButton.A) -> hard = !hard
-            edges.justPressed(InputButton.START) -> begin(seed,hard)
+            edges.justPressed(InputButton.START) -> return startRun()
             titleRow == 3 -> timerInput()
-            edges.justPressed(InputButton.A) -> if (seedFocus) titleRow = 0 else begin(seed,hard)
+            edges.justPressed(InputButton.A) -> if (seedFocus) titleRow = 0 else startRun()
         }
         // Optional digit editing makes a friend's six-digit code practical
         // to enter. C always steps the full value by 1 or 100.
@@ -274,7 +355,8 @@ class Astra(
                 confirming && before != after -> leaveFocus = before
                 confirming && accept -> {
                     if (leaveFocus) {
-                        if (settingsRow == 1) showTitle() else warpToStart()
+                        if (settingsRow == 0) warpToStart()
+                        else if (save.write(this,checkpoint)) showTitle()
                     }
                     confirming = false
                     leaveFocus = false
@@ -303,6 +385,7 @@ class Astra(
 
     internal fun awaken(zone: Int) {
         if (hasSkyMemory(zone)) return
+        dirty = true
         skySeen = skySeen or (1 shl zone)
         restoreGates()
     }
@@ -321,6 +404,9 @@ class Astra(
     }
 
     internal fun begin(value: Int, hardMode: Boolean = false) {
+        dirty = true
+        explored = false
+        choosingRun = false
         hard = hardMode
         runOver = false
         fight.hard = hard
@@ -404,6 +490,7 @@ class Astra(
             }
         }
         if (c.id == Empyrean.REST && !c.seen) {
+            dirty = true
             checkpoint = c.id
             health = capacity
             fx = fx or 256
@@ -417,6 +504,7 @@ class Astra(
             settling = 0
         } else if (here.zone != c.zone || c.cosmic && (here.row != c.row || here.easternSky != c.easternSky)) settling = 0
         here = c
+        if (!c.seen) explored = true
         c.seen = true
         val lair = if (c.lair >= 0) world.cells[c.lair] else c
         val next = if (lair.boss) lair else c
@@ -467,7 +555,10 @@ class Astra(
         for (b in shots) b.life = 0
         missiles.clear()
         counterfire.clear()
-        if (dest.cosmic && !dest.seen) checkpoint = dest.id
+        if (dest.cosmic && !dest.seen) {
+            checkpoint = dest.id
+            dirty = true
+        }
         pickupTicks = 0
         if (!dest.cosmic) tell("VIOLET DEEP")
         fx = fx or 128
@@ -541,10 +632,15 @@ class Astra(
                 else -> "LOCK ON TO FOUR TARGETS"
             }
         }
-        announce(found.label,hint,if (found.beam >= 0) "BEAM EQUIPPED" else "NEW GEAR ACQUIRED")
+        announce(found.label,hint,when {
+            item == Gear.ECHO -> "COMPANION FOUND   BEAM EQUIPPED"
+            found.beam >= 0 -> "BEAM EQUIPPED"
+            else -> "NEW GEAR ACQUIRED"
+        })
     }
 
     private fun announce(title: String, hint: String, label: String, duration: Int = 210) {
+        dirty = true
         pickupTitle = title
         pickupHint = hint
         pickupLabel = label
@@ -649,6 +745,7 @@ class Astra(
             fight.hazard.clear()
             inBattle = false
             victim.boss = false
+            dirty = true
             checkpoint = victim.id
             health = capacity
             if (victim.cosmic || victim.zone == 3) {
@@ -673,7 +770,7 @@ class Astra(
             val found = inventory.found(relic = reward)
             if (found.beam >= 0) selected = found.beam
             val hint = when (reward) {
-                Relic.PLUME -> "ECHO ABOVE START AREA   SIGNAL SHAFT OPEN"
+                Relic.PLUME -> "ECHO UP SIGNAL SHAFT   LOTUS DUSK"
                 Relic.PRISM -> "UNDERTOW OPEN   TRIPLE DAMAGE"
                 Relic.ORBIT -> "BLACK KILN OPEN   KINETIC UNSEALED"
                 Relic.BLOOM -> "ROOT MEMORY OPEN   FOES DROP HEARTS"
@@ -697,6 +794,7 @@ class Astra(
                 world.trialDoor(victim,false)
                 tell("GUARD DEFEATED   EXIT OPEN")
             }
+            if (victim.trial) dirty = true else explored = true
             victim.enemy = false
             counterfire.forget(victim)
             if (victim.item != 0) {
@@ -720,6 +818,7 @@ class Astra(
         lostHearts = minOf(health,damage)
         health -= lostHearts
         if (health == 0) {
+            dirty = true
             deaths++
             deathTicks = 1
             firing = false
@@ -776,6 +875,18 @@ class Astra(
     }
 
     override fun update(input: InputState) {
+        step(input)
+        if (title || complete || hard || !save.enabled) return
+        // Coalesce pickups, deaths and gate changes within one simulation tick.
+        // Quiet exploration needs at most one deferred write every 30 seconds.
+        if (dirty || explored && runTicks%1800 == 0) {
+            save.write(this,checkpoint)
+            dirty = false
+            explored = false
+        }
+    }
+
+    private fun step(input: InputState) {
         fx = 0
         combatSounds.step()
         edges.update(input)
@@ -814,6 +925,7 @@ class Astra(
                 20,40,60,80,100 -> fx = 1024
                 112 -> fx = 32
                 GATE_OPENING -> {
+                    dirty = true
                     gateTicks = -1
                     restoreGates()
                     grace = maxOf(grace,60)
@@ -861,6 +973,7 @@ class Astra(
         }
         if (crossing > 0) return doorStep()
         if (nearHome && use && !jump && !input.isPressed(InputButton.B)) {
+            save.erase()
             complete = true
             fx = 256
             return
@@ -948,6 +1061,7 @@ class Astra(
             firing || shoulder || dir == 0 && (up || down), launch = burstDirection, strafe = aim.locked,
             storeDown = downInput)
         if (body.shattered) {
+            dirty = true
             breachTicks = 25
             breachX = (body.x+160)/320*320
             breachY = body.y+19
@@ -974,6 +1088,7 @@ class Astra(
         if (world.lightSwitch(c,body)) {
             fx = fx or 256
             explode(body.x,c.y+32,c.zone)
+            dirty = true
             tell("SKY LOCK OPEN")
         }
         collect(c)
@@ -999,6 +1114,7 @@ class Astra(
             announce(if (c.trail == Trail.REFUGE) "REFUGE" else "HEART SPIRE",hint,"HEALTH RESTORED")
         } else if (c.cache && !c.heartPiece && atShrine && health < capacity) {
             c.cache = false
+            explored = true
             health++
             fx = fx or 4
         }

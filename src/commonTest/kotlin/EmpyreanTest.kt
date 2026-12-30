@@ -213,7 +213,11 @@ class EmpyreanTest {
             r.beginFrame(320,240,true)
             g.draw(r)
             assertEquals(0,r.droppedCommandCount)
-            if (t == 330) assertTrue((0 until r.commandCount).any { r.commandText(it) == "I WAS IN HEAVEN ALL ALONG." })
+            fun shown(text: String) = (0 until r.commandCount).any { r.commandText(it) == text }
+            assertEquals(t in 22..431,shown("I STOP ASKING."))
+            assertEquals(t in 232..431,shown("THE WHOLE SKY BREATHES WITH ME."))
+            assertEquals(t >= 442,shown("THAT LIGHT IS MY KITCHEN WINDOW."))
+            assertEquals(t >= 652,shown("I WAS IN HEAVEN ALL ALONG."))
             audio.beginFrame()
             g.audio(audio)
             assertEquals(0,audio.droppedCommandCount)
@@ -279,6 +283,53 @@ class EmpyreanTest {
                     assertEquals(0,r.droppedCommandCount,"room ${c.room} tick $t mesh $mesh")
                 }
             }
+        }
+    }
+
+    @Test fun sunriseGivesBothEndingsTimeToReadAndStillAllowsSkipping() {
+        val r = RenderContext(512)
+        for (echo in listOf(false,true)) {
+            val g = Astra().apply {
+                begin(1)
+                body.gear = if (echo) Gear.ECHO else 0
+                complete = true
+            }
+            val second = if (echo) "LET US GO HOME. I WILL MAKE TEA FOR TWO."
+                else "I THINK I WILL GO HOME AND MAKE TEA."
+            fun shown(text: String) = (0 until r.commandCount).any { r.commandText(it) == text }
+            repeat(870) {
+                g.update(idle)
+                r.beginFrame(320,240,true)
+                g.draw(r)
+                assertEquals(g.endingTick >= 348,shown("I HAVE SEEN ENOUGH."))
+                assertEquals(g.endingTick >= 634,shown(second))
+                assertEquals(g.endingTick >= 870,shown("START   RETURN TO TITLE"))
+            }
+            g.update(pad(START))
+            assertTrue(g.title)
+            g.begin(1)
+            g.complete = true
+            g.update(idle)
+            g.update(pad(START))
+            assertEquals(Finale.REST,g.endingTick)
+        }
+    }
+
+    @Test fun witnessGivesMoreSpaceWhileKeepingTheVolleyOnBeat() {
+        val g = sky()
+        val c = g.world.cells[Empyrean.HALL]
+        g.body.reset(c.x+320,c.y+16)
+        for (hard in listOf(false,true)) {
+            val p = Patterns().apply { this.hard = hard }
+            p.enter(c,g.body,31)
+            p.x = c.x+120
+            repeat(115) { beat ->
+                p.update(c,g.body,false)
+                if (beat == 29) assertEquals(c.x+200,p.x)
+                if (beat == 113) assertEquals(30,p.windup)
+            }
+            assertTrue(p.launched)
+            assertTrue(p.x-g.body.x >= 64)
         }
     }
 

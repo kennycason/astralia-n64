@@ -13,6 +13,7 @@ private val gearId = RenderAssetId.sprite(SHEET)
 
 internal object AstraArt : PortableAssetCatalog by EmptyPortableAssetCatalog {
     override val spriteSheets = listOf(
+        PortableSpriteSheetAsset("dawn","assets/dawn.png",36,32,4),
         PortableSpriteSheetAsset(SHEET,"assets/gear.png",TILE,TILE,6),
         PortableSpriteSheetAsset("instruments","assets/instruments.png",56,56,3),
         PortableSpriteSheetAsset("petals","assets/petals.png",12,12,5),

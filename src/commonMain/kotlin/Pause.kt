@@ -40,13 +40,19 @@ private fun Astra.settings(r: RenderContext) {
         val selected = row == settingsRow
         r.fillRect(34,y,252,46,if (selected) PANEL else INK)
         if (selected) r.fillRect(34,y,2,46,if (row == 0) MINT else PINK)
-        r.drawText(if (row == 0) "WARP TO START" else "RETURN TO TITLE",48,y+7,PALE,1)
+        r.drawText(if (row == 0) "WARP TO START" else if (save.enabled) "SAVE AND QUIT" else "RETURN TO TITLE",48,y+7,PALE,1)
         if (selected && confirming) {
-            r.drawText(if (row == 0) "WARP NOW?" else "END THIS RUN?",48,y+27,VIOLET,1)
+            r.drawText(if (row == 0) "WARP NOW?" else if (save.enabled) "SAVE AND QUIT?" else "END THIS RUN?",48,y+27,VIOLET,1)
             if (leaveFocus) r.key("YES",187,y+27,PINK) else r.drawText("YES",190,y+27,VIOLET,1)
             if (leaveFocus) r.drawText("NO",242,y+27,VIOLET,1) else r.key("NO",239,y+27,MINT)
         } else {
-            r.drawText(if (row == 0) "KEEP GEAR AND PROGRESS" else "DISCARD THIS RUN",48,y+27,VIOLET,1)
+            r.drawText(when {
+                row == 0 -> "KEEP GEAR AND PROGRESS"
+                !save.enabled -> "DISCARD THIS RUN"
+                save.failed -> "SAVE FAILED   SELECT TO RETRY"
+                hard -> "ONE LIFE   RESUME ONCE AT CHECKPOINT"
+                else -> "CONTINUE FROM LAST CHECKPOINT"
+            },48,y+27,if (save.failed && row == 1) PINK else VIOLET,1)
         }
     }
     if (settingsRow == 2) {

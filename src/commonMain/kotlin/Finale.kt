@@ -6,7 +6,9 @@ import com.kengine.render.drawStar
 internal object Finale {
     const val IRIS = 150
     const val DAWN = 270
-    const val REST = DAWN+480
+    const val FIRST_LINE = DAWN+78
+    const val LINE_DELAY = 286
+    const val REST = FIRST_LINE+LINE_DELAY+236
 }
 
 private val flare = intArrayOf(PINK,MINT,GOLD)
@@ -184,7 +186,8 @@ internal fun Astra.horizon(r: RenderContext) {
     r.fillRect(0,208,320,32,INK)
     r.fillRect(48,170,66,22,INK)
     r.fillRect(48,169,66,1,PINK)
-    pilgrim.draw(r,85,169,1,t)
+    if (deaths == 0 && t >= 84) pilgrim.unmask(r,85,169,t-84)
+    else pilgrim.draw(r,85,169,1,t)
     if (linked) {
         val x = 105+minOf(42,t/5)
         val y = 128-minOf(34,t/7)+wave[(t/5) and 31]/55
@@ -194,7 +197,7 @@ internal fun Astra.horizon(r: RenderContext) {
         r.fillRect(x+1,y-1,3,3,PALE)
     }
     r.verse("I HAVE SEEN ENOUGH.",if (linked) "LET US GO HOME. I WILL MAKE TEA FOR TWO."
-        else "I THINK I WILL GO HOME AND MAKE TEA.",18,t-78,166)
+        else "I THINK I WILL GO HOME AND MAKE TEA.",18,endingTick-Finale.FIRST_LINE,Finale.LINE_DELAY)
     if (t >= Finale.REST-Finale.DAWN) r.center("START   RETURN TO TITLE",220,GOLD)
     if (t < 32) {
         r.fillRect(0,0,160-t*5,240,PALE)

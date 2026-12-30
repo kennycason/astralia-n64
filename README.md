@@ -2,7 +2,8 @@
 
 Built with Astra 6.3 and Kengine in Kotlin/Native.
 
-The pilgrim sees a blue sea. Astra hears it. They follow the same tide
+Astra sees a blue sea through her visor. Echo, her floating companion,
+hears it. They follow the same tide
 through a vast machine, each wondering what lies beyond the world their
 senses make. Why does anything exist? How could it? And of all the skies
 there might have been, why this one?
@@ -16,8 +17,8 @@ The hand-built [Garden](GARDEN.md) is also playable separately.
 
 ## Begin a run
 
-**Begin** starts the six-digit hexadecimal seed shown on the title screen.
-Above **Begin**, the starting district appears beside a gold seed name.
+**New Run** starts the six-digit hexadecimal seed shown on the title screen.
+Above **New Run**, the starting district appears beside a gold seed name.
 For example, `000000` starts in Lotus Dusk and is called **Silent Universe**.
 Try `000001` for a different map in the same district. The 4,096 names
 can repeat, so share the six digits to replay an exact map.
@@ -26,7 +27,7 @@ The game rolls once when you reach the title. Move Down to **Seed** to
 edit it or to **Mode** to choose **CHILL** or **HARD**. Both use the
 same world for a given seed. CHILL has checkpoints. HARD gives enemies and
 guardians more life, reduces the grace period after a hit, and ends the
-run on death. Select **Begin** or press Start to play. The HARD results
+run on death. Select **New Run** or press Start to play. The HARD results
 show your time and a star for each guardian defeated. The seed stays
 selected for a retry.
 
@@ -42,7 +43,7 @@ generator can give that seed a different map in a later build.
 | Add or subtract 100 in decimal | C-right / C-left | V / C |
 | Choose a hex digit | Right / Left | Right / Left |
 | Change just that digit | R / L | E / Q |
-| Return to Begin | Up or A | Up or Space |
+| Return to New Run | Up or A | Up or Space |
 
 Hold a C-button for repeat. For the map below, use Right to select each digit
 and the shoulders to dial in **1AF142**. Values wrap from FFFFFF to 000000.
@@ -80,11 +81,37 @@ to keep browsing. Movement tips appear once per run, even across deaths.
 You can always check a locked doorway or a sealed passage again.
 
 **Settings** shows your mode, gear count, elapsed time and deaths.
-Use it to warp to your starting room or return to the title.
-Warp keeps gear, health, and the current checkpoint. Return to Title ends
-the run. Both confirmations open on **No**. Only the selected answer has a
+Use it to warp to your starting room or **Save and Quit**.
+Warp keeps gear, health, and the current checkpoint.
+Both confirmations open on **No**. Only the selected answer has a
 colored box. Press Left to highlight **Yes**, then A to confirm. B backs
 out and Start resumes play.
+
+## Saving and continuing
+
+One run fits in the save slot. **Continue** shows its checkpoint district,
+mode, seed and time. Select **New Run** to edit a fresh seed. Press B on
+the New Run row to go back. Replacing a save requires a separate **Yes**.
+Choosing to go home at the end of the game clears the slot.
+
+- **CHILL** autosaves when you start, find upgrades, awaken a guardian,
+  open a shortcut, reach a checkpoint, defeat a guardian or die. Exploration
+  changes are also saved periodically. Use **Save and Quit** in Settings
+  to capture the latest time and progress before leaving.
+- **HARD** only saves through **Save and Quit**. Continue consumes the
+  suspension before play resumes. Death or powering down during active play
+  ends the attempt. You can suspend again while alive.
+- Both modes resume at a safe checkpoint with your saved health, time,
+  death count, equipment and permanent world changes. Fights start fresh.
+  If Save and Quit fails you stay in Settings and can retry.
+
+The regular ROM requests 32 KiB cartridge SRAM. On a flashcart, use its
+normal save flush procedure before switching games or powering down.
+Keep the ROM name stable in emulators that name saves after the ROM.
+The Mac preview uses `~/.kengine/saves/astra-64/run.dat`. Stats and replay
+builds don't access the run. [RunSave.kt](src/commonMain/kotlin/RunSave.kt)
+stores a versioned snapshot in 1,958 bytes. Bump its version if the world
+generator changes the meaning of saved room IDs.
 
 ## First steps
 
@@ -146,14 +173,14 @@ and Rime Choir have tougher enemies even when you start there.
    arrow on the surface map to the junction one screen east of Star
    Observatory. Climb through the rising arrows into the shaft. Jump into one wall, release A,
    then press away and A in either order. Hold A for height. Alternate sides
-   to reach **The Dynamo**. Touch the bouncing beam icon to meet Astra.
-   She follows you and links **Echo**. Try bouncing a shot off the wall.
+   to reach **The Dynamo**. Touch the bouncing beam icon to meet **Echo**.
+   Echo follows Astra and lends her a beam. Try bouncing a shot off the wall.
    Stand above the shaft and hold Down + A to return. You can save the
    wall jumps for later.
 6. Look for **Breaker**, the cracked gold block, behind a padlock on the
    Lotus Dusk surface. Defeating the Lantern opens this room and both doors
    to **Moon Archive**. Use Breaker to smash gold cracks with a charged run
-   or burst. Cross the vault to find Astra’s memory and another way outside.
+   or burst. Cross the vault to find Echo’s memory and another way outside.
 7. The other districts may be closer than you think. Follow open tunnels
    into **Tidal Vault**, **Cinder Wood**, **Spore Hollow** or **Rime Choir**.
    You can face any of their guardians first, even before the Lantern.
@@ -196,7 +223,7 @@ walk into them. You can finish the game with Pulse.
 White marks your position. The surface map tracks the five outer crystals.
 After Iris it shows all six and a gold arrow over her broken skull.
 In the Empyrean, pause for a separate map of the climb. The star marks
-the Still Point. The line below the crystals repeats the pilgrim’s thought
+the Still Point. The line below the crystals repeats Astra’s thought
 for the current room.
 The Hell Gate appears when you map its approach or earn your first crystal.
 A gold arrow points to the local court once you map its door or encounter
@@ -392,7 +419,7 @@ climbs the fourth well, then doubles back west along the Golden Tide.
 Both lead to a star above a doorway. Tap **Up** to enter. The spring is
 three rooms west of the entrance. The throne is three rooms east. Jump
 the raised altar on the way. Tap **Up** at the throne to sit and recover
-all your health. The meditation lasts six and a half seconds. A, B or
+all your health. Each line of the meditation gets about 3½ seconds. A, B or
 Start ends it early. You can visit before or after the Witness.
 
 Aim for the jewel in each angel. The wings and halo are safe to pass
@@ -413,8 +440,11 @@ the eclipse.
 After the mask breaks apart and the crystals rise, walk east to the
 house. You can still turn back. **Tap Up at the light** when you are
 ready to go home. That stops the clock, including time spent in menus,
-retries and the final walk. Your time, deaths and seed appear before
-sunrise. Start skips ahead to the closing scene. Press Start there to
+retries and the final walk. Your time, deaths, seed,
+gear percentage and memory count appear before sunrise. Finish without
+dying for a winged emblem and a different sunrise animation. Finding Echo
+changes who comes home with Astra in either ending.
+Start skips ahead to the closing scene. Press Start there to
 return to the title.
 
 The guardian's gold life meter turns pink at half health.
@@ -431,14 +461,14 @@ If you die, the approach reopens and the guardian is at full health on your
 next visit.
 
 Red sparks and embers falling from the heart meter signal damage. A mint ring means
-Sun Ward blocked the hit. At zero hearts, the pilgrim bursts into shards and
+Sun Ward blocked the hit. At zero hearts, Astra bursts into shards and
 a blue spark rises from the spot. The return takes about two and a half seconds.
 
 **Progress lasts for this run.** In CHILL, death returns you to the last
 guardian you defeated or the start. Above Iris the sky bridge and the Still Point
 serve as checkpoints. You keep equipped weapons, relics, gear, extra hearts, heart pieces, cleared
 enemies, shortcuts, maps, awakenings, crystals and memories. Reusing the seed recreates the
-same layout with fresh encounters. Powering off clears progress.
+same layout with fresh encounters.
 
 <details>
 <summary>Full map for seed 1AF142 (spoilers)</summary>
@@ -478,7 +508,7 @@ same layout with fresh encounters. Powering off clears progress.
 
 ### Aim and movement
 
-- **Free aim** with B and the stick. Horizontal input also steers the pilgrim.
+- **Free aim** with B and the stick. Horizontal input also steers Astra.
 - **Strafe** by facing a target, holding Z + R and moving away. Keep B held
   to fire. On the D-pad, Up or Down angles shots while you strafe.
 - **Plant** by holding R with Z released. Use the stick or eight D-pad
@@ -530,7 +560,7 @@ guard to reveal the pickup on the right. Drop back through the bridge with
 | C | Coil | Lotus Dusk surface, Breaker and double jump | Extends the stored burst from 3.5 to 6 seconds. |
 | F | Firefly | Tidal Vault surface, Breaker and double jump | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | Cinder Wood surface, Breaker and double jump | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
-| R | Ripple | Hidden Lotus Dusk climb | Four orbiting lights trace an expanding ring that pierces wisps. Walls stop them. |
+| R | Ripple | Lotus Dusk surface. Slide under a low gold gate, climb the shaft and defeat the Petal Mantis. | Four orbiting lights trace an expanding ring that pierces wisps. Walls stop them. |
 | M | Seeker pods | Hidden climbs in Tidal, Cinder, Spore and Rime | Each pod adds one simultaneous homing missile, up to four. |
 
 At 60 ticks per second, Pulse fires every 10 ticks, Orbit and Ripple
@@ -644,7 +674,7 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   Each 860-tick lap takes about 14.3 seconds at 60 Hz. The district name
   appears below the health bar. Restart the ROM to exercise first-time
   mesh recording again. Later laps reuse the display lists.
-- `build/n64/astra-64-replay.z64` loops a 24,412-tick diagnostic. It collects
+- `build/n64/astra-64-replay.z64` loops a 24,532-tick diagnostic. It collects
   the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
   collects Slide outside, finds the map inside, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate and slides under it. After editing the seed,
@@ -862,7 +892,7 @@ to step immediately, wait 24 ticks, then repeat every four ticks.
 [Combat.kt](src/commonMain/kotlin/Combat.kt) uses the stick's squared
 length for the aim and burst thresholds, then its integer length for the
 direction. Keep the facing, grounded and strafe rules here when changing
-how the pilgrim aims.
+how Astra aims.
 
 [Runner.kt](src/commonMain/kotlin/Runner.kt) uses fixed-point motion at 60
 simulation ticks per second. Rendering can run slower. [Patterns.kt](src/commonMain/kotlin/Patterns.kt)
@@ -893,6 +923,9 @@ from the center and both edges of an arena.
 the expedition and the sunrise scene. The character renders in front of
 the 3D scenery on both hosts. The boots follow distance traveled, the
 gauntlet follows the firing direction, and the scarf follows the jump.
+Run `python3 tools/dawn.py` with Pillow to rebuild the sunrise hair frames.
+[RunSaveTest.kt](src/commonTest/kotlin/RunSaveTest.kt) covers all four endings,
+cold starts, overwrite protection, failed saves and HARD suspensions.
 
 [Features.kt](src/commonMain/kotlin/Features.kt) shares hazard positions
 between the renderer and damage checks. [Hunters.kt](src/commonMain/kotlin/Hunters.kt)

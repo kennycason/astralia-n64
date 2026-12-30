@@ -24,6 +24,7 @@ kengineN64 {
         else -> "game.astra.Cartridge"
     })
     realTimeClock.set(!garden && !replay && !crossings)
+    sram.set(!garden && !replay && !crossings && !stats)
     updateHz.set(60)
     cpuAudioMixer.set(!garden)
     showPerformanceOverlay.set(replay || stats || crossings)
@@ -44,6 +45,12 @@ kengineN64 {
         for (i in 0..5) sound("growl$i") { source.set(project.file("assets/score/growl$i.wav")) }
         for (name in listOf("tink", "thud", "ward", "vent", "shriek", "snarl", "roar", "crumble")) {
             sound(name) { source.set(project.file("assets/score/$name.wav")) }
+        }
+        spriteSheet("dawn") {
+            source.set(project.file("assets/dawn.png"))
+            tileWidth.set(36)
+            tileHeight.set(32)
+            columns.set(4)
         }
         spriteSheet("gear") {
             source.set(project.file("assets/gear.png"))

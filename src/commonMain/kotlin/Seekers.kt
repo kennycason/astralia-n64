@@ -18,6 +18,7 @@ internal fun Chunk.wispY(i: Int, tick: Int): Int {
 }
 
 internal fun Astra.scatter(c: Chunk, i: Int) {
+    explored = true
     c.wisps = c.wisps and (1 shl i).inv()
     explode(c.wispX(i,tick),c.wispY(i,tick),c.zone)
 }

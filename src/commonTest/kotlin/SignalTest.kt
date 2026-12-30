@@ -121,7 +121,7 @@ class SignalTest {
         assertEquals(Way.S,shaft.exits and Way.S)
     }
 
-    @Test fun climbToAstraWithPlumeAndNoJumpGear() {
+    @Test fun climbToEchoWithPlumeAndNoJumpGear() {
         val g = Astra()
         g.begin(0x1af142)
         val c = g.world.cells[g.world.junction]
@@ -323,7 +323,7 @@ class SignalTest {
             .joinToString("") { r.commandText(it) }
         val district = Atlas.names[Atlas.startZone(g.seed)]
         val code = g.seed.toString(16).uppercase().padStart(6,'0')
-        assertEquals("ASTRA 64"+district+seedModifier(g.seed)+seedSubject(g.seed)+"BEGINSEED"+code+"MODECHILLHARDSHOW TIMEROFFONCHECKPOINTS ENABLED",text)
+        assertEquals("ASTRA 64"+district+seedModifier(g.seed)+seedSubject(g.seed)+"NEW RUNSEED"+code+"MODECHILLHARDSHOW TIMEROFFONCHECKPOINTS ENABLED",text)
         assertEquals(0,r.droppedCommandCount)
         g.begin(0x1af142)
         g.pausePage = PausePage.SETTINGS

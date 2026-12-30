@@ -136,8 +136,9 @@ internal fun Astra.meditate(r: RenderContext) {
         r.fillRect(x-1,y-1,3,3,PALE)
     }
     // The same roof and lit window as the walk home appear inside the halo.
-    if (t > 196) {
-        val h = (t-196).coerceAtMost(44)
+    val reveal = t-Empyrean.MEDITATION_HOME+17
+    if (reveal > 0) {
+        val h = reveal.coerceAtMost(44)
         r.drawTriangle(160-h,98,160,98-h*3/4,160+h,98,INK)
         r.fillRect(160-h*2/3,98,h*4/3,h/2,INK)
         r.fillRect(160-h/5,98-h/4,h*2/5,h/2,DAWN)
@@ -167,8 +168,13 @@ internal fun Astra.meditate(r: RenderContext) {
     r.fillRect(151,y-14,18,2,MINT)
     for (i in 0..4) r.fillRect(153+i*3,y-12+(i*7+t/9)%7,2,2,PALE)
     r.fillRect(0,191,320,49,INK)
-    if (t < 203) r.verse("I STOP ASKING.", "THE WHOLE SKY BREATHES WITH ME.",202,t-22,82)
-    else r.verse("THAT LIGHT IS MY KITCHEN WINDOW.", "I WAS IN HEAVEN ALL ALONG.",202,t-213,85)
+    if (t < Empyrean.MEDITATION_HOME-10) {
+        r.verse("I STOP ASKING.", "THE WHOLE SKY BREATHES WITH ME.",
+            202,t-Empyrean.MEDITATION_INTRO,Empyrean.MEDITATION_LINE)
+    } else {
+        r.verse("THAT LIGHT IS MY KITCHEN WINDOW.", "I WAS IN HEAVEN ALL ALONG.",
+            202,t-Empyrean.MEDITATION_HOME,Empyrean.MEDITATION_LINE)
+    }
     if (glow < 24) {
         val w = 160-glow*7
         r.fillRect(0,0,w,240,INK)

@@ -43,7 +43,21 @@ internal fun Astra.runRecord(r: RenderContext) {
     r.drawText("SEED",91,168,VIOLET,1)
     r.hexSeed(seed,122,168,PALE)
     r.drawText(if (hard) "HARD" else "CHILL",187,168,if (hard) PINK else MINT)
-    r.center("DAWN APPROACHES",199,GOLD)
+    r.drawText("GEAR",83,184,MINT,1)
+    r.drawDecimalRight(gear.countOneBits()*100/Gear.COUNT,131,184,PALE)
+    r.drawText("%",132,184,PALE,1)
+    r.drawText("MEMORIES",159,184,VIOLET,1)
+    r.drawDecimalRight(memories.countOneBits(),220,184,PALE)
+    r.drawText("/6",221,184,PALE,1)
+    if (deaths == 0) {
+        for (side in -1..1 step 2) {
+            val x = 160+side*43
+            r.drawTriangle(x,208,x+side*17,201,x+side*8,210,GOLD)
+            r.drawTriangle(x,211,x+side*11,211,x+side*4,214,PINK)
+            r.drawStar(x,208,5,PALE)
+        }
+        r.center("DEATHLESS",205,GOLD)
+    } else r.center("DAWN APPROACHES",205,GOLD)
     if (t < 20) {
         r.fillRect(0,0,160-8*t,240,PALE)
         r.fillRect(160+8*t,0,160-8*t,240,PALE)
@@ -124,6 +138,35 @@ internal fun Astra.front(r: RenderContext) {
         r.hexSeed(seed,157,210,PALE)
         return
     }
+    if (choosingRun) {
+        r.fillRect(52,114,216,98,INK)
+        val y = if (titleRow == 0) 129 else 195
+        r.drawStar(76,y,5,GOLD)
+        r.drawStar(244,y,5,GOLD)
+        r.center("CONTINUE",123,if (titleRow == 0) MINT else LILAC,2)
+        r.center(Atlas.names[save.district],144,Atlas.colors[save.district])
+        r.drawText(if (save.hard) "HARD" else "CHILL",75,158,if (save.hard) PINK else MINT,1)
+        r.hexSeed(save.seed,119,158,VIOLET)
+        r.runClock(save.ticks,174,158)
+        r.fillRect(71,177,178,1,RULE)
+        r.center("NEW RUN",188,if (titleRow == 1) MINT else LILAC,2)
+        r.center(when {
+            save.failed -> "SAVE FAILED   TRY AGAIN"
+            titleRow == 1 -> "CHOOSE SEED AND MODE"
+            save.hard -> "ONE LIFE   RESUME ONCE"
+            else -> "RESUME AT CHECKPOINT"
+        },219,if (save.failed) PINK else PALE)
+        return
+    }
+    if (confirming) {
+        r.fillRect(43,119,234,89,INK)
+        r.center(if (save.invalid) "REPLACE UNREADABLE SAVE?" else "REPLACE SAVED RUN?",133,PINK)
+        if (save.available) r.hexSeed(save.seed,139,151,PALE)
+        if (leaveFocus) r.key("YES",108,181,PINK) else r.drawText("YES",111,181,VIOLET,1)
+        if (leaveFocus) r.drawText("NO",195,181,VIOLET,1) else r.key("NO",192,181,MINT)
+        r.center(if (keyboardHints) "K   CANCEL" else "B   CANCEL",219,PALE)
+        return
+    }
     val district = Atlas.startZone(seed)
     val region = Atlas.names[district]
     val first = seedModifier(seed)
@@ -137,7 +180,7 @@ internal fun Astra.front(r: RenderContext) {
     r.drawText(first,divider+10,115,GOLD,1)
     r.drawText(last,divider+16+first.length*6,115,GOLD,1)
     r.fillRect(63,126,194,87,INK)
-    r.center("BEGIN",133,if (titleRow == 0) MINT else LILAC,2)
+    r.center("NEW RUN",133,if (titleRow == 0) MINT else LILAC,2)
     val color = if (seedFocus) GOLD else LILAC
     r.drawText("SEED",122,160,color,1)
     r.hexSeed(seed,157,160,color)
@@ -151,8 +194,13 @@ internal fun Astra.front(r: RenderContext) {
     r.drawStar(75,y,4,if (titleRow == 0) MINT else GOLD)
     r.drawStar(245,y,4,if (titleRow == 0) MINT else GOLD)
     r.center(when {
+        save.failed -> "SAVE FAILED   TRY AGAIN"
+        save.invalid -> "SAVE UNREADABLE   NEW RUN TO REPLACE"
+        save.available && titleRow == 0 -> if (keyboardHints) "K   BACK TO CONTINUE" else "B   BACK TO CONTINUE"
         titleRow == 3 -> "RUN TIME ALWAYS ON PAUSE MAP"
+        hard && save.enabled -> "ONE LIFE   SAVE AND QUIT ONLY"
         hard -> "TOUGHER FOES   ONE LIFE"
+        save.enabled -> "AUTOSAVE   CHECKPOINTS ENABLED"
         else -> "CHECKPOINTS ENABLED"
     },219,PALE)
 }

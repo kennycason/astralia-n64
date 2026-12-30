@@ -32,7 +32,7 @@ private enum class Lesson(val pad: String, val keys: String = pad) {
 // Remember lessons across deaths. Time and consume them in update only,
 // even on frames that the renderer skips.
 internal class Lessons {
-    private var seen = 0
+    var seen = 0
     private var current: Lesson? = null
     private var left = 0
     var text = ""

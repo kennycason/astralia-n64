@@ -7,6 +7,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class GearArtTest {
+    @Test fun dawnHasFourUnfurlingFramesAndEightWindFrames() = checkFrames("dawn",12)
+
     @Test fun everyPickupHasDistinctVisibleArtAndATransparentBackground() {
         checkFrames("gear",Gear.COUNT)
     }

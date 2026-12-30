@@ -14,12 +14,12 @@ internal object Doors {
     val courts = arrayOf("STAR OBSERVATORY","THE CISTERN","THE FOUNDRY","EMPTY CATHEDRAL","ORCHID COURT","GLASS STATION")
     val vaults = arrayOf("MOON ARCHIVE","UNDERTOW","BLACK KILN","QUIET MACHINE","ROOT MEMORY","THE STILL SEA")
     val memories = arrayOf(
-        "ASTRA   IS THE SKY IN ME OR AM I IN IT?",
-        "ASTRA   I LET GO OF THE SHAPE OF WATER.",
-        "ASTRA   WHY THIS WORLD OF ALL WORLDS?",
-        "ASTRA   EVEN AN EMPTY CANVAS IS A THING.",
-        "ASTRA   WE SHARE A ROOT BELOW OUR NAMES",
-        "ASTRA   WHERE DID THE LAST NOTE GO?"
+        "ECHO   IS THE SKY IN ME OR AM I IN IT?",
+        "ECHO   I LET GO OF THE SHAPE OF WATER.",
+        "ECHO   WHY THIS WORLD OF ALL WORLDS?",
+        "ECHO   EVEN AN EMPTY CANVAS IS A THING.",
+        "ECHO   WE SHARE A ROOT BELOW OUR NAMES",
+        "ECHO   WHERE DID THE LAST NOTE GO?"
     )
     fun requirement(lock: Int, keys: Int): String {
         val missing = lock and keys.inv()

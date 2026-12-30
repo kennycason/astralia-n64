@@ -1,8 +1,10 @@
 package game.astra
 
+import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderContext
 import kotlin.math.abs
 
+private val dawnHair = RenderAssetId.sprite("dawn")
 private const val SILK = 0xff4349ff.toInt()
 private const val PLATE = 0xff783739.toInt()
 private const val EDGE = 0xffdb7b77.toInt()
@@ -150,6 +152,56 @@ internal class Pilgrim {
         r.helmet(head,brow,low || roll,tilt)
         val palm = if (body == null) 0 else waist-body.palmHeight
         r.arm(head,neck,aim,recoil,swing,palm,roll,walk || run)
+    }
+
+    // Rear view at dawn. Both hands lift the helm, then the right carries it
+    // down by the rim. The scarf and hair trail the same westward breeze.
+    fun unmask(r: RenderContext, center: Int, feet: Int, age: Int) {
+        x = center
+        y = feet-18
+        facing = 1
+        cosine = 256
+        sine = 0
+        plate = PLATE
+        edge = EDGE
+        val reach = minOf(30,age)
+        val lift = (age-30).coerceIn(0,30)
+        val carry = (age-60).coerceIn(0,26)
+        val drop = (age-86).coerceIn(0,40)
+        val hx = carry*17/26-drop/10
+        val hy = -16-lift/3+carry/5+drop*26/40
+        r.streamers(0,-8,age+84,Art.IDLE,false,false)
+        r.leg(-1,-4,9,-5,18)
+        r.leg(1,4,9,5,18)
+        r.armor(0,-8,false)
+        r.box(-6,-9,12,2,SILK)
+        for (side in -1..1 step 2) {
+            val handX = if (side > 0 && age >= 60) 7+carry/4-drop/12 else side*7
+            val handY = if (side < 0 && age >= 60) minOf(3,-20+(age-60)*2/3)
+                else 3-reach*15/30-lift/3+carry/5+drop/2
+            val elbowX = side*(9+minOf(3,(3-handY)/4))
+            val elbowY = (handY-5)/2
+            r.link(side*5,-6,elbowX,elbowY,2,INDIGO_MAIL)
+            r.link(elbowX,elbowY,handX,handY,2,PLATE)
+            r.box(side*6-3,-8,6,4,PLATE)
+            r.box(side*6-3,-8,6,1,EDGE)
+            r.box(side*6-3,-5,6,1,GOLD)
+            r.box(handX-2,handY-2,4,4,MINT)
+        }
+        if (age >= 35) {
+            val frame = if (age < 63) (age-35)/7 else 4+((age-63)/10 and 7)
+            r.drawSprite(dawnHair,x-23,y-20,36,32,frame=frame)
+        }
+        if (age >= 95) r.helmet(hx,hy,false,0)
+        else {
+            r.box(hx-7,hy-2,14,10,INK)
+            r.tri(hx-9,hy+5,hx,hy-6,hx+9,hy+5,PLATE)
+            for (side in -1..1 step 2) {
+                r.tri(hx,hy,hx+side*9,hy-9,hx+side*6,hy+1,if (side < 0) PALE else GOLD)
+                r.box(hx+side*5-1,hy+3,2,2,GOLD)
+            }
+            r.box(hx-7,hy+6,14,1,EDGE)
+        }
     }
 
     private fun RenderContext.streamers(a: Int, b: Int, t: Int, pose: Int, run: Boolean, walk: Boolean) {

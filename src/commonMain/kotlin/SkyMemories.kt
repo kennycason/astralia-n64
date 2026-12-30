@@ -195,7 +195,7 @@ internal fun Astra.skyView(r: RenderContext) {
     r.drawDecimalRight(skySeen.countOneBits(),44,12,PALE)
     r.drawText("/6",44,12,PALE,1)
     r.fillRect(119,151,82,13,INK)
-    r.center("THE PILGRIM",154,MINT)
+    r.center("ASTRA",154,MINT)
     r.center(Atlas.guardians[index],167,GOLD,2)
     r.verse(memory.first,memory.second,186,gap=12,accent=PALE)
     val status = when {

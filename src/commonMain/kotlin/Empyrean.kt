@@ -17,7 +17,10 @@ internal object Empyrean {
     const val FOYER = 50
     const val THRONE = 53
     const val ROOMS = THRONE+1
-    const val MEDITATION = 390
+    const val MEDITATION_INTRO = 22
+    const val MEDITATION_LINE = 210 // 3.5 seconds per line, including the last one.
+    const val MEDITATION_HOME = MEDITATION_INTRO+2*MEDITATION_LINE
+    const val MEDITATION = MEDITATION_HOME+2*MEDITATION_LINE
     const val RELEASE = 204
 
     fun cell(i: Int) = when {
@@ -182,8 +185,10 @@ internal fun Patterns.witness(c: Chunk, body: Runner) {
     val beat = patternTick%180
     val turn = patternTick/180
     val direction = if (turn and 1 == 0) 1 else -1
-    val goal = (body.x+direction*(76+drift(beat,6)/6)).coerceIn(c.x+58,c.x+582)
-    x += (goal-x).coerceIn(-3,3)
+    // Glide eight pixels every three ticks at full pursuit. Keep the volley on beat.
+    val goal = (body.x+direction*(90+drift(beat,6)/6)).coerceIn(c.x+58,c.x+582)
+    val speed = if (beat%3 == 2) 2 else 3
+    x += (goal-x).coerceIn(-speed,speed)
     val dip = minOf(beat-88,166-beat).coerceIn(0,36)
     y += (c.y+132+drift(patternTick,7)/12-dip*2-y).coerceIn(-4,4)
     when (beat) {

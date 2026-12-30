@@ -396,7 +396,7 @@ private fun Astra.actors(r: RenderContext) {
         }
     }
     if (gear and Gear.ECHO != 0) {
-        // Astra orbits over the shoulder and opens her eye when Echo is selected.
+        // Echo floats over Astra's shoulder and lights up when equipped.
         val sx = x-facing*17+abs((tick and 63)-32)/7
         val sy = y-body.height-3-abs((tick and 127)-64)/10
         r.fillRect(sx-4,sy-3,9,7,INK)
@@ -536,6 +536,7 @@ internal fun Astra.drawAstra(r: RenderContext) {
             }
         }
     }
+    if (save.failed) r.key("SAVE FAILED",15,top+33,PINK)
     val weapon = when (selected) { Relic.PRISM -> "PRISM"; Relic.ORBIT -> "ORBIT"; Relic.ECHO -> "ECHO"; Relic.RIPPLE -> "RIPPLE"; else -> "PULSE" }
     for (i in 0 until missileCount) r.fillRect(114-i*6,top+23,4,3,if (i < missiles.active) PINK else GOLD)
     r.drawText(weapon,73,top+5,if (owned and 1 == 0) GOLD else MINT,1)
