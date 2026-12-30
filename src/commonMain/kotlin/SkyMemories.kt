@@ -197,8 +197,7 @@ internal fun Astra.skyView(r: RenderContext) {
     r.fillRect(119,151,82,13,INK)
     r.center("THE PILGRIM",154,MINT)
     r.center(Atlas.guardians[index],167,GOLD,2)
-    r.center(memory.first,186,PALE)
-    r.center(memory.second,198,PALE)
+    r.verse(memory.first,memory.second,186,gap=12,accent=PALE)
     val status = when {
         !newSkyMemory -> "SKY MEMORY   REPLAY"
         !world.cells[world.lairs[index]].boss -> "SKY MEMORY   HEALTH RESTORED"

@@ -19,6 +19,8 @@ class GearArtTest {
         checkFrames("skulls",2)
     }
 
+    @Test fun projectilePairsAndBeamCoresAreDistinct() = checkFrames("petals",20)
+
     private fun checkFrames(id: String, count: Int) {
         val sheet = Astra().assets.spriteSheets.single { it.id == id }
         val image = ImageIO.read(File(sheet.source))

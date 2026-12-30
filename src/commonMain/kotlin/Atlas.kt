@@ -206,7 +206,11 @@ internal class Chunk(val id: Int) {
     val underpass get() = kind == Place.PASSAGE && (variant == 0 || variant == 4) &&
         exits and (Way.N or Way.S) == 0 && shortcutWalls == 0
     var seen = false
-    val blocks = Array(9) { Block(0, 0, 0) }
+    // The three rows reserved for the Empyrean have a fixed footprint.
+    // Leave the surrounding void empty instead of allocating 729 unused
+    // collision blocks. No allocations when Iris opens the bridge.
+    val blocks = if (row in Atlas.SURFACE until Atlas.COURT && !Empyrean.contains(id))
+        emptyArray() else Array(9) { Block() }
     var count = 0
     fun step(u: Int, v: Int) = block(WorldArt.STEP, u, v, 128, 16)
     fun block(shape: Int, u: Int, v: Int, w: Int, h: Int) {

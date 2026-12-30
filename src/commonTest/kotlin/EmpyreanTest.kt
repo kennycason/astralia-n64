@@ -130,10 +130,10 @@ class EmpyreanTest {
         assertEquals(Runner.WALK,g.body.vx)
     }
 
-    @Test fun allFourWellsCanBeClimbedAndDescendedWithoutGear() {
+    @Test fun allSixWellsCanBeClimbedAndDescendedWithoutGear() {
         for (seed in 0..7) {
             val g = sky(seed)
-            for (room in listOf(5,9,16,19)) {
+            for (room in listOf(5,9,16,19,34,38)) {
                 val c = g.world.cells[Empyrean.cell(room)]
                 g.visit(c)
                 val up = pad(A)
@@ -147,6 +147,137 @@ class EmpyreanTest {
                 repeat(95) { g.update(down) }
                 assertEquals(c.y+16,g.body.y)
                 assertSame(c,g.here)
+            }
+        }
+    }
+
+    @Test fun theEasternLoopAndShrineAreAccessibleWithoutCrossingTheWitness() {
+        val g = sky()
+        val w = g.world
+        val visited = mutableSetOf<Int>()
+        fun visit(id: Int) {
+            if (!visited.add(id)) return
+            val c = w.cells[id]
+            assertTrue(c.cosmic)
+            assertTrue(c.lair < 0)
+            if (c.door >= 0) {
+                assertEquals(id,w.cells[c.door].door)
+                visit(c.door)
+            }
+            for (side in listOf(Way.W,Way.E,Way.S,Way.N)) if (c.exits and side != 0) {
+                val delta = when (side) { Way.W -> -1; Way.E -> 1; Way.S -> -Atlas.COLS; else -> Atlas.COLS }
+                if (id+delta != Empyrean.HALL) visit(id+delta)
+            }
+        }
+        visit(Empyrean.ENTRY)
+        assertEquals(Empyrean.ROOMS-4,visited.size)
+        assertTrue(Empyrean.cell(Empyrean.THRONE) in visited)
+    }
+
+    @Test fun enterWalkToTheThroneMeditateAndReturn() {
+        val g = sky()
+        val w = g.world
+        val gate = w.cells[Empyrean.cell(Empyrean.PORTAL)]
+        g.visit(gate)
+        val up = pad(UP)
+        fun enter() {
+            assertTrue(g.nearDoor)
+            g.update(up)
+            assertEquals(Doors.DURATION,g.crossing)
+            repeat(Doors.DURATION) { g.update(idle) }
+        }
+        enter()
+        assertEquals(Empyrean.FOYER,g.here.room)
+        fun walk(dir: InputButton, room: Int) {
+            val dest = w.cells[Empyrean.cell(room)]
+            val move = pad(dir)
+            val leap = pad(dir,A)
+            for (i in 0..740) {
+                if (kotlin.math.abs(g.body.x-dest.centerX) <= 3) break
+                val atAltar = g.here.room == 51 && kotlin.math.abs(g.body.x-g.here.centerX) < 106
+                g.update(if (atAltar) leap else move)
+            }
+            repeat(80) { g.update(idle) }
+            assertSame(dest,g.here,"room ${g.here.room} x=${g.body.x-g.here.x}, y=${g.body.y-g.here.y}")
+        }
+        walk(RIGHT,Empyrean.THRONE)
+        assertTrue(g.nearThrone)
+        g.health = 1
+        val before = g.runTicks
+        val r = RenderContext(512)
+        val audio = AudioContext(16)
+        g.update(up)
+        repeat(Empyrean.MEDITATION) { t ->
+            assertEquals(t,g.skyTime)
+            assertEquals(g.capacity,g.health)
+            r.beginFrame(320,240,true)
+            g.draw(r)
+            assertEquals(0,r.droppedCommandCount)
+            if (t == 330) assertTrue((0 until r.commandCount).any { r.commandText(it) == "I WAS IN HEAVEN ALL ALONG." })
+            audio.beginFrame()
+            g.audio(audio)
+            assertEquals(0,audio.droppedCommandCount)
+            g.update(idle)
+        }
+        assertEquals(before+Empyrean.MEDITATION+1,g.runTicks)
+        assertEquals(-1,g.skyTime)
+        assertFalse(g.complete)
+        g.update(up)
+        g.update(pad(B))
+        assertEquals(-1,g.skyTime)
+        walk(LEFT,Empyrean.FOYER)
+        enter()
+        assertSame(gate,g.here)
+    }
+
+    @Test fun theChoirWarnsFiresAndCanBeDefeated() {
+        val g = sky()
+        val r = RenderContext(512)
+        val seen = mutableSetOf<Int>()
+        for (c in g.world.cells.filter { it.cosmic && it.enemy }) {
+            seen.add(c.choir)
+            g.visit(c,c.x+22)
+            g.grace = 500
+            var warned = false
+            var fired = false
+            repeat(126) {
+                g.update(idle)
+                if (g.fight.warning > 0) warned = true
+                if (g.fight.launched) {
+                    assertTrue(warned)
+                    fired = true
+                }
+                r.beginFrame(320,240,true)
+                g.draw(r)
+                assertEquals(0,r.droppedCommandCount)
+            }
+            assertTrue(fired)
+            g.strike(g.fight.health)
+            assertFalse(c.enemy)
+            assertTrue(g.fight.petals.none { it.life > 0 })
+        }
+        assertEquals(setOf(SERAPH,WHEEL,CANTOR),seen)
+    }
+
+    @Test fun sustainedRippleAndTheChoirFitTheHudOnBothHosts() {
+        val g = sky()
+        val r = RenderContext(512)
+        g.capacity = 21
+        g.health = 21
+        g.body.gear = (1 shl Gear.COUNT)-1
+        g.selected = Relic.RIPPLE
+        val fire = pad(B)
+        for (c in g.world.cells.filter { it.cosmic && it.enemy }) {
+            g.visit(c,c.x+22)
+            g.grace = 500
+            repeat(144) { t ->
+                g.update(fire)
+                g.cameraX = c.centerX + if (t < 72) 0 else 108
+                for (mesh in listOf(false,true)) {
+                    r.beginFrame(320,240,mesh)
+                    g.draw(r)
+                    assertEquals(0,r.droppedCommandCount,"room ${c.room} tick $t mesh $mesh")
+                }
             }
         }
     }
@@ -196,7 +327,7 @@ class EmpyreanTest {
         for (seed in listOf(0,1,0x1af142)) {
             val g = sky(seed)
             g.owned = 31
-            g.selected = Relic.ORBIT
+            g.selected = if (seed == 1) Relic.RIPPLE else Relic.ORBIT
             g.body.gear = (1 shl Gear.COUNT)-1
             g.capacity = 21
             g.health = 21

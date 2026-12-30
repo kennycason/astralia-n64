@@ -95,6 +95,7 @@ internal class Patterns {
         val level = pressureFor(c,relics)
         val medium = c.medium
         val base = when {
+            c.cosmic -> if (c.choir == WHEEL) 6 else 4
             medium != null -> medium.life + if (c.zone == 0) 0 else 2
             c.sunblade -> 5
             c.sentry -> 4
@@ -396,7 +397,30 @@ internal class Patterns {
 
     private val bladePeriod get() = 208-5*pressure
 
+    private fun choirAttack(c: Chunk, body: Runner) {
+        val period = if (hard) 102 else 126
+        val beat = (time-1)%period
+        val cycle = (time-1)/period
+        warning = if (beat in 25..47) 48-beat else 0
+        x = enemyX(c,time)
+        y = enemyY(c,time)
+        when (c.choir) {
+            SERAPH -> if (beat == 48) fan(body,1)
+            WHEEL -> if (beat == 48 || beat == 77) {
+                for (i in 0..31 step 4) spoke(i+cycle+if (beat == 48) 0 else 2,410)
+            }
+            CANTOR -> {
+                if (beat == 25) mark = body.x
+                if (beat in 48..80 && beat%8 == 0) {
+                    val side = beat/8-8
+                    emit(x,y,(mark-x).coerceIn(-140,140)*3+side*152,345-abs(side)*98,-22)
+                }
+            }
+        }
+    }
+
     private fun hunt(c: Chunk, body: Runner) {
+        if (c.cosmic) return choirAttack(c,body)
         val medium = c.medium
         if (medium != null) return patrol(medium,c,body)
         val period = 144-pressure*8 + c.variant%3*6
@@ -610,13 +634,18 @@ internal class Patterns {
     }
 
     fun enemyX(c: Chunk, t: Int) = c.centerX + (c.medium?.offset ?: when {
+        c.cosmic -> drift(t+c.variant*6,if (c.choir == SERAPH) 4 else 7)/4
         c.sunblade -> 0
         c.mutation -> drift(t+c.variant*9,4)/3
         c.sentry -> drift(t,6)/6
         else -> drift(t,if (c.zone == 2) 3 else 6)/3
     })
 
-    fun enemyY(c: Chunk, t: Int) = c.y + (c.medium?.height ?: if (c.sunblade) 108 else if (c.mutation) when (c.zone) {
+    fun enemyY(c: Chunk, t: Int) = c.y + (c.medium?.height ?: if (c.cosmic) when (c.choir) {
+        SERAPH -> 107+drift(t,5)/5
+        WHEEL -> 104+drift(t,4)/6
+        else -> 127+drift(t,6)/12
+    } else if (c.sunblade) 108 else if (c.mutation) when (c.zone) {
         0 -> 106+drift(t,6)/10
         2 -> 33+abs(drift(t,3))/4
         4 -> 79+drift(t,4)/5

@@ -15,6 +15,7 @@ internal object AstraArt : PortableAssetCatalog by EmptyPortableAssetCatalog {
     override val spriteSheets = listOf(
         PortableSpriteSheetAsset(SHEET,"assets/gear.png",TILE,TILE,6),
         PortableSpriteSheetAsset("instruments","assets/instruments.png",56,56,3),
+        PortableSpriteSheetAsset("petals","assets/petals.png",12,12,5),
         PortableSpriteSheetAsset("skulls","assets/skulls.png",9,7,2)
     )
 }

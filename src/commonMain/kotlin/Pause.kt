@@ -493,25 +493,28 @@ private fun Astra.skyChart(r: RenderContext) {
     r.drawText(here.placeName(),19,33,PALE,1)
     for (i in 0 until Empyrean.ROOMS) {
         val c = world.cells[Empyrean.cell(i)]
-        val x = 30+(c.col-world.cells[Empyrean.ENTRY].col)*26
+        val x = 24+(c.col-world.cells[Empyrean.ENTRY].col)*16
         val y = 134-(c.row-Atlas.SURFACE)*34
         val tint = if (c.seen) MINT else VIOLET
-        if (c.exits and Way.E != 0) r.fillRect(x+9,y-1,8,3,tint)
+        if (c.exits and Way.E != 0) r.fillRect(x+5,y-1,6,3,tint)
         if (c.exits and Way.N != 0) r.fillRect(x-2,y-26,4,19,tint)
-        if (c === here) r.fillRect(x-12,y-11,24,22,PALE)
-        r.fillRect(x-10,y-9,20,18,INK)
-        r.fillRect(x-9,y-8,18,16,if (c.seen) dim[c.zone] else RULE)
+        if (c === here) r.fillRect(x-7,y-11,14,22,PALE)
+        r.fillRect(x-6,y-9,12,18,INK)
+        r.fillRect(x-5,y-8,10,16,if (c.seen) dim[c.zone] else if (c.temple) VIOLET else RULE)
         when {
-            c.id == Empyrean.ENTRY || c.id == Empyrean.HOME -> r.door(x-6,y-2,c.id == Empyrean.ENTRY || homeward)
+            c.door >= 0 -> r.door(x-3,y-2,true)
+            c.throne -> r.drawStar(x,y,5,GOLD)
+            c.id == Empyrean.ENTRY || c.id == Empyrean.HOME -> r.door(x-3,y-2,c.id == Empyrean.ENTRY || homeward)
             c.id == Empyrean.HALL -> r.mapSkull(x-2,y,c.boss)
-            c.id == Empyrean.REST -> r.drawStar(x-4,y,5,GOLD)
+            c.id == Empyrean.REST -> r.drawStar(x,y,5,GOLD)
             c.cache -> r.fillRect(x-5,y-2,4,4,PINK)
         }
-        if (c === here) r.position(x+5,y-2)
+        if (c === here) r.position(x,y+5)
     }
     r.drawText("WEST   IRIS",21,149,GOLD,1)
-    r.drawText("STILL POINT",133,48,GOLD,1)
-    r.drawText(if (homeward) "WAY HOME" else "THE WITNESS",210,48,PINK,1)
+    r.drawText("SUN SHRINE",218,48,GOLD,1)
+    r.drawText("STILL POINT",40,48,GOLD,1)
+    r.drawText(if (homeward) "WAY HOME" else "THE WITNESS",116,48,PINK,1)
     for (i in 0..5) r.crystal(115+i*18,175,i,true,6)
     r.center(Empyrean.thought(here.room),193,PALE)
 }

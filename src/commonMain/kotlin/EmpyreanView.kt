@@ -47,6 +47,7 @@ internal fun Astra.skyGate(r: RenderContext, c: Chunk) {
 // horizon is a sea, the middle one inverted, the last a field of light.
 private fun Astra.firmament(r: RenderContext) {
     val level = backdrop.row-Atlas.SURFACE
+    if (backdrop.easternSky) return choirSky(r,level == 1)
     val night = (inBattle && fight.secondPhase) || releaseTicks in 0..71
     val top = when {
         night -> INK
@@ -87,7 +88,9 @@ private fun Astra.firmament(r: RenderContext) {
         r.drawTriangle(mid,y,mid+wave[i]/6,y+wave[(i+8) and 31]/6,
             mid+wave[a]/6,y+wave[(a+8) and 31]/6,core)
     }
-    for (i in 0..21) {
+    // Keep a quiet field around the volleys. The unbroken sun and
+    // reflections stay visible while crossing between tiers.
+    for (i in 0..11) {
         val u = (i*139+cameraX/7+tick/9)%338-9
         val v = (i*71+i*i*5+cameraY/9)%167
         if (i%7 == 0) r.drawStar(u,v,3+wave[(turn+i) and 31]/150,IVORY)
@@ -95,7 +98,7 @@ private fun Astra.firmament(r: RenderContext) {
     }
     // A procession of small worlds follows the low road. Higher up,
     // paired streams of light run back into the inverted sea.
-    if (level == 0) for (i in 0..2) {
+    if (level == 0) for (i in 0..1) {
         val u = (i*157+8192-cameraX/5)%471-72
         val v = 51+i*29+wave[(tick/9+i*7) and 31]/32
         if (u !in -42..362 || abs(u-mid) < 68) continue
@@ -107,17 +110,17 @@ private fun Astra.firmament(r: RenderContext) {
         }
         r.drawLine(u-radius*2,v+9,u+radius*2,v-9,IVORY)
         r.drawStar(u+radius,v-5,3,MINT)
-    } else if (level == 1) for (i in 0..31) {
+    } else if (level == 1) for (i in 0..31 step 2) {
         val u = i*11-8
         val a = (i+cameraX/32+tick/5) and 31
         val v = 147+wave[a]/8
-        val w = 147+wave[(a+1) and 31]/8
-        r.drawLine(u,v,u+11,w,IVORY)
-        if (i%2 == 0) r.drawLine(u,294-v,u+11,294-w,PEACH)
+        val w = 147+wave[(a+2) and 31]/8
+        r.drawLine(u,v,u+22,w,IVORY)
+        if (i%4 == 0) r.drawLine(u,294-v,u+22,294-w,PEACH)
     }
     // Distant floating islands and long reflections.
-    for (i in 0..6) {
-        val u = (i*61+8192-cameraX/4)%427-52
+    for (i in 0..3) {
+        val u = (i*107+8192-cameraX/4)%428-52
         val v = line+dir*((i*39)%47-14)
         val h = 12+(i*13)%42
         val hue = if (night) INDIGO_SKY else if (i%2 == 0) AMETHYST else LAPIS
@@ -146,23 +149,26 @@ private fun Astra.skyTile(r: RenderContext, b: Block) {
     }
     r.fillRect(x,y,w,3,if (b.oneWay) MINT else IVORY)
     r.fillRect(x,y+4,w,2,if (b.oneWay) LAPIS else PEACH)
-    for (i in 0 until w/32) {
-        val u = x+i*32+16
+    if (y < -21) return
+    for (i in 0 until w/48) {
+        val u = x+i*48+24
         if (u !in -16..336) continue
         val d = if (b.oneWay) 14+i%2*7 else 16
-        r.drawTriangle(u-14,y+6,u+14,y+6,u,y+d,AMETHYST)
-        r.drawTriangle(u-9,y+6,u,y+6,u,y+d,if (b.oneWay) MINT else GOLD)
+        r.drawTriangle(u-14,y+6,u+14,y+6,u,y+d,if (b.oneWay) LAPIS else AMETHYST)
+        if (b.oneWay) r.drawTriangle(u-9,y+6,u,y+6,u,y+d,MINT)
     }
 }
 
 internal fun Astra.drawEmpyrean(r: RenderContext) {
-    firmament(r)
+    if (here.temple) cloister(r) else firmament(r)
     window.update(world,here,cameraX,cameraY)
     world.visit(cameraX-160,cameraY-120,cameraX+159,cameraY+119) { c ->
         if (!window.shows(c)) return@visit
         for (i in 0 until c.count) skyTile(r,c.blocks[i])
         if (c.crossing) drawCourse(r,c)
         if (c.id == Empyrean.ENTRY) skyGate(r,c)
+        if (c.temple || c.door >= 0) sanctuary(r,c)
+        if (c.enemy) angel(r,c)
         if (c.cache) drawHeartPiece(r,c)
         if (c.id == Empyrean.HOME) homeLight(r,c)
         if (c.exits and Way.N != 0) {

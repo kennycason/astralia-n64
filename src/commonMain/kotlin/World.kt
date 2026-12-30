@@ -18,8 +18,9 @@ internal object Mark {
     const val MOTH = 32
 }
 
-// Area files use local 16px units. Objects can never extend outside their owning cell.
-internal class Block(private val tileX: Int, val tileY: Int, shape: Int) {
+// The atlas preallocates thousands of these. Keep Garden's local tile
+// coordinates out of the collision pool on the cartridge.
+internal open class Block(shape: Int = 0) {
     var shape = shape
         private set
     var left = 0
@@ -34,6 +35,17 @@ internal class Block(private val tileX: Int, val tileY: Int, shape: Int) {
     val top get() = bottom + height
     val oneWay get() = shape == WorldArt.BRIDGE || shape == WorldArt.STEP || shape == WorldArt.SHELF
 
+    fun set(mesh: Int, x: Int, y: Int, w: Int, h: Int) {
+        shape = mesh
+        left = x
+        bottom = y
+        width = w
+        height = h
+    }
+}
+
+// Area files use local 16px units. A tile belongs to one cell.
+internal class GardenBlock(private val tileX: Int, val tileY: Int, shape: Int) : Block(shape) {
     fun place(x: Int, y: Int) {
         val w = if (shape == Art.LEDGE) 128 else 64
         val h = when (shape) {
@@ -44,14 +56,6 @@ internal class Block(private val tileX: Int, val tileY: Int, shape: Int) {
         }
         require(tileX >= 0 && tileY >= 0 && tileX * 16 + w <= 320 && tileY * 16 + h <= 240)
         set(shape, x + tileX * 16, y + tileY * 16, w, h)
-    }
-
-    fun set(mesh: Int, x: Int, y: Int, w: Int, h: Int) {
-        shape = mesh
-        left = x
-        bottom = y
-        width = w
-        height = h
     }
 }
 
@@ -70,7 +74,7 @@ internal class Landmark(val kind: Int, val tileX: Int, val tileY: Int) {
 
 internal class Area(
     val col: Int, val row: Int, val name: String, val scenery: Int,
-    val blocks: Array<Block> = emptyArray(), val marks: Array<Landmark> = emptyArray()
+    val blocks: Array<GardenBlock> = emptyArray(), val marks: Array<Landmark> = emptyArray()
 ) {
     val x = col * 320
     val y = row * 240

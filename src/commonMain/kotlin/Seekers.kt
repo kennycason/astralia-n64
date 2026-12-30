@@ -185,7 +185,9 @@ internal class MissileRack {
             val y = cy+120-b.y
             if (x !in -52..372 || y !in -52..292) continue
             val age = FLIGHT-b.life
-            for (i in minOf(8,age) downTo 1) {
+            // Preserve the missile and its target over a busy sky.
+            val trail = if (r.commandCount > 300) 3 else 8
+            for (i in minOf(trail,age) downTo 1) {
                 val index = (age-i)%lock.trailX.size
                 val size = 5-i/2
                 val tint = if (i > 5) VIOLET else if (i > 2) MINT else GOLD
@@ -211,21 +213,24 @@ internal fun RenderContext.beamTrail(b: Bolt, x: Int, y: Int) {
     val v = -b.dy
     when (b.kind) {
         Relic.RIPPLE -> {
-            // Two swept crescents, oriented perpendicular to the shot.
-            for (i in 0..1) {
-                val sx = x-u*i/20
-                val sy = y-v*i/20
-                val color = if (i == 0) 0xff5a42ff.toInt() else 0xffffad36.toInt()
-                val radius = b.radius-i*3
-                for (d in -1..1 step 2) {
-                    val ax = sx-(v*d*radius+u*radius)/256
-                    val ay = sy+(u*d*radius-v*radius)/256
-                    val mx = sx-(v*d*radius*2+u*radius)/768
-                    val my = sy+(u*d*radius*2-v*radius)/768
-                    drawTriangle(sx,sy,sx-u/42,sy-v/42,mx,my,color)
-                    drawTriangle(mx,my,mx-u/64,my-v/64,ax,ay,color)
-                    drawTriangle(mx,my,mx-u/64,my-v/64,sx-u/42,sy-v/42,color)
-                    fillRect(mx-1,my-1,3,3,PALE)
+            // The orbit expands with the actual damage radius. A narrow
+            // forward axis makes the near and far sides trade places.
+            val radius = b.radius
+            val angle = (b.life*2) and 31
+            for (i in 0..31 step 4) {
+                val a = (angle+i) and 31
+                val k = (a+4) and 31
+                val side = wave[a]*radius/256
+                val next = wave[k]*radius/256
+                val depth = wave[(a+8) and 31]*radius/512
+                val ahead = wave[(k+8) and 31]*radius/512
+                val sx = x+(u*depth-v*side)/256
+                val sy = y+(v*depth+u*side)/256
+                val tx = x+(u*ahead-v*next)/256
+                val ty = y+(v*ahead+u*next)/256
+                drawLine(sx,sy,tx,ty,if (depth < 0) VIOLET else MINT)
+                if (i%8 == 0) {
+                    projectile(sx,sy,if (i%16 == 0) 18 else 16)
                 }
             }
         }

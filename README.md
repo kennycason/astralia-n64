@@ -209,7 +209,7 @@ Mint crosses mark heart shrines.
 Pale arches are open doors and pink arches are locked. A pink bar across
 a passage marks a guardian seal. Gatehouses and passage locks name the
 guardian to defeat. Gold cracks and low vents lead to optional routes.
-Each shrine refills your health and adds a heart. Two or three mint ticks
+Each heart shrine refills your health and adds a heart. Two or three mint ticks
 below a gear room suggest a jump sequence. Gold ticks there point to a
 floor switch. A vertical burst can clear the gap even without wings.
 
@@ -380,12 +380,29 @@ new position. Jump the ring and sidestep the column. On the next pass,
 find the mint gap and duck the high beam. Each crown has 60 health on
 CHILL and the eye has 144.
 
-The Empyrean winds through 31 screens under three skies. Head east,
-west, then east again. On each of the first two levels you can take the
-first well or follow the long way around to a heart and a second well.
-Hold **Down + A** to drop back through a well. Ordinary jumps are enough
-for the full climb. The **Still Point** restores your health on your first
-visit and sets a CHILL checkpoint before the last hall.
+The Empyrean spans 54 screens. The short climb heads east, west and
+east again. Hold **Down + A** to drop back through any of the six wells.
+Ordinary jumps are enough for the climb. The **Still Point** restores
+your health on your first visit and sets a CHILL checkpoint before the
+last hall.
+
+For the **Sun Shrine**, keep going east past the first two wells on the
+lowest level. Climb the third well and go one room east. The long route
+climbs the fourth well, then doubles back west along the Golden Tide.
+Both lead to a star above a doorway. Tap **Up** to enter. The spring is
+three rooms west of the entrance. The throne is three rooms east. Jump
+the raised altar on the way. Tap **Up** at the throne to sit and recover
+all your health. The meditation lasts six and a half seconds. A, B or
+Start ends it early. You can visit before or after the Witness.
+
+Aim for the jewel in each angel. The wings and halo are safe to pass
+through. Watch for a pink flash before the attack.
+
+| Angel | Attack | Opening |
+|---|---|---|
+| Seraph | Three aimed shots | Change direction after the wings fold. |
+| Wheel | Two rings of shots | Step through the first gap, then move over for the second. |
+| Cantor | Five falling notes | Leave the spot where you stood when the warning began. |
 
 The Witness has 324 health on CHILL and 388 on HARD. Aim at the mask.
 When the rings draw in, prepare to dodge the volley. At half health the
@@ -450,7 +467,7 @@ same layout with fresh encounters. Powering off clears progress.
 | Crouch | Down while still | Down or S |
 | Drop through mint platforms | Hold Down + A | Hold Down + Space |
 | Enter a door or use an instrument while grounded, with B and R released | Tap Up or flick the stick up | Up or W |
-| Leave a sky memory | A, B or Start | Space, K or Enter |
+| Leave a sky memory or meditation | A, B or Start | Space, K or Enter |
 | Pause or resume | Start | Enter |
 | Change pause page | L / R | Q / E |
 | Swap the two maps directly | C-left or C-right | C or V |
@@ -513,7 +530,7 @@ guard to reveal the pickup on the right. Drop back through the bridge with
 | C | Coil | Lotus Dusk surface, Breaker and double jump | Extends the stored burst from 3.5 to 6 seconds. |
 | F | Firefly | Tidal Vault surface, Breaker and double jump | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | Cinder Wood surface, Breaker and double jump | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
-| R | Ripple | Hidden Lotus Dusk climb | Expanding red and blue waves pierce wisps. Walls stop them. |
+| R | Ripple | Hidden Lotus Dusk climb | Four orbiting lights trace an expanding ring that pierces wisps. Walls stop them. |
 | M | Seeker pods | Hidden climbs in Tidal, Cinder, Spore and Rime | Each pod adds one simultaneous homing missile, up to four. |
 
 At 60 ticks per second, Pulse fires every 10 ticks, Orbit and Ripple
@@ -696,13 +713,20 @@ door if it would strand the instrument behind its own guardian.
 shutters, sockets and gate. [AwakeningTest.kt](src/commonTest/kotlin/AwakeningTest.kt)
 checks the instrument controls, entrances, crystals and the Hell Gate.
 
-[Empyrean.kt](src/commonMain/kotlin/Empyrean.kt) activates 31 cells in
+[Empyrean.kt](src/commonMain/kotlin/Empyrean.kt) activates 54 cells in
 the three spare rows between the surface and courts after Iris falls.
 The climb uses the existing collision and crossing systems. It draws its
 own sky and guardian in [EmpyreanView.kt](src/commonMain/kotlin/EmpyreanView.kt).
 [EmpyreanTest.kt](src/commonTest/kotlin/EmpyreanTest.kt) checks the bridge,
-all four wells, the checkpoint, the music, the command budgets and the walk
+all six wells, the Sun Shrine round trip, the three angel attacks, sustained
+Ripple fire, the checkpoint, the music, the command budgets and the walk
 home. The seed maps above show the six districts before the bridge opens.
+
+[Choir.kt](src/commonMain/kotlin/Choir.kt) draws the eastern skies and
+angels. [Shrine.kt](src/commonMain/kotlin/Shrine.kt) draws the temple and
+shares the two-line verse layout with the sky memories and the sunrise.
+New thoughts appear briefly on quiet stretches. Open the Empyrean map to
+read the current room’s line again.
 
 The generator checks both ends of a possible Slide shortcut with all
 such tunnels closed. Each spire has one entrance and stays within its
@@ -924,7 +948,9 @@ signal chords independently of the title music and Garden. Run
 `python3 tools/forge.py` to regenerate the Garden pilgrim GLB, sound cues and
 16-second, 120 BPM title loop. Run `python3 tools/drift.py` to regenerate
 only the title loop. Pulse sweeps from 180 to 66 Hz with a quiet attack. [BakeWorld.kt](src/jvmMain/kotlin/BakeWorld.kt) builds the mesh
-header and a ten-frame projectile sheet. Astra 64 uses 57 of the 64 resident
-mesh slots. [Cavern.kt](src/commonMain/kotlin/Cavern.kt) uses the district sky
+header. Run `python3 tools/petals.py` with Pillow to regenerate
+`assets/petals.png` for both hosts. The first 16 frames animate two poses
+for each hostile shot. Four beam cores follow. Astra 64 uses 57 of the
+64 resident mesh slots. [Cavern.kt](src/commonMain/kotlin/Cavern.kt) uses the district sky
 as the world mesh and offsets instances relative to it. Young hydras share
 the crown model with Iris. A single scale mesh makes up her necks and body.

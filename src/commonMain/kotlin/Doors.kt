@@ -39,6 +39,7 @@ internal fun Astra.doorHint(c: Chunk): String {
     if (!Doors.open(c.lock,keys)) return Doors.requirement(c.lock,keys)
     val dest = world.cells[c.door]
     return when {
+        dest.temple -> "UP   ENTER SUN SHRINE"
         !dest.interior -> "UP   RETURN OUTSIDE"
         dest.vault -> "UP   ENTER THE VAULT"
         else -> "UP   ENTER THE COURT"

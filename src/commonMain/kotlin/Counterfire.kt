@@ -99,9 +99,7 @@ internal class Counterfire {
             val y = g.cameraY+120-b.y
             if (x !in -12..332 || y !in -12..252) continue
             r.drawTriangle(x-b.dy/14,y-b.dx/14,x+b.dy/14,y+b.dx/14,x-b.dx/5,y+b.dy/5,PINK)
-            r.fillRect(x-5,y-5,11,11,INK)
-            r.fillRect(x-4,y-4,9,9,PINK)
-            r.fillRect(x-2,y-2,5,5,PALE)
+            r.projectile(x,y,7+8*((b.life/6) and 1))
         }
     }
 }

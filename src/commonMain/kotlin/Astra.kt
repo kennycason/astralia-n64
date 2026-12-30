@@ -106,6 +106,7 @@ class Astra(
     private val atCenter get() = body.grounded && body.burst == 0 && body.y == here.y+16 &&
         abs(body.x-here.centerX) <= 32
     internal val nearDoor get() = here.door >= 0 && atCenter
+    internal val nearThrone get() = here.throne && atCenter
     internal val nearInstrument get() = here.instrument && atCenter
     internal fun hasSkyMemory(z: Int) = skySeen and (1 shl z) != 0
     internal fun mapped(c: Chunk) = c.zone >= 0 && (c.cosmic || c.seen || !c.secret &&
@@ -395,7 +396,12 @@ class Astra(
     private fun enter(c: Chunk, reset: Boolean = false) {
         if (here.trial && here.gates != 0 && here !== c) world.trialDoor(here,false)
         if (c.cosmic && c !== here) {
-            if (c.id == Empyrean.ENTRY && !here.cosmic) tell("THE EMPYREAN") else timer = 0
+            timer = 0
+            if (c.id == Empyrean.ENTRY && !here.cosmic) tell("THE EMPYREAN")
+            else if (!c.seen && c.lair < 0 && !c.enemy && !c.crossing) {
+                val line = Empyrean.thought(c.room)
+                if (line.isNotEmpty()) tell(line)
+            }
         }
         if (c.id == Empyrean.REST && !c.seen) {
             checkpoint = c.id
@@ -409,7 +415,7 @@ class Astra(
             abs(here.col-c.col)+abs(here.row-c.row) != 1) {
             backdrop = c
             settling = 0
-        } else if (here.zone != c.zone || c.cosmic && here.row != c.row) settling = 0
+        } else if (here.zone != c.zone || c.cosmic && (here.row != c.row || here.easternSky != c.easternSky)) settling = 0
         here = c
         c.seen = true
         val lair = if (c.lair >= 0) world.cells[c.lair] else c
@@ -428,7 +434,8 @@ class Astra(
     // Stay for 24 ticks and move inside, or linger for a little over a second.
     private fun settleScene() {
         val c = here
-        if (inBattle || c.zone == backdrop.zone && (!c.cosmic || c.row == backdrop.row)) {
+        if (inBattle || c.zone == backdrop.zone && (!c.cosmic ||
+            c.row == backdrop.row && c.easternSky == backdrop.easternSky)) {
             backdrop = c
             settling = 0
             return
@@ -790,7 +797,8 @@ class Astra(
         // The run clock includes every menu tick, even when the HUD is hidden.
         runTicks++
         if (skyTime >= 0) {
-            if (start || jump || edges.justPressed(InputButton.B)) skyTime = -1
+            if (start || jump || edges.justPressed(InputButton.B) ||
+                here.throne && skyTime >= Empyrean.MEDITATION-1) skyTime = -1
             else skyTime = (skyTime+1) and 8191
             return
         }
@@ -858,9 +866,16 @@ class Astra(
             return
         }
         // Doors and instruments require a fresh Up, separate from aiming.
-        if (use && (nearDoor || nearInstrument) && !inBattle && !jump && !input.isPressed(InputButton.B) &&
+        if (use && (nearDoor || nearInstrument || nearThrone) && !inBattle && !jump && !input.isPressed(InputButton.B) &&
             !input.isPressed(InputButton.R) &&
             body.slide == 0 && abs(input.leftStickX) < 400) {
+            if (nearThrone) {
+                skyTime = 0
+                health = capacity
+                timer = 0
+                fx = 256
+                return
+            }
             if (nearInstrument) {
                 newSkyMemory = !hasSkyMemory(here.zone)
                 if (newSkyMemory) {

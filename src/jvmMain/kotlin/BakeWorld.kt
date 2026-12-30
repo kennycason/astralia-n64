@@ -4,9 +4,7 @@ import com.kengine.n64.N64Glb
 import com.kengine.n64.N64World
 import com.kengine.n64.N64World.Mesh
 import com.kengine.n64.N64World.Point
-import java.awt.image.BufferedImage
 import java.io.File
-import javax.imageio.ImageIO
 import kotlin.math.*
 
 private const val NIGHT = 0x100f27
@@ -102,26 +100,6 @@ fun main(args: Array<String>) {
     val header = File(args[0])
     header.parentFile.mkdirs()
     header.writeText(room.header())
-    if (!garden) bakePetals(header.resolveSibling("petals.png"))
-}
-
-// Store the core and dark outline in one command per bullet.
-private fun bakePetals(target: File) {
-    val colors = intArrayOf(0xff4848, 0xff5c30, 0xb4ec40, 0xff3c55, 0xfc79ce, 0xff7e58, 0xffc841, 0x54ffd8, 0xff76df, 0x83bdff)
-    val sheet = BufferedImage(8 * colors.size, 8, BufferedImage.TYPE_INT_ARGB)
-    for (i in colors.indices) for (y in 0..7) for (x in 0..7) {
-        val u = x * 2 - 7
-        val v = y * 2 - 7
-        val d = u*u + v*v
-        val rgb = when {
-            d > 60 || (i >= Atlas.ZONES && d > 32) -> continue
-            d <= 4 -> 0xfffff6
-            d > 28 -> NIGHT
-            else -> colors[i]
-        }
-        sheet.setRGB(8*i + x, y, rgb or (255 shl 24))
-    }
-    check(ImageIO.write(sheet, "png", target))
 }
 
 private fun Mesh.panel(l: Int, b: Int, r: Int, t: Int, z: Int, rgb: Int) {

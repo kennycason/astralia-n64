@@ -193,9 +193,8 @@ internal fun Astra.horizon(r: RenderContext) {
         r.fillRect(x-4,y-3,9,7,MINT)
         r.fillRect(x+1,y-1,3,3,PALE)
     }
-    if (t >= 78) r.center("I HAVE SEEN ENOUGH.",18,PALE)
-    if (t >= 244) r.center(if (linked) "LET US GO HOME. I WILL MAKE TEA FOR TWO."
-        else "I THINK I WILL GO HOME AND MAKE TEA.",34,MINT)
+    r.verse("I HAVE SEEN ENOUGH.",if (linked) "LET US GO HOME. I WILL MAKE TEA FOR TWO."
+        else "I THINK I WILL GO HOME AND MAKE TEA.",18,t-78,166)
     if (t >= Finale.REST-Finale.DAWN) r.center("START   RETURN TO TITLE",220,GOLD)
     if (t < 32) {
         r.fillRect(0,0,160-t*5,240,PALE)

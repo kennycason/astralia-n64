@@ -32,7 +32,7 @@ internal class CombatSounds {
     fun call(c: Chunk) {
         slot.offer(when {
             c.boss -> roar
-            c.zone == 1 || c.zone == 5 || c.zone == 0 && c.medium == null -> shriek
+            c.cosmic || c.zone == 1 || c.zone == 5 || c.zone == 0 && c.medium == null -> shriek
             else -> snarl
         })
     }

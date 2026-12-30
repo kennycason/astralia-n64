@@ -64,10 +64,10 @@ kengineN64 {
             columns.set(2)
         }
         spriteSheet("petals") {
-            source.set(layout.buildDirectory.file("generated/n64/astra-64/petals.png"))
-            tileWidth.set(8)
-            tileHeight.set(8)
-            columns.set(10)
+            source.set(project.file("assets/petals.png"))
+            tileWidth.set(12)
+            tileHeight.set(12)
+            columns.set(5)
         }
     }
 }

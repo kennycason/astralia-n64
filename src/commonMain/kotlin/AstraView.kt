@@ -9,6 +9,10 @@ import com.kengine.render.textWidth
 import kotlin.math.abs
 
 private val petals = RenderAssetId.sprite("petals")
+
+internal fun RenderContext.projectile(x: Int, y: Int, frame: Int) =
+    drawSprite(petals,x-6,y-6,12,12,frame=frame)
+
 internal val dim = intArrayOf(0xff683264.toInt(),0xff675325.toInt(),0xff334577.toInt(),0xff744336.toInt(),0xff31562f.toInt(),0xff764626.toInt(),0xff98436b.toInt())
 internal const val VIOLET = 0xffe8a9be.toInt()
 
@@ -413,10 +417,13 @@ private fun Astra.actors(r: RenderContext) {
             }
         }
         r.fillRect(l+b.x-b.dx/40-2,f-b.y+b.dy/40-2,4,4,col)
-        if (r.supportsWorld3D) {
-            val frame = when (b.kind) { Relic.PRISM -> 7; Relic.ORBIT -> 8; Relic.ECHO -> 9; else -> 6 }
-            r.drawSprite(petals,l+b.x-4,f-b.y-4,8,8,frame=frame)
-        } else r.fillRect(l+b.x-3,f-b.y-3,6,6,col)
+        val frame = when (b.kind) {
+            Relic.PRISM, Relic.RIPPLE -> 17
+            Relic.ORBIT -> 18
+            Relic.ECHO -> 19
+            else -> 16
+        }
+        r.projectile(l+b.x,f-b.y,frame)
     }
     if (point != null) {
         r.fillRect(x+aim.x/10-1,f-palm-aim.y/10-1,3,3,light)
@@ -443,12 +450,7 @@ private fun Astra.actors(r: RenderContext) {
         val medium = target.medium
         if (target.sunblade) r.glaive(cx,cy,p.life,PINK)
         else if (medium != null) r.mediumShot(medium,p,cx,cy)
-        else if (r.supportsWorld3D) r.drawSprite(petals,cx-4,cy-4,8,8,frame=if (target.cosmic) (p.life/6)%6 else target.zone)
-        else {
-            r.fillRect(cx-4,cy-4,8,8,INK)
-            r.fillRect(cx-3,cy-3,6,6,if (target.zone == 2) 0xff40ecb4.toInt() else 0xff4848ff.toInt())
-            r.fillRect(cx-1,cy-1,2,2,PALE)
-        }
+        else r.projectile(cx,cy,target.zone+8*((p.life/6) and 1))
     }
 }
 
@@ -473,7 +475,7 @@ internal fun Astra.drawAstra(r: RenderContext) {
     val page = pausePage
     if (page != null) return drawPause(r,page)
     if (title) return front(r)
-    if (skyTime >= 0) return skyView(r)
+    if (skyTime >= 0) return if (here.throne) meditate(r) else skyView(r)
     if (complete && endingTick >= Finale.DAWN) return horizon(r)
     if (complete) return runRecord(r)
     if (gateTicks > 0) return openingGate(r)
@@ -587,14 +589,16 @@ internal fun Astra.drawAstra(r: RenderContext) {
             wakeHint(here.zone)
         nearInstrument ->
             if (hasSkyMemory(here.zone)) "UP   REPLAY SKY MEMORY" else Instruments.prompts[here.zone]
-        nearDoor && timer <= 90 -> doorHint(here)
+        nearDoor && (here.cosmic || timer <= 90) -> doorHint(here)
         here.id == world.deepGate && !nearDoor -> if (keys == Doors.ALL) "HELL GATE OPEN   VIOLET DEEP"
             else world.frontierHint(here,keys)
+        nearThrone -> "UP   SIT AND MEDITATE"
         nearHome -> "UP   GO HOME"
         here.id == Empyrean.HOME -> Empyrean.thought(here.room)
         timer > 0 -> notice
         here.cosmic && here.lair >= 0 && homeward -> "EAST   THE WAY HOME"
-        here.cosmic -> Empyrean.thought(here.room)
+        here.cosmic && (here.exits and Way.N != 0 || here.room == Empyrean.FOYER) -> Empyrean.thought(here.room)
+        here.cosmic -> ""
         world.ascended && here.lair == world.lairs[3] -> "EAST ON THE HIGH BRIDGE   EMPYREAN"
         here.id == world.coast && seekingEcho -> "ECHO   CLIMB EAST THEN WEST TO THE SHAFT"
         here.id == world.junction && seekingEcho -> "CLIMB HERE   ECHO BEAM ABOVE"

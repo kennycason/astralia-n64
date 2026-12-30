@@ -25,7 +25,6 @@ tasks.register<JavaExec>("bakeWorld") {
     val model = layout.projectDirectory.file("assets/astra-64.glb")
     if (mode == "garden") inputs.file(model)
     outputs.file(roomHeader)
-    if (mode == "astra-64") outputs.file(layout.buildDirectory.file("generated/n64/astra-64/petals.png"))
     systemProperty("java.awt.headless", "true")
     args(roomHeader.get().asFile.absolutePath, model.asFile.absolutePath, mode)
 }
