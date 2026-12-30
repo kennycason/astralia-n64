@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
@@ -8,13 +8,13 @@ import kotlin.test.*
 class LabyrinthTest {
     private val idle = InputState()
     private fun pad(button: InputButton) = InputState().apply { set(button) }
-    private fun Astralia.tap(button: InputButton) {
+    private fun Astra.tap(button: InputButton) {
         update(pad(button))
         update(idle)
     }
 
     @Test fun hardModeEndsOnDeathAndRetainsTheSeedForARetry() {
-        val g = Astralia().apply { seed = 0x1af142 }
+        val g = Astra().apply { seed = 0x1af142 }
         g.tap(DOWN)
         g.tap(DOWN)
         g.tap(RIGHT)
@@ -38,7 +38,7 @@ class LabyrinthTest {
     }
 
     @Test fun warpPreservesProgressAndRestoresTheArenaExits() {
-        val g = Astralia().apply { begin(1,hardMode=true) }
+        val g = Astra().apply { begin(1,hardMode=true) }
         g.awaken(0)
         val arena = g.world.cells[g.world.lairs[0]]
         g.body.reset(arena.x+125,arena.y+16)
@@ -65,7 +65,7 @@ class LabyrinthTest {
     }
 
     @Test fun theHydraAppearsOnEntryEvenWithUpHeld() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         g.owned = 31
         g.world.unlock(Doors.ALL)
         g.awaken(3)

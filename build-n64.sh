@@ -12,4 +12,4 @@ fi
 ./gradlew bakeWorld "$@"
 exec "$engine/gradlew" -p "$engine" -I "$PWD/n64.init.gradle.kts" \
     -PkengineGameDir="$PWD" -Pkengine.enableNintendo64=true \
-    :games:external-astralia:buildN64Z64 "$@"
+    :games:external-astra-64:buildN64Z64 "$@"

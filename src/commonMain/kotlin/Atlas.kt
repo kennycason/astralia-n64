@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.random.HexSeedCode
 import com.kengine.random.XorShift32

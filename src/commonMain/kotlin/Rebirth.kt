@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -18,7 +18,7 @@ private fun RenderContext.shutters(height: Int) {
     }
 }
 
-internal fun Astralia.drawReturn(r: RenderContext) {
+internal fun Astra.drawReturn(r: RenderContext) {
     val t = 24-reviveTicks
     val x = body.x+160-cameraX
     val y = 120+cameraY-body.y-19
@@ -33,7 +33,7 @@ internal fun Astralia.drawReturn(r: RenderContext) {
 
 // The heart that just emptied and the impact share a color. A mint ring
 // means the ward caught the blow and no heart was lost.
-internal fun Astralia.hitFeedback(r: RenderContext) {
+internal fun Astra.hitFeedback(r: RenderContext) {
     val x = 160+body.x-cameraX
     val y = 120+cameraY-body.y-body.height/2
     val t = 36-hitTicks
@@ -67,7 +67,7 @@ internal fun Astralia.hitFeedback(r: RenderContext) {
 
 // Keep the origin fixed at the lethal contact, including a crouch or a
 // midair hit. The fragments fall while a single blue spark rises out.
-internal fun Astralia.drawDeath(r: RenderContext) {
+internal fun Astra.drawDeath(r: RenderContext) {
     val t = deathTicks-1
     val x = body.x+160-cameraX
     val y = cameraY+120-body.y-body.height/2

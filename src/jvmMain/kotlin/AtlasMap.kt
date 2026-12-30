@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import java.awt.Color
 import java.awt.Font
@@ -59,7 +59,7 @@ fun main(args: Array<String>) {
     g.fillRect(0,0,image.width,image.height)
     val count = world.cells.count { it.zone >= 0 }
     val seed = Atlas.seedCode.format(world.seed)
-    text("Astralia",36,59,32,paper,true)
+    text("Astra 64",36,59,32,paper,true)
     text("SEED  $seed      •      $count SCREENS",755,55,17,mist,true)
     for (c in world.cells) {
         if (c.zone < 0 || c.interior) continue

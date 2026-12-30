@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -17,12 +17,12 @@ internal fun Chunk.wispY(i: Int, tick: Int): Int {
     return y+35+(64-dive)*(if (i == 1) 2 else 1)+wave[(tick/5+i*6) and 31]/32
 }
 
-internal fun Astralia.scatter(c: Chunk, i: Int) {
+internal fun Astra.scatter(c: Chunk, i: Int) {
     c.wisps = c.wisps and (1 shl i).inv()
     explode(c.wispX(i,tick),c.wispY(i,tick),c.zone)
 }
 
-internal fun Astralia.drawWisps(r: RenderContext, c: Chunk) {
+internal fun Astra.drawWisps(r: RenderContext, c: Chunk) {
     for (i in 0..2) if (c.wisps and (1 shl i) != 0) {
         val x = c.wispX(i,tick)+160-cameraX
         val y = cameraY+120-c.wispY(i,tick)
@@ -48,7 +48,7 @@ internal class MissileRack {
         var hitX = 0
         var hitY = 0
 
-        fun launch(g: Astralia, slot: Int, side: Int) {
+        fun launch(g: Astra, slot: Int, side: Int) {
             val y = if (g.body.crouched) g.palm else g.palm+7
             // Lift clear of the main shot, fanning outward from the shoulder.
             val vx = if (side == 0) g.aim.x/2 else side*(52+slot*22)
@@ -62,7 +62,7 @@ internal class MissileRack {
             trailY.fill(bolt.y)
         }
 
-        fun step(g: Astralia) {
+        fun step(g: Astra) {
             if (impact > 0) impact--
             if (bolt.life == 0) return
             val c = cell
@@ -80,17 +80,17 @@ internal class MissileRack {
                 bolt.life = 0
         }
 
-        fun x(g: Astralia, c: Chunk) = when {
+        fun x(g: Astra, c: Chunk) = when {
             part < 0 -> g.enemyX(c)
             c.boss -> g.fight.hydra.x[part]
             else -> c.wispX(part,g.tick)
         }
-        fun y(g: Astralia, c: Chunk) = when {
+        fun y(g: Astra, c: Chunk) = when {
             part < 0 -> g.enemyY(c)
             c.boss -> g.fight.hydra.y[part]
             else -> c.wispY(part,g.tick)
         }
-        fun valid(g: Astralia, c: Chunk) = when {
+        fun valid(g: Astra, c: Chunk) = when {
             c.boss -> g.inBattle && g.target === c && (part < 0 || g.fight.hydra.hp[part] > 0)
             part < 0 -> c.enemy && !c.shielded
             else -> c.wisps and (1 shl part) != 0
@@ -110,7 +110,7 @@ internal class MissileRack {
         }
     }
 
-    private fun acquire(g: Astralia, c: Chunk, part: Int, launch: Boolean) {
+    private fun acquire(g: Astra, c: Chunk, part: Int, launch: Boolean) {
         var slot = -1
         for (i in 0 until g.missileCount) {
             val lock = locks[i]
@@ -132,7 +132,7 @@ internal class MissileRack {
         }
     }
 
-    fun update(g: Astralia) {
+    fun update(g: Astra) {
         if (cooldown > 0) cooldown--
         val launch = g.firing && cooldown == 0
         var searching = false

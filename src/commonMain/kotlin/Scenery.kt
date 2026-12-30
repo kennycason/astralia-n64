@@ -1,10 +1,10 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 
 // Only the distant horizon scrolls at a fraction of walking speed. Repeat
 // a 480px skyline so it keeps moving in the same direction across rooms.
-internal fun Astralia.panorama(r: RenderContext) {
+internal fun Astra.panorama(r: RenderContext) {
     val c = backdrop
     val landscape = when {
         c.zone == 1 && !c.interior || c.room == 0 && c.row == world.cells[world.coast].row -> WorldArt.COAST
@@ -49,7 +49,7 @@ internal val Chunk.hasSoil get() = links and Way.S == 0 && kind != Place.CHIMNEY
 private val Chunk.vaulted get() = kind == Place.CITY && (zone == 0 || zone == 3)
 private val Chunk.cave get() = kind == Place.PASSAGE || kind == Place.GROTTO
 
-internal fun Astralia.surroundings(r: RenderContext, c: Chunk) {
+internal fun Astra.surroundings(r: RenderContext, c: Chunk) {
     val u = c.centerX
     val floor = c.y+16
     if (c.kind == Place.WORKS || c.kind == Place.CHIMNEY || c.eastTower || c.kind == Place.RELAY) {

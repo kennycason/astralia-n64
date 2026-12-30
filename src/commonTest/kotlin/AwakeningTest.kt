@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton.*
 import com.kengine.input.InputState
@@ -11,7 +11,7 @@ class AwakeningTest {
     private val up = InputState().apply { set(UP) }
     private val back = InputState().apply { set(B) }
 
-    private fun Astralia.useInstrument(z: Int) {
+    private fun Astra.useInstrument(z: Int) {
         val c = world.cells.single { it.instrument && it.zone == z }
         body.reset(c.centerX,c.y+16)
         update(idle)
@@ -23,7 +23,7 @@ class AwakeningTest {
         update(idle)
     }
 
-    private fun Astralia.walkIn(z: Int, fromRight: Boolean) {
+    private fun Astra.walkIn(z: Int, fromRight: Boolean) {
         val hall = world.cells[world.lairs[z]]
         body.reset(hall.x+if (fromRight) 672 else -32,hall.y+16)
         cameraX = body.x
@@ -36,7 +36,7 @@ class AwakeningTest {
 
     @Test fun theSleepingShutterStopsBothApproachesUntilUpAtTheRightInstrument() {
         for (z in 0..5) for (east in listOf(false,true)) {
-            val g = Astralia().apply { begin(1) }
+            val g = Astra().apply { begin(1) }
             val hall = g.world.cells[g.world.lairs[z]]
             val initial = g.skySeen
             g.walkIn(z,east)
@@ -65,7 +65,7 @@ class AwakeningTest {
 
     @Test fun sleepingHallsCannotBeEnteredThroughAShaft() {
         for (above in listOf(false,true)) {
-            val g = Astralia().apply { begin(0) }
+            val g = Astra().apply { begin(0) }
             val side = if (above) Way.S else Way.N
             val approach = g.world.cells.first { it.zone >= 0 && g.world.sleepingSide(it) == side }
             val hall = g.world.cells[approach.id+if (above) -Atlas.COLS else Atlas.COLS]
@@ -86,7 +86,7 @@ class AwakeningTest {
     }
 
     @Test fun allFiveSocketsClearTheHudOnWallsCeilingsAndFloors() {
-        val g = Astralia()
+        val g = Astra()
         val r = RenderContext(512)
         var directions = 0
         for (seed in listOf(0,2,3,7)) {
@@ -120,7 +120,7 @@ class AwakeningTest {
 
     @Test fun anyFirstGuardianAndAllFiveCrystalsLeadToOneGate() {
         for (first in 0..4) {
-            val g = Astralia().apply { begin(first) }
+            val g = Astra().apply { begin(first) }
             val w = g.world
             val gate = w.cells[w.deepGate]
             val side = (0..3).map { 1 shl it }.single {

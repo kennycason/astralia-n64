@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
@@ -167,7 +167,7 @@ internal class Score {
         audio.cue(keys[pitch],120)
     }
 
-    fun play(g: Astralia, audio: AudioContext) {
+    fun play(g: Astra, audio: AudioContext) {
         if (g.title || g.complete || g.releaseTicks >= 0) {
             val gain = if (g.title || g.endingTick >= Finale.DAWN) 106 else 34
             music.sustain(audio,drift,mixLevel(gain))

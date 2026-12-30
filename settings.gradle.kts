@@ -1,4 +1,4 @@
-rootProject.name = "astralia"
+rootProject.name = "astra-64"
 
 val engine = providers.gradleProperty("kengineDir").orNull
     ?: file("kengine.local").takeIf { it.isFile }?.readLines()?.firstOrNull()

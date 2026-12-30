@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.PortableGame
 import com.kengine.audio.AudioAssetId

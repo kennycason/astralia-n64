@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton.*
 import com.kengine.input.InputState
@@ -45,7 +45,7 @@ class BelfryTest {
     }
 
     @Test fun theFoundryGuardAndHighShelfBothMatterAndTheRewardOpensNoWingGates() {
-        val g = Astralia()
+        val g = Astra()
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
             g.owned = Relic.PLUME
@@ -198,7 +198,7 @@ class BelfryTest {
     }
 
     @Test fun secondPhasesAlternateSkillsAndFitBothRenderers() {
-        val g = Astralia()
+        val g = Astra()
         val r = RenderContext(512)
         for (hard in listOf(false,true)) {
             val casts = mutableSetOf<GuardianAttack>()

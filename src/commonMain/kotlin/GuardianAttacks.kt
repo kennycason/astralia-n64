@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar

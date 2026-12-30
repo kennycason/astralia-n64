@@ -1,10 +1,10 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 
 // The skull, lintel and shutter sit on the outer edge of each half.
 // Draw from the arena side so an approach never gets a duplicate doorway.
-internal fun Astralia.arenaDoors(r: RenderContext, c: Chunk) {
+internal fun Astra.arenaDoors(r: RenderContext, c: Chunk) {
     val west = c.arenaSide == Way.W
     val x = c.x+160-cameraX+if (west) 8 else 312
     val floor = cameraY+104-c.y
@@ -100,7 +100,7 @@ private fun RenderContext.skull(x: Int, y: Int, tint: Int, cleared: Boolean, hor
 
 // The shutter sits inside the same 16px strip as its collision wall.
 // Each side has its own face so a seal is readable from either approach.
-internal fun Astralia.guardianDoors(r: RenderContext, c: Chunk) {
+internal fun Astra.guardianDoors(r: RenderContext, c: Chunk) {
     val left = c.x+160-cameraX
     val bottom = cameraY+120-c.y
     for (i in 0..3) {

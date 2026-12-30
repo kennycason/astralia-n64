@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.PortableReplay
 import com.kengine.input.InputButton

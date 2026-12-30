@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 // Every profile uses the actual resident mesh dimensions. Mirror whole
 // structures (including the landing edges) when the route runs the other way.

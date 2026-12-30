@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import java.awt.Color
 import java.awt.Font
@@ -34,7 +34,7 @@ fun main(args: Array<String>) {
     g.color = ink
     g.fillRect(0, 0, image.width, image.height)
     g.translate(32, 80)
-    text("Astralia", 0, -31, white, 29)
+    text("Astra 64", 0, -31, white, 29)
     text("GARDEN  /  ${Garden.columns} × ${Garden.rows} AREAS     •     16 PX GRID", w - 357, -33, mint, 15)
     for (a in Garden.areas) {
         val x = a.x

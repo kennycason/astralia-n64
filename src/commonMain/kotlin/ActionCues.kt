@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -7,7 +7,7 @@ import kotlin.math.abs
 
 // A mint wake means speed. Four gold sparks mean the stored burst will
 // travel with the runner, even while jumping, falling or standing still.
-internal fun Astralia.chargeLight(r: RenderContext, x: Int, y: Int) {
+internal fun Astra.chargeLight(r: RenderContext, x: Int, y: Int) {
     val stored = body.bank > 0
     val color = if (stored) GOLD else MINT
     val radius = 22+abs((tick and 31)-16)/4
@@ -38,7 +38,7 @@ internal fun Astralia.chargeLight(r: RenderContext, x: Int, y: Int) {
     r.fillRect(u-1,v-1,3,3,PALE)
 }
 
-internal fun Astralia.pickupBanner(r: RenderContext) {
+internal fun Astra.pickupBanner(r: RenderContext) {
     // Anchor to the bottom hint strip even while climbing or falling.
     val top = 195
     val x = 160

@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.RenderAssetId
@@ -48,7 +48,7 @@ private fun RenderContext.slope(c: Chunk, x: Int, y: Int) {
     }
 }
 
-private fun Astralia.scenery(r: RenderContext) {
+private fun Astra.scenery(r: RenderContext) {
     val z = backdrop.zone
     if (r.supportsWorld3D) window.beginScene(r,cameraX,cameraY,z)
     else r.verticalGradient(INK,dim[z])
@@ -259,7 +259,7 @@ private fun Astralia.scenery(r: RenderContext) {
     }
 }
 
-private fun Astralia.creature(r: RenderContext, c: Chunk, active: Boolean) {
+private fun Astra.creature(r: RenderContext, c: Chunk, active: Boolean) {
     val x = enemyX(c)
     val y = enemyY(c)
     val medium = c.medium
@@ -322,7 +322,7 @@ private fun beamColor(beam: Int) = when (beam) {
     else -> GOLD
 }
 
-private fun Astralia.actors(r: RenderContext) {
+private fun Astra.actors(r: RenderContext) {
     val l = 160-cameraX
     val f = 120+cameraY
     val x = body.x+l
@@ -453,7 +453,7 @@ private fun Astralia.actors(r: RenderContext) {
 }
 
 // Leave the minimap fog intact. Each sign points just one screen ahead.
-private fun Astralia.routeSign(r: RenderContext, route: OpeningRoute, other: OpeningRoute,
+private fun Astra.routeSign(r: RenderContext, route: OpeningRoute, other: OpeningRoute,
                                x: Int, y: Int, color: Int) {
     if (route.item == 0 || gear and route.item != 0) return
     var way = route.way(here.id)
@@ -469,7 +469,7 @@ private fun Astralia.routeSign(r: RenderContext, route: OpeningRoute, other: Ope
     }
 }
 
-internal fun Astralia.drawAstralia(r: RenderContext) {
+internal fun Astra.drawAstra(r: RenderContext) {
     val page = pausePage
     if (page != null) return drawPause(r,page)
     if (title) return front(r)

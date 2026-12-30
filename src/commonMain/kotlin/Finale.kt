@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -30,7 +30,7 @@ internal class GuardianBurst {
         age = 0
     }
 
-    fun draw(r: RenderContext, game: Astralia) {
+    fun draw(r: RenderContext, game: Astra) {
         val u = x-game.cameraX+160
         val v = game.cameraY+120-y
         if (age >= END || u !in -144..464 || v !in -144..384) return
@@ -96,7 +96,7 @@ internal class GuardianBurst {
 }
 
 // Break the shell at six points, then send the last pulse up the shaft.
-internal fun Astralia.shatter(r: RenderContext) {
+internal fun Astra.shatter(r: RenderContext) {
     val t = Finale.IRIS-irisFall
     val x = fight.x-cameraX+160
     val y = 120+cameraY-fight.y
@@ -136,7 +136,7 @@ internal fun Astralia.shatter(r: RenderContext) {
 
 // The title's eclipse rises above the machine. Each recovered memory lights
 // its own beacon. The two travelers watch from the foreground ridge.
-internal fun Astralia.horizon(r: RenderContext) {
+internal fun Astra.horizon(r: RenderContext) {
     val t = endingTick-Finale.DAWN
     val linked = gear and Gear.ECHO != 0
     val sun = 164-minOf(79,t/3)

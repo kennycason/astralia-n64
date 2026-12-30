@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import kotlin.math.abs
@@ -23,7 +23,7 @@ internal class CavernCamera {
         return if (distance > 0) minOf(distance,next) else maxOf(distance,next)
     }
 
-    fun follow(g: Astralia) {
+    fun follow(g: Astra) {
         val p = g.body
         val c = g.here
         val limit = if (p.burst > 0) 10 else 6

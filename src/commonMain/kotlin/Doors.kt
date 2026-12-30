@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 internal object Doors {
     // Guardian victories and inventory are independent. These bits never
@@ -35,7 +35,7 @@ internal object Doors {
     fun open(lock: Int, keys: Int) = keys and lock == lock
 }
 
-internal fun Astralia.doorHint(c: Chunk): String {
+internal fun Astra.doorHint(c: Chunk): String {
     if (!Doors.open(c.lock,keys)) return Doors.requirement(c.lock,keys)
     val dest = world.cells[c.door]
     return when {

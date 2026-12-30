@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioCommandType
@@ -15,12 +15,12 @@ class GameplayTest {
     private val idle = InputState()
     private fun pad(vararg keys: InputButton) = InputState().apply { for (key in keys) set(key) }
 
-    private fun Astralia.tap(key: InputButton) {
+    private fun Astra.tap(key: InputButton) {
         update(pad(key))
         update(idle)
     }
 
-    private fun Astralia.frame(mesh: Boolean = true): RenderContext {
+    private fun Astra.frame(mesh: Boolean = true): RenderContext {
         val r = RenderContext(512)
         r.beginFrame(320,240,mesh)
         draw(r)
@@ -59,7 +59,7 @@ class GameplayTest {
     }
 
     @Test fun seedEditorUnderlineTracksEachPaddedHexDigit() {
-        val g = Astralia()
+        val g = Astra()
         g.tap(DOWN)
         g.seed = 0xabc
         for (digit in 0..5) {
@@ -80,7 +80,7 @@ class GameplayTest {
     }
 
     @Test fun recordUsesGoldHundredthsAndRightAlignsZeroDeaths() {
-        val g = Astralia().apply { begin(0xabc) }
+        val g = Astra().apply { begin(0xabc) }
         repeat(63) { g.update(idle) }
         g.complete = true
         repeat(40) { g.update(idle) }
@@ -97,7 +97,7 @@ class GameplayTest {
     }
 
     @Test fun titleAndSettingsShareOneSessionClockAndBothMapsAlwaysShowIt() {
-        val g = Astralia()
+        val g = Astra()
         assertTrue(g.showTimer)
         repeat(3) { g.tap(DOWN) }
         assertEquals(3,g.titleRow)
@@ -145,11 +145,11 @@ class GameplayTest {
         g.tap(START)
         assertFalse(g.showTimer)
         assertEquals(1,g.runTicks)
-        assertTrue(Astralia().showTimer)
+        assertTrue(Astra().showTimer)
     }
 
     @Test fun timerCountsEveryPausedTickWithoutMovingThePlayerOrUsingTheBank() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.body.gear = Gear.BOOSTER
         val run = pad(Z,RIGHT)
         repeat(95) { g.update(run) }
@@ -168,7 +168,7 @@ class GameplayTest {
     }
 
     @Test fun downStoresAtFullSpeedThroughStrafeAimFireAndStickInput() {
-        val g = Astralia()
+        val g = Astra()
         for (mode in 0..5) {
             g.begin(1)
             g.body.gear = Gear.BOOSTER
@@ -202,7 +202,7 @@ class GameplayTest {
     }
 
     @Test fun aLiveBurstCanReachTheTripleJumpBridgeWithoutWings() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val base = g.world.cells.first { it.wingGate == 2 && it.switchX == 0 && it.trail == Trail.RUNWAY }
         g.body.gear = Gear.BOOSTER
         g.body.reset(base.x+24,base.y+16)
@@ -219,7 +219,7 @@ class GameplayTest {
     }
 
     @Test fun guardIgnoresFireFromBelowAndClosesTheBridgeOnlyAfterEntry() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val c = g.world.cells.first { it.trial && it.zone == 1 }
         val base = g.world.cells[c.id-Atlas.COLS]
         g.body.gear = Gear.MISSILES
@@ -257,7 +257,7 @@ class GameplayTest {
     }
 
     @Test fun allGuardEntrancesReopenAndADeathOrWarpCannotStrandThePlayer() {
-        val g = Astralia()
+        val g = Astra()
         for (seed in listOf(0,1,42,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
             val trials = g.world.cells.filter { it.trial }
@@ -306,7 +306,7 @@ class GameplayTest {
         }
     }
 
-    private fun Astralia.sounds(): List<Int> {
+    private fun Astra.sounds(): List<Int> {
         val audio = AudioContext()
         audio(audio)
         assertEquals(0,audio.droppedCommandCount)
@@ -316,7 +316,7 @@ class GameplayTest {
     }
 
     @Test fun aRecentMapPickupCannotHideTheFirstFloorWarning() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val map = g.world.cells.first { it.chart }
         g.body.reset(map.centerX,map.y+16)
         g.update(idle)
@@ -332,7 +332,7 @@ class GameplayTest {
 
     @Test fun floorTellsStayPutAndGiveTimeToDodgeBeforeDamage() {
         for (move in listOf(false,true)) {
-            val g = Astralia().apply { begin(1) }
+            val g = Astra().apply { begin(1) }
             val c = g.world.cells.first { it.trial && it.zone == 2 && !it.belfry }
             g.body.reset(c.centerX,c.y+16)
             g.cameraX = c.centerX
@@ -412,7 +412,7 @@ class GameplayTest {
     }
 
     @Test fun monsterHitsAndBossTellsPlayOnceAndTheHitFollowsTheCrown() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val c = g.world.cells.first { it.trial && it.zone == 1 }
         g.body.reset(c.centerX,c.y+16)
         g.update(idle)

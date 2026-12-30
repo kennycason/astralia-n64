@@ -16,29 +16,29 @@ kotlin {
 }
 
 val jvmMain = kotlin.targets.getByName("jvm").compilations.getByName("main")
-val mode = if (providers.gradleProperty("astralia.garden").orNull == "true") "garden" else "astralia"
+val mode = if (providers.gradleProperty("astra.garden").orNull == "true") "garden" else "astra-64"
 val roomHeader = layout.buildDirectory.file("generated/n64/$mode/kengine_n64_world_mesh.h")
 tasks.register<JavaExec>("bakeWorld") {
     group = "n64"
     classpath(jvmMain.output.allOutputs, jvmMain.runtimeDependencyFiles)
-    mainClass.set("game.astralia.BakeWorldKt")
-    val model = layout.projectDirectory.file("assets/astralia.glb")
+    mainClass.set("game.astra.BakeWorldKt")
+    val model = layout.projectDirectory.file("assets/astra-64.glb")
     if (mode == "garden") inputs.file(model)
     outputs.file(roomHeader)
-    if (mode == "astralia") outputs.file(layout.buildDirectory.file("generated/n64/astralia/petals.png"))
+    if (mode == "astra-64") outputs.file(layout.buildDirectory.file("generated/n64/astra-64/petals.png"))
     systemProperty("java.awt.headless", "true")
     args(roomHeader.get().asFile.absolutePath, model.asFile.absolutePath, mode)
 }
 
-val atlasSeed = providers.gradleProperty("astralia.seed").orElse("1AF142").map {
+val atlasSeed = providers.gradleProperty("astra.seed").orElse("1AF142").map {
     require(it.length in 1..6 && it.all { ch -> ch.digitToIntOrNull(16) != null }) { "Expected up to six hexadecimal digits" }
     it.uppercase().padStart(6,'0')
 }
-val atlasMap = layout.projectDirectory.file("docs/astralia-${atlasSeed.get()}.png")
+val atlasMap = layout.projectDirectory.file("docs/astra-64-${atlasSeed.get()}.png")
 tasks.register<JavaExec>("dreamAtlas") {
     group = "game"
     classpath(jvmMain.output.allOutputs, jvmMain.runtimeDependencyFiles)
-    mainClass.set("game.astralia.AtlasMapKt")
+    mainClass.set("game.astra.AtlasMapKt")
     systemProperty("java.awt.headless", "true")
     inputs.property("seed", atlasSeed)
     outputs.file(atlasMap)
@@ -51,7 +51,7 @@ val gardenMap = layout.projectDirectory.file("docs/garden.png")
 tasks.register<JavaExec>("worldMap") {
     group = "game"
     classpath(jvmMain.output.allOutputs, jvmMain.runtimeDependencyFiles)
-    mainClass.set("game.astralia.WorldMapKt")
+    mainClass.set("game.astra.WorldMapKt")
     systemProperty("java.awt.headless", "true")
     outputs.file(gardenMap)
     args(gardenMap.asFile.absolutePath)

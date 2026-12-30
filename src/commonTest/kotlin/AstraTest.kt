@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.PortableFrameDriver
 import com.kengine.audio.AudioCommandType
@@ -9,7 +9,7 @@ import com.kengine.input.InputState
 import com.kengine.render.RenderCommandType
 import kotlin.test.*
 
-class AstraliaTest {
+class AstraTest {
     private fun press(vararg keys: InputButton) = InputState().apply { for (k in keys) set(k) }
     private fun atlas() = Atlas().apply { generate(1) }
     private fun launch(vararg keys: InputButton) = Aim().apply { pointBurst(press(*keys),true) }
@@ -157,7 +157,7 @@ class AstraliaTest {
     }
 
     @Test fun holdingRWhileTogglingZSwitchesBetweenFreeAimAndStrafe() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         val fire = press(InputButton.B,InputButton.R)
         g.update(fire)
@@ -199,7 +199,7 @@ class AstraliaTest {
     }
 
     @Test fun runningAcrossBothArenaScreensCannotLeaveOrResetTheGuardian() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
@@ -240,7 +240,7 @@ class AstraliaTest {
     }
 
     @Test fun respawnReopensTheApproachForAnotherTry() {
-        val g = Astralia()
+        val g = Astra()
         val p = InputState()
         g.begin(1)
         g.awaken(0)
@@ -271,7 +271,7 @@ class AstraliaTest {
     }
 
     @Test fun equipmentIsPhysicalAndOneUsePerRun() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         assertFalse(g.body.hasBooster)
         val p = InputState()
@@ -294,7 +294,7 @@ class AstraliaTest {
     }
 
     @Test fun optionalGearChangesMovementShotsAndDamage() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         val idle = InputState()
         val start = g.here
@@ -400,8 +400,8 @@ class AstraliaTest {
     }
 
     @Test fun bootRandomnessOnlySelectsTheSuggestedWorld() {
-        val first = Astralia(rolls = kotlin.random.Random(15))
-        val second = Astralia(rolls = kotlin.random.Random(16))
+        val first = Astra(rolls = kotlin.random.Random(15))
+        val second = Astra(rolls = kotlin.random.Random(16))
         assertNotEquals(first.seed,second.seed)
         val code = first.seed
         second.seed = code
@@ -418,7 +418,7 @@ class AstraliaTest {
     }
 
     @Test fun titleRollIsStableAndOnlySeedFocusEditsIt() {
-        val g = Astralia()
+        val g = Astra()
         val none = InputState()
         fun tap(key: InputButton) {
             g.update(press(key))
@@ -452,7 +452,7 @@ class AstraliaTest {
     }
 
     @Test fun seedRepeatKeepsItsCadenceAndRestartsAfterLeavingTheRow() {
-        val g = Astralia()
+        val g = Astra()
         g.seed = 0xffffff
         g.update(press(InputButton.DOWN))
         val pad = press(InputButton.C_UP)
@@ -477,7 +477,7 @@ class AstraliaTest {
     }
 
     @Test fun startAndRunCanNeverDiscardASeed() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0x1af142)
         fun tap(vararg keys: InputButton) {
             g.update(press(*keys))
@@ -511,7 +511,7 @@ class AstraliaTest {
 
     @Test fun guardiansFireAndOpenVioletInDifferentOrders() {
         for (order in listOf(listOf(0,1,4,2,5,3),listOf(0,2,5,1,4,3),listOf(5,4,2,1,0,3))) {
-            val g = Astralia()
+            val g = Astra()
             g.begin(257)
             val render = PortableFrameDriver(g,supportsWorld3D=true,renderCapacity=512)
             val p = InputState()
@@ -544,7 +544,7 @@ class AstraliaTest {
     }
 
     @Test fun lifeShrinesCanOnlyBeClaimedOncePerSeedRoll() {
-        val g = Astralia()
+        val g = Astra()
         val pad = InputState()
         repeat(2) {
             g.begin(1)
@@ -604,10 +604,10 @@ class AstraliaTest {
     }
 
     @Test fun controllerReplayAndAudio() {
-        val replay = AstraliaReplay()
+        val replay = AstraReplay()
         val host = PortableFrameDriver(replay,supportsWorld3D=true,renderCapacity=512,audioCapacity=16)
         val p = InputState()
-        repeat(2 * AstraliaReplay.LENGTH) { frame ->
+        repeat(2 * AstraReplay.LENGTH) { frame ->
             host.step(p)
             if (frame == 0) assertEquals(AudioCommandType.LOOP_MUSIC,host.audio.commandField(0,0))
             assertEquals(0,host.audio.droppedCommandCount)
@@ -617,7 +617,7 @@ class AstraliaTest {
         assertTrue(host.audio.budget.peak in 1..host.audio.budget.capacity)
         assertEquals(0,host.render.budget.totalDropped)
         assertEquals(0,host.audio.budget.totalDropped)
-        val g = Astralia()
+        val g = Astra()
         val audio = AudioContext()
         g.begin(1)
         g.audio(audio)

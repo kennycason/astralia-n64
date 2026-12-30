@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import kotlin.math.abs
 

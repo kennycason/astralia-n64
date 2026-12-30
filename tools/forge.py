@@ -1,4 +1,4 @@
-"""Build Astralia's original rig, keyframes and the original mono soundtrack. Python 3 only."""
+"""Build Astra 64's original rig, keyframes and the original mono soundtrack. Python 3 only."""
 import json
 import math
 import struct
@@ -216,7 +216,7 @@ for sprint in (False,True):
     clip("Sprint" if sprint else "Stride",frames)
 
 nodes.append(dict(mesh=0,skin=0))
-model=dict(asset=dict(version="2.0",generator="Astralia"), scene=0, scenes=[dict(nodes=[root,len(nodes)-1])],
+model=dict(asset=dict(version="2.0",generator="Astra 64"), scene=0, scenes=[dict(nodes=[root,len(nodes)-1])],
            nodes=nodes, meshes=[dict(primitives=primitives)], materials=materials,
            skins=[dict(joints=list(range(len(origins))),skeleton=root,inverseBindMatrices=bind)],
            animations=animations, buffers=[dict(byteLength=len(blob))], bufferViews=views, accessors=accessors)
@@ -228,7 +228,7 @@ def chunk(tag,raw,pad):
 
 
 payload = chunk(b"JSON",json.dumps(model,separators=(",",":")).encode(),b" ") + chunk(b"BIN\0",blob,b"\0")
-(assets/"astralia.glb").write_bytes(struct.pack("<4sII",b"glTF",2,12+len(payload))+payload)
+(assets/"astra-64.glb").write_bytes(struct.pack("<4sII",b"glTF",2,12+len(payload))+payload)
 if "--model-only" in sys.argv:
     sys.exit(0)
 

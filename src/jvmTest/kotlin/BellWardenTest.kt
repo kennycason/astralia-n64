@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
@@ -12,7 +12,7 @@ class BellWardenTest {
     // Exercises the command stream for a long run. Only a console or emulator
     // can check whether the video hardware actually presents those frames.
     @Test fun sustainedCombatKeepsDrawingAndRespondingAcrossThe34MinuteMark() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         g.awaken(5)
         val c = g.world.cells[g.world.lairs[5]]
         g.body.reset(c.x+80,c.y+16)

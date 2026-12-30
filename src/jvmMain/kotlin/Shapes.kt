@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import java.awt.BasicStroke
 import java.awt.Color
@@ -25,7 +25,7 @@ internal fun drawShapes(world: Atlas, file: File) {
     }
     g.color = void
     g.fillRect(0,0,image.width,image.height)
-    label("Astralia   /   Passage study",42,53,29,bright)
+    label("Astra 64   /   Passage study",42,53,29,bright)
     label("SEED  ${Atlas.seedCode.format(world.seed)}",970,51,16,mint)
     val names = arrayOf("Bell Court","Hourglass shaft","Twin plinths","Ghost City","Hive galleries","Dynamo lift",
         "Long ridge","Saddle","Banked turn","Overlook")

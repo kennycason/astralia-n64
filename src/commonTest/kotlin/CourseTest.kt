@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
@@ -10,12 +10,12 @@ class CourseTest {
     private fun pad(vararg keys: InputButton) = InputState().apply { for (key in keys) set(key) }
     private val idle = pad()
 
-    private fun game(seed: Int = 0x1af142) = Astralia().apply {
+    private fun game(seed: Int = 0x1af142) = Astra().apply {
         begin(seed)
         world.unlock(Doors.ALL)
     }
 
-    private fun Astralia.visit(c: Chunk, x: Int = c.centerX) {
+    private fun Astra.visit(c: Chunk, x: Int = c.centerX) {
         body.reset(x,c.y+16)
         update(idle)
         assertSame(c,here)

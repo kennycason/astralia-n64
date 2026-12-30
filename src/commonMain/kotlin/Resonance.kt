@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -8,7 +8,7 @@ internal const val REVEAL = 14
 
 // The portcullis hits the floor, shards spiral into a dark iris, then
 // the iris tears open over the guardian's first full-size pose.
-internal fun Astralia.drawArrival(r: RenderContext) {
+internal fun Astra.drawArrival(r: RenderContext) {
     val t = ARRIVAL-arrivalTicks-8
     if (t < 0) return
     val x = fight.x-cameraX+160

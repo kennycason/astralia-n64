@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.PortableGame
 import com.kengine.assets.PortableAssetCatalog
@@ -12,12 +12,12 @@ import com.kengine.render.RenderContext
 import kotlin.math.abs
 import kotlin.random.Random
 
-class Astralia(
+class Astra(
     internal val stats: Boolean = false,
     private val rolls: Random = Random.Default,
     internal val keyboardHints: Boolean = false
 ) : PortableGame {
-    override val assets: PortableAssetCatalog get() = AstraliaArt
+    override val assets: PortableAssetCatalog get() = AstraArt
     internal val world = Atlas()
     internal val body = Runner(world)
     internal val pilgrim = Pilgrim()
@@ -1096,6 +1096,6 @@ class Astralia(
         fx = 0
     }
 
-    override fun draw(render: RenderContext) = drawAstralia(render)
+    override fun draw(render: RenderContext) = drawAstra(render)
     override fun cleanup() {}
 }

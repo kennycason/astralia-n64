@@ -2,8 +2,8 @@ import com.kengine.GameLoop
 import com.kengine.PortableGameAdapter
 import com.kengine.PortableGameRunner
 import com.kengine.createGameContext
-import game.astralia.MainGame
-import game.astralia.Astralia
+import game.astra.MainGame
+import game.astra.Astra
 import com.kengine.PortableGame
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -29,8 +29,8 @@ private class MacControls(private val game: PortableGame) : PortableGame by game
 fun main(args: Array<String>) {
     val smoke = "--smoke" in args
     val garden = "--garden" in args
-    val title = if (garden) "Astralia • Garden" else "Astralia"
-    fun game() = MacControls(if (garden) MainGame() else Astralia(keyboardHints = true))
+    val title = if (garden) "Astra 64 • Garden" else "Astra 64"
+    fun game() = MacControls(if (garden) MainGame() else Astra(keyboardHints = true))
     createGameContext(title = title, width = 320, height = 240) {
         if (smoke) {
             // Drive the adapter directly so failures propagate to the test process.

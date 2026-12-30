@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 // A short path stored from the pickup back to the fork. Reuse it for the
 // return trip so the other sign still works after collecting either item.

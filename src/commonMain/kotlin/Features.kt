@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import kotlin.math.abs
@@ -30,7 +30,7 @@ internal fun Chunk.hazardHits(b: Runner, tick: Int): Boolean {
     return false
 }
 
-internal fun Astralia.drawFeature(r: RenderContext, c: Chunk) {
+internal fun Astra.drawFeature(r: RenderContext, c: Chunk) {
     val left = c.x+160-cameraX
     val floor = cameraY+104-c.y
     if (floor !in -12..452) return
@@ -191,7 +191,7 @@ internal fun Chunk.ventHits(b: Runner, tick: Int): Boolean {
 }
 internal fun Patterns.trapHits(c: Chunk, b: Runner) = b.inVent(trapX,c.y+16,trapAge)
 
-private fun Astralia.drawWallVent(r: RenderContext, c: Chunk) {
+private fun Astra.drawWallVent(r: RenderContext, c: Chunk) {
     val dir = if (c.fromWest) 1 else -1
     val x = c.centerX+160-cameraX-dir*144
     val y = cameraY+120-c.nozzleY
@@ -218,7 +218,7 @@ private fun Astralia.drawWallVent(r: RenderContext, c: Chunk) {
     }
 }
 
-internal fun Astralia.drawTraps(r: RenderContext, c: Chunk) {
+internal fun Astra.drawTraps(r: RenderContext, c: Chunk) {
     if (c.wallVent) return drawWallVent(r,c)
     val floor = cameraY+104-c.y
     if (c.spikeBed) {

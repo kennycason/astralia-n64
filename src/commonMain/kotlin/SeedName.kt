@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 // Groups of 16 reuse existing Kotlin/Native allocation sizes. Draw the
 // words separately, so holding C to browse seeds never builds a string.

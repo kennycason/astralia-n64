@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderContext
@@ -25,7 +25,7 @@ internal fun RenderContext.key(label: String, x: Int, y: Int, color: Int) {
     drawText(label,x+3,y,INK,1)
 }
 
-private fun Astralia.settings(r: RenderContext) {
+private fun Astra.settings(r: RenderContext) {
     r.drawText(if (hard) "HARD RUN" else "CHILL RUN",36,39,if (hard) PINK else MINT,1)
     r.drawText("TIME",131,39,VIOLET,1)
     r.runClock(runTicks,132,52)
@@ -57,7 +57,7 @@ private fun Astralia.settings(r: RenderContext) {
     r.center(if (keyboardHints) "SPACE SELECT   K BACK" else "A SELECT   B BACK",218,PALE)
 }
 
-internal fun Astralia.drawPause(r: RenderContext, page: PausePage) {
+internal fun Astra.drawPause(r: RenderContext, page: PausePage) {
     r.clear(INK)
     r.key(if (keyboardHints) "Q" else "L",17,14,VIOLET)
     r.key(if (keyboardHints) "E" else "R",291,14,VIOLET)
@@ -141,7 +141,7 @@ private fun RenderContext.legend(local: Boolean) {
 
 // Keep the player centered. The court, vault and neighboring districts'
 // interiors share rows of atlas storage but have no walking links.
-internal fun Astralia.minimap(r: RenderContext, top: Int) {
+internal fun Astra.minimap(r: RenderContext, top: Int) {
     val left = 245
     r.fillRect(left-3,top,69,39,INK)
     r.fillRect(left-3,top,69,1,dim[here.zone])
@@ -211,13 +211,13 @@ internal fun Astralia.minimap(r: RenderContext, top: Int) {
 }
 
 private val Chunk.shaftOnly get() = exits and (Way.W or Way.E) == 0
-private fun Astralia.upLink(c: Chunk) = c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS])
+private fun Astra.upLink(c: Chunk) = c.exits and Way.N != 0 && mapped(world.cells[c.id+Atlas.COLS])
 
 // One rectangle can paint a straight shaft or a row of adjacent rooms
 // with the same upper edge. Count the extra splits caused by exploration
 // separately. On a very fragmented chart, simplify distant districts
 // before sacrificing a single link, seal, marker or label to the host command limit.
-private fun Astralia.surfaceTerrain(r: RenderContext) {
+private fun Astra.surfaceTerrain(r: RenderContext) {
     mapSplits.fill(0)
     // Legend, player, headings, Echo and the timer take up to 41 commands.
     // Leave space for the crystal row, gate and one court beacon as well.
@@ -302,7 +302,7 @@ private fun Astralia.surfaceTerrain(r: RenderContext) {
     }
 }
 
-private fun Astralia.chart(r: RenderContext, local: Boolean) {
+private fun Astra.chart(r: RenderContext, local: Boolean) {
     val z = here.zone
     val known = charts and (1 shl z) != 0
     r.drawText("SEED",229,33,VIOLET,1)
@@ -435,7 +435,7 @@ private fun Astralia.chart(r: RenderContext, local: Boolean) {
 
 // Sky memories disclose a single skull, not the rooms leading to it.
 // Once you have seen a sleeping shutter, a gold arrow marks its court.
-private fun Astralia.surfaceQuest(r: RenderContext) {
+private fun Astra.surfaceQuest(r: RenderContext) {
     val z = here.zone
     val wins = keys
     val gate = world.cells[world.deepGate]
@@ -489,7 +489,7 @@ private fun Astralia.surfaceQuest(r: RenderContext) {
 }
 
 // The sky uses the same columns on each level, with two choices of well.
-private fun Astralia.skyChart(r: RenderContext) {
+private fun Astra.skyChart(r: RenderContext) {
     r.drawText(here.placeName(),19,33,PALE,1)
     for (i in 0 until Empyrean.ROOMS) {
         val c = world.cells[Empyrean.cell(i)]

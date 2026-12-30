@@ -1,6 +1,6 @@
-# Astralia — Garden
+# Astra 64 — Garden
 
-[Return to Astralia](README.md)
+[Return to Astra 64](README.md)
 
 A side-scrolling N64 metroidvania prototype. A barefoot pilgrim follows a trail of light
 through a garden suspended between dusk and sleep. Two shrines offer different ways
@@ -84,18 +84,18 @@ SDL3, SDL3_image and SDL3_ttf.
 ```sh
 ./gradlew jvmTest macosArm64Test worldMap
 ./gradlew linkDebugExecutableMacosArm64
-build/bin/macosArm64/debugExecutable/astralia.kexe --garden
-./build-n64.sh -Pastralia.garden=true
-./build-n64.sh -Pastralia.garden=true -Pastralia.replay=true
+build/bin/macosArm64/debugExecutable/astra-64.kexe --garden
+./build-n64.sh -Pastra.garden=true
+./build-n64.sh -Pastra.garden=true -Pastra.replay=true
 ```
 
-The playable ROM is `build/n64/astralia-garden.z64`. The optional
-`-Pastralia.stats=true` flag enables counters on the playable build.
-`build/n64/astralia-garden-replay.z64` alternates between a D-pad Root route and a
+The playable ROM is `build/n64/astra-64-garden.z64`. The optional
+`-Pastra.stats=true` flag enables counters on the playable build.
+`build/n64/astra-64-garden-replay.z64` alternates between a D-pad Root route and a
 stick Crown route. Each lasts 1080 simulation ticks. It keeps **FAIL** visible
 if a checkpoint, reset or render budget check fails.
 
 [Runner.kt](src/commonMain/kotlin/Runner.kt) uses 1/256-pixel fixed point at
 60 Hz. Reuse buffers and avoid allocating objects every tick on the N64
 `gc=noop` runtime. `python3 tools/forge.py` regenerates the original pilgrim rig
-and audio. Garden and Astralia bake separate mesh banks.
+and audio. Garden and Astra 64 bake separate mesh banks.

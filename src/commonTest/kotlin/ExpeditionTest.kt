@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -14,7 +14,7 @@ class ExpeditionTest {
     private val pause = pad(InputButton.START)
 
     @Test fun slideSprintClimbAndDropOnAllFiveHiddenRoutes() {
-        val g = Astralia()
+        val g = Astra()
         var sides = 0
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
@@ -84,7 +84,7 @@ class ExpeditionTest {
     }
 
     @Test fun homingVolleyUsesIndependentLocksAndNeverExceedsPods() {
-        val g = Astralia()
+        val g = Astra()
         val upgrades = intArrayOf(Gear.SWARM,Gear.BARRAGE,Gear.SEEKER,Gear.SALVO)
         var pods = 0
         for (n in 0..4) {
@@ -109,7 +109,7 @@ class ExpeditionTest {
     }
 
     @Test fun rippleExpandsAndPiercesFliers() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         val c = g.world.cells.first { it.wisps == 7 }
         c.enemy = false
         val shot = Bolt()
@@ -123,7 +123,7 @@ class ExpeditionTest {
     }
 
     @Test fun theArenaStaysOpenUntilThePlayerClearsTheThreshold() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+8,c.y+16)
@@ -142,7 +142,7 @@ class ExpeditionTest {
     }
 
     @Test fun fullSpeedAndStoredBurstHintsEachAppearOncePerRun() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val run = pad(InputButton.RIGHT,InputButton.Z)
         val store = pad(InputButton.DOWN)
         g.body.gear = Gear.BOOSTER
@@ -160,7 +160,7 @@ class ExpeditionTest {
     }
 
     @Test fun arrivalFreezesInMenusWhileTheClockRunsUntilTheFinale() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         fun visit() {

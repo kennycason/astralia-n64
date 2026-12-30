@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 // Local (0,0) is bottom left. The two rows share a continuous coordinate system.
 internal fun gardenLayout() = arrayOf(

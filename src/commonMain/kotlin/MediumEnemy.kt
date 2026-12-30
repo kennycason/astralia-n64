@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 
@@ -38,7 +38,7 @@ private fun RenderContext.eye(x: Int, y: Int, glow: Int) {
     fillRect(x-2,y-4,3,3,PALE)
 }
 
-internal fun Astralia.drawMedium(r: RenderContext, c: Chunk, kind: MediumEnemy, x: Int, y: Int, active: Boolean) {
+internal fun Astra.drawMedium(r: RenderContext, c: Chunk, kind: MediumEnemy, x: Int, y: Int, active: Boolean) {
     val warn = if (active) fight.warning else 0
     val attacking = active && fight.bodyAttack
     val flash = if (active) fight.flash else 0

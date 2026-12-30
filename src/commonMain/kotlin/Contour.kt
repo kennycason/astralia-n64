@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 // Pairs of local x and height above the floor. Outside the first and last
 // point the floor is flat. The long ridge has a level seam at height 96.

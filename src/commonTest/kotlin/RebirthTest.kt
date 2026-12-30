@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton.*
 import com.kengine.input.InputState
@@ -11,7 +11,7 @@ class RebirthTest {
     private val r = RenderContext(512)
 
     @Test fun lethalHitHoldsTheSceneThenReturnsToTheLatestCheckpoint() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.awaken(0)
         val home = g.world.cells[g.world.lairs[0]]
         g.body.reset(home.x+80,home.y+16)
@@ -72,7 +72,7 @@ class RebirthTest {
     }
 
     @Test fun wardAndDamageHaveDistinctReactionsAndGraceIgnoresRepeatHits() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.body.gear = Gear.WARD
         g.grace = 0
         fun hit() = assertTrue(g.hostileHit(g.body.x,g.body.y+19))
@@ -94,7 +94,7 @@ class RebirthTest {
 
     @Test fun theMantisAnswersAcrossAnOpenSeamAndItsWarningCanBeDodged() {
         for (dodge in listOf(false,true)) {
-            val g = Astralia().apply { begin(1) }
+            val g = Astra().apply { begin(1) }
             val root = g.world.cells[g.world.junction]
             val mantis = g.world.cells[root.id+1]
             g.body.reset(root.x+280,root.y+16)
@@ -122,7 +122,7 @@ class RebirthTest {
     }
 
     @Test fun hostileShotsRespectClosedPassages() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val root = g.here
         val right = g.world.cells[root.id+1]
         right.exits = right.exits and Way.W.inv()
@@ -133,7 +133,7 @@ class RebirthTest {
     }
 
     @Test fun aPodCanScoutAnEmptyRoomAndLockOntoAnArrivingFlier() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val c = g.here
         c.variant = 0
         g.body.gear = Gear.SEEKER
@@ -149,7 +149,7 @@ class RebirthTest {
     }
 
     @Test fun rapidRippleWithFourRocketsFitsBothRenderers() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         g.owned = 31
         g.world.unlock(Doors.ALL)
         g.body.gear = (1 shl Gear.COUNT)-1
@@ -170,7 +170,7 @@ class RebirthTest {
     }
 
     @Test fun aMissileRetargetsWhenTheBeamWinsTheRace() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val c = g.here
         c.variant = 0
         c.wisps = 6

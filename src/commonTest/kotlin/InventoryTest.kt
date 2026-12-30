@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
@@ -12,19 +12,19 @@ class InventoryTest {
     private val idle = InputState()
     private val r = RenderContext(512)
 
-    private fun Astralia.tap(vararg keys: InputButton) {
+    private fun Astra.tap(vararg keys: InputButton) {
         update(InputState().apply { for (key in keys) set(key) })
         if (paused) update(idle)
     }
 
-    private fun Astralia.openInventoryFromSurface() {
+    private fun Astra.openInventoryFromSurface() {
         assertEquals(PausePage.SURFACE,pausePage)
         tap(R)
         tap(R)
         assertEquals(PausePage.INVENTORY,pausePage)
     }
 
-    private fun Astralia.labels(): List<String> {
+    private fun Astra.labels(): List<String> {
         r.beginFrame(320,240,!keyboardHints)
         draw(r)
         assertEquals(0,r.droppedCommandCount)
@@ -57,7 +57,7 @@ class InventoryTest {
     }
 
     @Test fun pickupArtAppearsAtTheItemOnlyAfterItsGuardFalls() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val rooms = g.world.cells.filter { it.item != 0 }
         assertEquals(Gear.COUNT,rooms.map { it.item }.distinct().size)
         for (c in rooms) {
@@ -85,7 +85,7 @@ class InventoryTest {
     }
 
     @Test fun newRunShowsOnlyPulseAndNewestPickupGetsFocus() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         g.tap(START)
         assertEquals(listOf("SURFACE","INTERIOR","INVENTORY","SETTINGS"),g.labels().drop(2).take(4))
@@ -120,7 +120,7 @@ class InventoryTest {
 
     @Test fun loopThroughAllItemsWithoutFiringOrChangingWeapons() {
         for (keys in listOf(false,true)) {
-            val g = Astralia(keyboardHints=keys)
+            val g = Astra(keyboardHints=keys)
             g.begin(1)
             g.body.gear = (1 shl Gear.COUNT)-1
             g.owned = 31
@@ -160,7 +160,7 @@ class InventoryTest {
 
     @Test fun holdingRunInInventoryShowsTheMoveListWithoutChangingTheSelection() {
         for (keys in listOf(true,false)) {
-            val g = Astralia(keyboardHints=keys)
+            val g = Astra(keyboardHints=keys)
             g.begin(1)
             g.body.gear = Gear.BOOSTER
             g.tap(START)
@@ -175,7 +175,7 @@ class InventoryTest {
     }
 
     @Test fun equipOnlyOwnedBeamsWithADeliberatePress() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         g.body.gear = Gear.ECHO
         g.owned = Relic.PLUME or Relic.ORBIT
@@ -204,7 +204,7 @@ class InventoryTest {
     }
 
     @Test fun onlyTheFocusedAnswerHasAFilledBackground() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.tap(START)
         g.tap(L)
         for (row in 0..1) {
@@ -228,7 +228,7 @@ class InventoryTest {
     }
 
     @Test fun tabsAndConfirmationCannotAccidentallyEndARun() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         val c = g.world.cells.first { it.zone == 0 && it.interior && it.door >= 0 }
         g.body.reset(c.centerX,c.y+16)

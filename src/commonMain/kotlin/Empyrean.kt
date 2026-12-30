@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 // The rows between the surface and the courts are already allocated. Only
 // connect these cells once all six crystals exist. The rest of the seed and

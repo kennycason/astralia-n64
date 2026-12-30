@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioCommandType
@@ -14,7 +14,7 @@ class ArenaDoorsTest {
     private val frame = RenderContext(512)
     private val idle = InputState()
 
-    private fun checkScene(game: Astralia) {
+    private fun checkScene(game: Astra) {
         for (world in listOf(true,false)) {
             frame.beginFrame(320,240,world)
             game.draw(frame)
@@ -57,7 +57,7 @@ class ArenaDoorsTest {
         val shoot = InputState().apply { set(B) }
         val voices = (0..5).map { AudioAssetId.sound("growl$it") }
         for (z in 0..5) {
-            val g = Astralia().apply { begin(1) }
+            val g = Astra().apply { begin(1) }
             g.awaken(z)
             val c = g.world.cells[g.world.lairs[z]]
             g.body.reset(c.x+80,c.y+16)
@@ -99,7 +99,7 @@ class ArenaDoorsTest {
 
     @Test fun shaftsWaitForBootsAndHelmetToClearTheShutter() {
         for (above in listOf(true,false)) {
-            val g = Astralia().apply { begin(1) }
+            val g = Astra().apply { begin(1) }
             g.awaken(1)
             val c = g.world.cells[g.world.lairs[1]+if (above) 0 else 1]
             val outside = g.world.cells[c.id+if (above) Atlas.COLS else -Atlas.COLS]
@@ -137,7 +137,7 @@ class ArenaDoorsTest {
     }
 
     @Test fun bothApproachesLockOnceThePlayerClearsTheSkull() {
-        val g = Astralia()
+        val g = Astra()
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) for (z in 0..5) for (d in listOf(1,-1)) {
             g.begin(seed)
             g.owned = 31

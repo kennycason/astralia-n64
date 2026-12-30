@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 
@@ -45,7 +45,7 @@ internal class Lessons {
         text = ""
     }
 
-    fun update(g: Astralia) {
+    fun update(g: Astra) {
         val c = g.here
         val next = when {
             g.inBattle || g.pickupTicks > 0 || g.timer > 0 || g.nearDoor -> null
@@ -95,13 +95,13 @@ internal class Lessons {
     }
 }
 
-internal val Astralia.slideHint get() = when (world.skillRoute.item) {
+internal val Astra.slideHint get() = when (world.skillRoute.item) {
     Gear.SLIDE -> "SLIDE   FOLLOW S FROM START"
     Gear.JETS -> "SLIDE   ABOVE MAP IN STAR OBSERVATORY"
     else -> "SLIDE   WEST OF STAR OBSERVATORY"
 }
 
-internal fun Astralia.drawMoves(r: RenderContext) {
+internal fun Astra.drawMoves(r: RenderContext) {
     val keys = keyboardHints
     r.center("MOVEMENT",40,MINT,2)
     r.center(if (keys) "HOLD SHIFT TO RUN   SPACE TO JUMP" else "HOLD Z TO RUN   A TO JUMP",70,PALE)

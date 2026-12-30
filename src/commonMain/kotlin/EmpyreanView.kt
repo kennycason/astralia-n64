@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -19,7 +19,7 @@ internal fun RenderContext.nimbus(x: Int, y: Int, radius: Int, tint: Int) {
 }
 
 // The same two piers frame the raised lane on both sides of the seam.
-internal fun Astralia.skyGate(r: RenderContext, c: Chunk) {
+internal fun Astra.skyGate(r: RenderContext, c: Chunk) {
     val x = c.centerX+160-cameraX
     val feet = cameraY+24-c.y
     val y = feet-56
@@ -45,7 +45,7 @@ internal fun Astralia.skyGate(r: RenderContext, c: Chunk) {
 
 // The sky changes as the climb turns back across itself. The lowest
 // horizon is a sea, the middle one inverted, the last a field of light.
-private fun Astralia.firmament(r: RenderContext) {
+private fun Astra.firmament(r: RenderContext) {
     val level = backdrop.row-Atlas.SURFACE
     val night = (inBattle && fight.secondPhase) || releaseTicks in 0..71
     val top = when {
@@ -132,7 +132,7 @@ private fun Astralia.firmament(r: RenderContext) {
     }
 }
 
-private fun Astralia.skyTile(r: RenderContext, b: Block) {
+private fun Astra.skyTile(r: RenderContext, b: Block) {
     val x = b.left-cameraX+160
     val y = cameraY+120-b.top
     val w = b.width
@@ -155,7 +155,7 @@ private fun Astralia.skyTile(r: RenderContext, b: Block) {
     }
 }
 
-internal fun Astralia.drawEmpyrean(r: RenderContext) {
+internal fun Astra.drawEmpyrean(r: RenderContext) {
     firmament(r)
     window.update(world,here,cameraX,cameraY)
     world.visit(cameraX-160,cameraY-120,cameraX+159,cameraY+119) { c ->
@@ -204,7 +204,7 @@ internal fun Astralia.drawEmpyrean(r: RenderContext) {
 }
 
 // A warm, ordinary window at the far side of the last sky.
-private fun Astralia.homeLight(r: RenderContext, c: Chunk) {
+private fun Astra.homeLight(r: RenderContext, c: Chunk) {
     val x = c.centerX+160-cameraX
     val y = cameraY+104-c.y
     if (x !in -96..416) return
@@ -228,7 +228,7 @@ private fun Astralia.homeLight(r: RenderContext, c: Chunk) {
 
 // Two counter-rotating inclined orbits. The small eyes are satellites,
 // leaving the dark central mask as the only solid target.
-private fun Astralia.witnessFace(r: RenderContext) {
+private fun Astra.witnessFace(r: RenderContext) {
     val t = releaseTicks
     val x = fight.x+160-cameraX+if (t < 0) 0 else wave[(t*5) and 31]/64
     val y = cameraY+120-fight.y
@@ -291,7 +291,7 @@ private fun Astralia.witnessFace(r: RenderContext) {
 
 // Six successive fractures, one expanding shock front and six rising
 // trails. Keep the player and the arena visible through the entire collapse.
-internal fun Astralia.unmakeWitness(r: RenderContext) {
+internal fun Astra.unmakeWitness(r: RenderContext) {
     val t = releaseTicks
     val x = fight.x+160-cameraX
     val y = cameraY+120-fight.y

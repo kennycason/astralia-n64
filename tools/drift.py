@@ -1,4 +1,4 @@
-"""Drift, an eight-bar 120 BPM loop for Astralia's title and ending."""
+"""Drift, an eight-bar 120 BPM loop for Astra 64's title and ending."""
 from math import exp, pi, sin, tanh, tau
 from pathlib import Path
 from random import Random

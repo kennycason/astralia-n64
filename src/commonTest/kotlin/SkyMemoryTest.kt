@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
@@ -12,7 +12,7 @@ class SkyMemoryTest {
     private val idle = InputState()
     private fun pad(vararg keys: InputButton) = InputState().apply { for (k in keys) set(k) }
 
-    private fun Astralia.visit(c: Chunk) {
+    private fun Astra.visit(c: Chunk) {
         body.reset(c.centerX,c.y+16)
         update(idle)
         cameraX = c.centerX
@@ -20,7 +20,7 @@ class SkyMemoryTest {
         assertSame(c,here)
     }
 
-    private fun Astralia.frame(mesh: Boolean): RenderContext {
+    private fun Astra.frame(mesh: Boolean): RenderContext {
         val r = RenderContext(512)
         r.beginFrame(320,240,mesh)
         draw(r)
@@ -32,7 +32,7 @@ class SkyMemoryTest {
         .filter { commandField(it,0) == RenderCommandType.DRAW_TEXT }.map { commandText(it) }
 
     @Test fun eachCourtHasItsOwnInstrumentAndAllGatehousesNameTheirDestination() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         for (z in 0 until Atlas.ZONES) {
             for (outside in listOf(g.world.entrances[z],g.world.backDoors[z])) {
                 val porch = g.world.cells[outside]
@@ -87,7 +87,7 @@ class SkyMemoryTest {
     }
 
     @Test fun theSameStarsAlwaysTraceTheLocalGuardian() {
-        val g = Astralia()
+        val g = Astra()
         val constellations = mutableMapOf<String,List<List<Int>>>()
         for (seed in listOf(42,0,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
@@ -111,7 +111,7 @@ class SkyMemoryTest {
 
     @Test fun memoriesAwakenTheirGuardianAndOnlyRestoreHealthOncePerRun() {
         for (keyboard in listOf(false,true)) {
-            val g = Astralia(keyboardHints=keyboard).apply { begin(42) }
+            val g = Astra(keyboardHints=keyboard).apply { begin(42) }
             val titles = mutableSetOf<String>()
             for (z in 0 until Atlas.ZONES) {
                 val c = g.world.cells.single { it.instrument && it.zone == z }
@@ -162,7 +162,7 @@ class SkyMemoryTest {
     }
 
     @Test fun aDistrictSignalMarksTheUnclaimedRoomWithoutRevealingTheStoryOrVault() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val c = g.world.cells.single { it.instrument && it.zone == 0 }
         val base = g.world.cells[c.id-Atlas.COLS]
         fun signal(): Boolean {
@@ -193,7 +193,7 @@ class SkyMemoryTest {
     }
 
     @Test fun crossingTheInstrumentWhileAimingOrHoldingUpNeedsAFreshPress() {
-        val g = Astralia().apply { begin(3) }
+        val g = Astra().apply { begin(3) }
         val c = g.world.cells.first { it.instrument }
         val up = InputState().apply { setLeftStick(0,900) }
         g.body.reset(c.x+40,c.y+16)

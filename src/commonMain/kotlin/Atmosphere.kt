@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawCenteredText
@@ -14,7 +14,7 @@ private val spectrum = intArrayOf(PINK,AMBER,GOLD,MINT,0xfff7ca3b.toInt(),VIOLET
 
 // The arch is a baked mesh. Its lock and floating dial are kept on the same
 // plane as the player, so their screen position also marks the interaction.
-internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
+internal fun Astra.landmark(r: RenderContext, c: Chunk) {
     val x = c.centerX-cameraX+160
     val floor = cameraY+120-c.y-16
     if (x !in -120..440 || floor !in 0..412) return
@@ -89,7 +89,7 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
 
 // A pair of parallax layers synthesized from integer time and camera position.
 // No particle objects, random draws or render-time string building on the N64.
-internal fun Astralia.weather(r: RenderContext) {
+internal fun Astra.weather(r: RenderContext) {
     val z = backdrop.zone
     val rain = backdrop.kind == Place.GROTTO || z == 1 && !backdrop.interior
     val sheltered = backdrop.kind == Place.WORKS || backdrop.kind == Place.CHIMNEY ||
@@ -162,7 +162,7 @@ internal fun Astralia.weather(r: RenderContext) {
 
 // Local effects belong to the terrain and stay in place as the camera
 // crosses a seam. Reserve the arena for attack tells and projectile trails.
-internal fun Astralia.roomLights(r: RenderContext, c: Chunk) {
+internal fun Astra.roomLights(r: RenderContext, c: Chunk) {
     val start = c.x+160-cameraX
     val deck = cameraY+104-c.y
     val t = tick+c.id*37

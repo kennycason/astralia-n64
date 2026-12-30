@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -10,7 +10,7 @@ class CavernTest {
     private val idle = InputState()
     private fun pad(vararg buttons: InputButton) = InputState().apply { for (b in buttons) set(b) }
 
-    private fun Astralia.take(item: Int) {
+    private fun Astra.take(item: Int) {
         val c = world.cells.first { it.item == item }
         if (c.enemy) {
             body.reset(c.centerX,c.y+16)
@@ -23,7 +23,7 @@ class CavernTest {
     }
 
     @Test fun bothArmsOfTheJunctionStayVisibleBelowTheShaft() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0x1af142)
         g.world.unlock(Doors.LANTERN)
         val root = g.world.cells[g.world.junction]
@@ -44,7 +44,7 @@ class CavernTest {
     }
 
     @Test fun climbingAndDroppingDoesNotSnapOrLoseThePlayer() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0x1af142)
         g.world.unlock(Doors.LANTERN)
         val c = g.world.cells[g.world.junction]
@@ -74,7 +74,7 @@ class CavernTest {
     }
 
     @Test fun slideIsLearnedAndWorksFromAStoppedGateOnBothSides() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         val gate = g.world.cells.first { it.zone >= 0 && it.underpass && it.variant == 4 && it.trail != Trail.REFUGE }
         for (direction in listOf(-1,1)) {
@@ -99,7 +99,7 @@ class CavernTest {
     }
 
     @Test fun plantBeforeFiringAndKeepTheReticleThroughNeutral() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         val run = pad(InputButton.Z,InputButton.RIGHT)
         repeat(15) { g.update(run) }
@@ -129,7 +129,7 @@ class CavernTest {
     }
 
     @Test fun lanceChargesWhileAimingAndDischargesOnFire() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         val start = g.here
         g.take(Gear.LANCE)
@@ -148,7 +148,7 @@ class CavernTest {
     }
 
     @Test fun haloClearsIncomingShotsOnlyWhileSpinning() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(1)
         g.take(Gear.HALO)
         g.awaken(0)
@@ -172,7 +172,7 @@ class CavernTest {
     }
 
     @Test fun hydraHasThreeIndependentCrownsAndAShieldedCore() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(42)
         g.openDeep()
         val c = g.world.cells[g.world.lairs[3]]
@@ -208,7 +208,7 @@ class CavernTest {
     }
 
     @Test fun weatherAndStoneFitBothRenderersAtCorners() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0x1af142)
         g.world.unlock(Doors.ALL)
         val r = RenderContext(512)

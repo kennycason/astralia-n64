@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -138,7 +138,7 @@ internal class Bolt {
         life = flight
     }
 
-    fun advance(w: Astralia) {
+    fun advance(w: Astra) {
         if (life == 0) return
         val oldX = px
         val oldY = py

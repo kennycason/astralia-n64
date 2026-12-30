@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import java.io.File
 import javax.imageio.ImageIO
@@ -20,7 +20,7 @@ class GearArtTest {
     }
 
     private fun checkFrames(id: String, count: Int) {
-        val sheet = Astralia().assets.spriteSheets.single { it.id == id }
+        val sheet = Astra().assets.spriteSheets.single { it.id == id }
         val image = ImageIO.read(File(sheet.source))
         val w = sheet.tileWidth
         val h = sheet.tileHeight

@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -10,14 +10,14 @@ import kotlin.test.*
 class ExplorationTest {
     private val idle = InputState()
     private fun pad(vararg buttons: InputButton) = InputState().apply { for (b in buttons) set(b) }
-    private fun Astralia.visit(c: Chunk) {
+    private fun Astra.visit(c: Chunk) {
         body.reset(c.centerX,c.y+16)
         update(idle)
         assertSame(c,here)
     }
 
     @Test fun chartIsRegionalAndMemoryIsOncePerRun() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(42)
         val cells = g.world.cells
         assertEquals(1,cells.count { g.mapped(it) })
@@ -46,7 +46,7 @@ class ExplorationTest {
     }
 
     @Test fun sealedDoorAimingHeldStickAndPause() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0x1af142)
         val outside = g.world.cells[g.world.entrances[0]]
         val inside = g.world.cells[outside.door]
@@ -83,7 +83,7 @@ class ExplorationTest {
     }
 
     @Test fun aDeeperFlickCanOpenTheDoorAfterAimingWithDigitalUpHeld() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         g.visit(g.world.cells[g.world.entrances[0]])
         val input = pad(InputButton.UP,InputButton.R)
         input.setLeftStick(0,450)
@@ -102,7 +102,7 @@ class ExplorationTest {
     }
 
     @Test fun allDoorPairsWorkBothWaysAfterVictoriesWithoutAnyGear() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(8871)
         for (z in listOf(0,1,2,4,5)) g.world.cells[g.world.lairs[z]].boss = false
         g.world.unlock(g.keys)
@@ -120,7 +120,7 @@ class ExplorationTest {
     }
 
     @Test fun minimapTracksDiscoveryWithoutShowingSecretsOrOtherFloors() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         val r = RenderContext(512)
         val cells = g.world.cells
         fun map() {
@@ -182,7 +182,7 @@ class ExplorationTest {
         }
 
     @Test fun aSignalMarksEveryUncollectedSiteAndOneSkullPerArena() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         val cells = g.world.cells
         val r = RenderContext(512)
         fun surface() {
@@ -267,7 +267,7 @@ class ExplorationTest {
     }
 
     @Test fun fragmentedChartsKeepEverySkullAndTheLegendWithinBudget() {
-        val g = Astralia()
+        val g = Astra()
         val r = RenderContext(512)
         for (seed in listOf(1,0x1af142,1842679,5987122,Atlas.MAX_SEED)) {
             g.begin(seed)
@@ -288,7 +288,7 @@ class ExplorationTest {
     }
 
     @Test fun surfaceDetailAdaptsToTheActualCommandBuffer() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         for (c in g.world.cells) if (c.chart) g.visit(c)
         for (c in g.world.cells) if (c.zone >= 0) c.seen = c.id%2 == 0
         fun chart(capacity: Int): RenderContext {
@@ -307,7 +307,7 @@ class ExplorationTest {
 
     @Test fun noHiddenMapLeaksAndNoDroppedCommands() {
         val r = RenderContext(512)
-        val g = Astralia()
+        val g = Astra()
         for (seed in intArrayOf(1,0x1af142,0xabcdef)) {
             g.begin(seed)
             g.pausePage = PausePage.SURFACE

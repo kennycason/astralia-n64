@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
@@ -10,7 +10,7 @@ class PlaytestTest {
     private fun pad(vararg buttons: InputButton) = InputState().apply { for (b in buttons) set(b) }
     private val idle = pad()
 
-    private fun Astralia.enterArena(zone: Int, east: Boolean = false) {
+    private fun Astra.enterArena(zone: Int, east: Boolean = false) {
         awaken(zone)
         val room = world.cells[world.lairs[zone]]
         body.reset(room.x+if (east) 480 else 80,room.y+16)
@@ -20,7 +20,7 @@ class PlaytestTest {
 
     @Test fun tidemotherClearSurvivesADeathAndNeverPointsBackToHer() {
         for (east in listOf(false,true)) {
-            val g = Astralia().apply { begin(0x1af142) }
+            val g = Astra().apply { begin(0x1af142) }
             g.enterArena(0)
             g.strike(g.fight.health)
             val a = g.world
@@ -57,7 +57,7 @@ class PlaytestTest {
     }
 
     @Test fun everyMissingGuardianKeepsVioletSealedAndHintsNameOnlyThatGuardian() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val a = g.world
         val edge = a.cells.first { it.zone != 3 && it.seals != 0 &&
             a.sealKey(it,it.seals.takeLowestOneBit()) == Doors.ALL }
@@ -75,7 +75,7 @@ class PlaytestTest {
     }
 
     @Test fun heldDropCrossesThreePlatformsAtSpeedButNeverDashesOnLanding() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val c = g.world.cells[g.world.ascent]
         val b = g.body
         b.gear = Gear.SLIDE or Gear.JETS
@@ -104,7 +104,7 @@ class PlaytestTest {
     }
 
     @Test fun lowDashFollowsFacingAndRunningAddsThirtyPixels() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val start = g.here
         val b = g.body
         b.gear = Gear.SLIDE or Gear.BOOSTER
@@ -126,7 +126,7 @@ class PlaytestTest {
     }
 
     @Test fun dashIntoBothKindsOfRefugeAndComeBackOut() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         val rooms = g.world.cells.filter { it.trail == Trail.REFUGE }
         assertEquals(6,rooms.size)
         assertEquals(setOf(Way.W,Way.E),rooms.map { it.links }.toSet())
@@ -156,7 +156,7 @@ class PlaytestTest {
     }
 
     @Test fun strafeLocksFacingAndShotsWhileRunningAndJumpingBackwards() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.body.reset(g.here.x+225,g.here.y+16)
         val move = pad(LEFT,R,B,Z)
         repeat(32) { g.update(move) }
@@ -173,7 +173,7 @@ class PlaytestTest {
     }
 
     @Test fun allFourShortcutsRespectUnlocksAndToggleBackToPulse() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val buttons = listOf(C_UP,C_DOWN,C_LEFT,C_RIGHT)
         val beams = listOf(Relic.ECHO,Relic.RIPPLE,Relic.PRISM,Relic.ORBIT)
         for (button in buttons) {
@@ -196,7 +196,7 @@ class PlaytestTest {
         val shoot = pad(B)
         for ((kind,ticks) in listOf(Relic.PRISM to 24,Relic.ECHO to 17,Relic.RIPPLE to 15,Relic.ORBIT to 15,0 to 10)) {
             for (boost in listOf(0,3)) {
-                val g = Astralia().apply { begin(1) }
+                val g = Astra().apply { begin(1) }
                 g.selected = kind
                 if (boost > 0) g.body.gear = Gear.RAPID
                 repeat(ticks-boost+1) {
@@ -209,7 +209,7 @@ class PlaytestTest {
 
     @Test fun phaseBreakCancelsActiveAttacksAndRestartsWithATell() {
         for (zone in 0..5) {
-            val g = Astralia().apply { begin(42) }
+            val g = Astra().apply { begin(42) }
             g.enterArena(zone)
             val f = g.fight
             f.special(GuardianAttack.ICE,g.target,g.body.x)
@@ -239,7 +239,7 @@ class PlaytestTest {
     @Test fun everyUpgradeHasAnOnScreenBannerAndMovesLivesInTheFooter() {
         val r = RenderContext(512)
         for (keys in listOf(false,true)) {
-            val g = Astralia(keyboardHints=keys).apply { begin(1) }
+            val g = Astra(keyboardHints=keys).apply { begin(1) }
             fun checkBanner() {
                 assertTrue(g.pickupTicks > 0)
                 r.beginFrame(320,240,!keys)

@@ -1,33 +1,33 @@
 plugins { id("kengine.n64-game") }
 
-val replay = providers.gradleProperty("astralia.replay").orNull == "true"
-val stats = providers.gradleProperty("astralia.stats").orNull == "true"
-val garden = providers.gradleProperty("astralia.garden").orNull == "true"
-val crossings = providers.gradleProperty("astralia.crossings").orNull == "true"
+val replay = providers.gradleProperty("astra.replay").orNull == "true"
+val stats = providers.gradleProperty("astra.stats").orNull == "true"
+val garden = providers.gradleProperty("astra.garden").orNull == "true"
+val crossings = providers.gradleProperty("astra.crossings").orNull == "true"
 require(!crossings || (!garden && !replay)) { "Build the crossing trace separately from Garden or the full replay" }
 kengineN64 {
     artifactBaseName.set(when {
-        garden -> if (replay) "astralia-garden-replay" else "astralia-garden"
-        crossings -> "astralia-crossings"
-        replay -> "astralia-replay"
-        else -> "astralia"
+        garden -> if (replay) "astra-64-garden-replay" else "astra-64-garden"
+        crossings -> "astra-64-crossings"
+        replay -> "astra-64-replay"
+        else -> "astra-64"
     })
     if (!garden) version.set("3.0.0")
-    displayName.set(if (garden) "Astralia Garden" else "Astralia")
+    displayName.set(if (garden) "Astra 64 Garden" else "Astra 64")
     mainClass.set(when {
-        garden && replay -> "game.astralia.Replay"
-        garden && stats -> "game.astralia.StatsGame"
-        garden -> "game.astralia.MainGame"
-        crossings -> "game.astralia.CrossingReplay"
-        replay -> "game.astralia.AstraliaReplay"
-        stats -> "game.astralia.AstraliaStats"
-        else -> "game.astralia.Cartridge"
+        garden && replay -> "game.astra.Replay"
+        garden && stats -> "game.astra.StatsGame"
+        garden -> "game.astra.MainGame"
+        crossings -> "game.astra.CrossingReplay"
+        replay -> "game.astra.AstraReplay"
+        stats -> "game.astra.AstraStats"
+        else -> "game.astra.Cartridge"
     })
     realTimeClock.set(!garden && !replay && !crossings)
     updateHz.set(60)
     cpuAudioMixer.set(!garden)
     showPerformanceOverlay.set(replay || stats || crossings)
-    val art = if (garden) "garden" else "astralia"
+    val art = if (garden) "garden" else "astra-64"
     worldMeshHeader.set(layout.buildDirectory.file("generated/n64/$art/kengine_n64_world_mesh.h"))
     val accents = if (garden) listOf("cell", "open") else listOf("dew", "bloom", "signal", "passage")
     for (name in listOf("spring", "pulse", "bank", "launch", "hurt") + accents) {
@@ -64,7 +64,7 @@ kengineN64 {
             columns.set(2)
         }
         spriteSheet("petals") {
-            source.set(layout.buildDirectory.file("generated/n64/astralia/petals.png"))
+            source.set(layout.buildDirectory.file("generated/n64/astra-64/petals.png"))
             tileWidth.set(8)
             tileHeight.set(8)
             columns.set(10)

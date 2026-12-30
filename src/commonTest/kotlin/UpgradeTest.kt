@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioCommandType
@@ -12,7 +12,7 @@ class UpgradeTest {
     private val idle = InputState()
     private val jump = InputState().apply { set(InputButton.A) }
 
-    private fun Astralia.take(item: Int) {
+    private fun Astra.take(item: Int) {
         val c = world.cells.single { it.item == item }
         body.reset(c.itemX,c.itemY-15)
         update(idle)
@@ -21,7 +21,7 @@ class UpgradeTest {
     }
 
     @Test fun jetHintHasPriorityOverOptionalGoldCracks() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0x1af142)
         val chart = g.world.cells.first { it.zone == 0 && it.chart }
         g.body.reset(chart.centerX,chart.y+16)
@@ -33,7 +33,7 @@ class UpgradeTest {
     }
 
     @Test fun airPickupsStackInEitherOrderAndTheLanternUnlocksTheShaft() {
-        val g = Astralia()
+        val g = Astra()
         for (first in listOf(Gear.JETS,Gear.PINION)) {
             g.begin(0x1af142)
             g.awaken(0)
@@ -68,7 +68,7 @@ class UpgradeTest {
     }
 
     @Test fun wingTrialsNeedTheClimbAndTheGuardBeforeAwardingGear() {
-        val g = Astralia()
+        val g = Astra()
         val drop = InputState().apply { set(InputButton.DOWN); set(InputButton.A) }
         for (first in listOf(Gear.JETS,Gear.PINION)) {
             g.begin(0x1af142)
@@ -130,7 +130,7 @@ class UpgradeTest {
     @Test fun airPickupsAnnounceTheMoveAndHowToUseIt() {
         val r = RenderContext(512)
         for (keys in listOf(false,true)) {
-            val g = Astralia(keyboardHints=keys).apply { begin(1) }
+            val g = Astra(keyboardHints=keys).apply { begin(1) }
             assertEquals(0,g.body.airJumps)
             for (item in listOf(Gear.JETS,Gear.PINION)) {
                 g.take(item)
@@ -147,8 +147,8 @@ class UpgradeTest {
         }
     }
 
-    private fun storedBurst(): Astralia {
-        val g = Astralia().apply { begin(1) }
+    private fun storedBurst(): Astra {
+        val g = Astra().apply { begin(1) }
         g.body.gear = Gear.BOOSTER
         val run = InputState().apply { set(InputButton.RIGHT); set(InputButton.Z) }
         repeat(95) { g.update(run) }
@@ -261,7 +261,7 @@ class UpgradeTest {
     }
 
     @Test fun storingAgainRefreshesTheWholeCoilCharge() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.body.gear = Gear.BOOSTER or Gear.COIL
         val run = InputState().apply { set(InputButton.RIGHT); set(InputButton.Z) }
         val down = InputState().apply { set(InputButton.DOWN) }
@@ -299,7 +299,7 @@ class UpgradeTest {
     }
 
     @Test fun neitherBoostNorStoredBurstBreaksAGoldWallWithoutBreaker() {
-        val g = Astralia()
+        val g = Astra()
         val run = InputState().apply { set(InputButton.RIGHT); set(InputButton.Z) }
         val down = InputState().apply { set(InputButton.DOWN) }
         val launch = InputState().apply { set(InputButton.RIGHT); set(InputButton.R) }
@@ -325,7 +325,7 @@ class UpgradeTest {
     }
 
     @Test fun kineticCutsTheChargeInHalfAndDoesNotGrantBreaker() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(70)
         g.take(Gear.BOOSTER)
         val root = g.world.cells[g.world.start]
@@ -418,7 +418,7 @@ class UpgradeTest {
 
     @Test fun sixScoresKeepPlayingAcrossBarsAndReturnToDrift() {
         val audio = AudioContext(16)
-        val g = Astralia()
+        val g = Astra()
         val drift = AudioAssetId.music("drift")
         g.audio(audio)
         assertEquals(drift,audio.commandField(0,1))
@@ -466,7 +466,7 @@ class UpgradeTest {
 
     @Test fun everyChordChangeLeavesTimeForTheMixerToReachSilence() {
         val audio = AudioContext(16)
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         var playing = 0
         var gain = 0
         var silent = 0

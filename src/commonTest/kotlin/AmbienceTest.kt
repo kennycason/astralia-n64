@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioCommandType
@@ -10,7 +10,7 @@ class AmbienceTest {
     private val pad = InputState()
     private val out = AudioContext(16)
 
-    private fun notes(game: Astralia, ticks: Int): List<Int> {
+    private fun notes(game: Astra, ticks: Int): List<Int> {
         val result = mutableListOf<Int>()
         repeat(ticks) {
             out.beginFrame()
@@ -24,8 +24,8 @@ class AmbienceTest {
     }
 
     @Test fun pauseKeepsTheSameBeatAndNotesAcrossPagesAndResume() {
-        val playing = Astralia().apply { begin(1) }
-        val browsing = Astralia().apply { begin(1) }
+        val playing = Astra().apply { begin(1) }
+        val browsing = Astra().apply { begin(1) }
         assertEquals(notes(playing,53),notes(browsing,53))
         for (page in PausePage.entries) {
             browsing.pausePage = page
@@ -41,7 +41,7 @@ class AmbienceTest {
     }
 
     @Test fun pacingAcrossAnEdgeLeavesMusicAndSkyAloneInBothDirections() {
-        val g = Astralia().apply { begin(2) }
+        val g = Astra().apply { begin(2) }
         val east = g.world.cells[14*Atlas.COLS+13]
         val west = g.world.cells[east.id-1]
         assertEquals(0,east.zone)

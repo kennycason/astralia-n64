@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawDecimalRight
@@ -16,14 +16,14 @@ internal fun RenderContext.hexSeed(seed: Int, x: Int, y: Int, color: Int) =
 internal fun RenderContext.runClock(ticks: Int, x: Int, y: Int, scale: Int = 1) =
     drawElapsedTime(ticks,x,y,PALE,scale,accentColor=if (scale == 2) GOLD else VIOLET)
 
-internal fun Astralia.timerOption(r: RenderContext, x: Int, y: Int, selected: Boolean) {
+internal fun Astra.timerOption(r: RenderContext, x: Int, y: Int, selected: Boolean) {
     r.drawText("SHOW TIMER",x,y,if (selected) GOLD else PALE,1)
     r.drawText("OFF",x+81,y,if (showTimer) VIOLET else PINK,1)
     r.drawText("ON",x+110,y,if (showTimer) MINT else VIOLET,1)
     r.fillRect(if (showTimer) x+110 else x+81,y+10,if (showTimer) 11 else 17,1,if (showTimer) MINT else PINK)
 }
 
-internal fun Astralia.runRecord(r: RenderContext) {
+internal fun Astra.runRecord(r: RenderContext) {
     val t = endingTick
     r.clear(INK)
     r.verticalGradient(NIGHT,INDIGO)
@@ -53,10 +53,10 @@ internal fun Astralia.runRecord(r: RenderContext) {
 private const val INDIGO = 0xff311316.toInt()
 private const val NIGHT = 0xff1e0b0c.toInt()
 private const val LILAC = 0xfff4c7d9.toInt()
-private val wordmark = arrayOf("A","S","T","R","A","L","I","A")
+private val wordmark = arrayOf("A","S","T","R","A"," ","6","4")
 
 // The warm and cool halves of the same eclipse meet over the machine valley.
-internal fun Astralia.front(r: RenderContext) {
+internal fun Astra.front(r: RenderContext) {
     r.clear(NIGHT)
     r.verticalGradient(NIGHT,0xff91347b.toInt())
     for (i in 0..58) {
@@ -108,7 +108,7 @@ internal fun Astralia.front(r: RenderContext) {
     for (i in wordmark.indices) {
         val x = 52 + i*28
         r.drawText(wordmark[i],x,84,INDIGO,4)
-        r.drawText(wordmark[i],x,81,PALE,4)
+        r.drawText(wordmark[i],x,81,if (i >= 6) GOLD else PALE,4)
     }
     if (runOver) {
         r.center("GAME OVER",123,PINK,2)

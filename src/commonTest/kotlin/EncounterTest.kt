@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioCommandType
@@ -9,7 +9,7 @@ import com.kengine.render.RenderContext
 import kotlin.test.*
 
 // Isolated combat checks start after the real gate animation.
-internal fun Astralia.awaitArrival() {
+internal fun Astra.awaitArrival() {
     assertTrue(inBattle)
     val idle = InputState()
     repeat(arrivalTicks) { update(idle) }
@@ -20,7 +20,7 @@ class EncounterTest {
     private val idle = InputState()
 
     @Test fun theLanternNeedsFourClimbsButNoGear() {
-        val g = Astralia()
+        val g = Astra()
         val pad = InputState()
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
@@ -61,7 +61,7 @@ class EncounterTest {
     }
 
     @Test fun oneJumpAndDigitalAimCanClearTheLanternWithoutTakingAHit() {
-        val g = Astralia()
+        val g = Astra()
         val pad = InputState()
         for (seed in listOf(1,0x1af142,Atlas.MAX_SEED)) {
             g.begin(seed)
@@ -104,7 +104,7 @@ class EncounterTest {
     }
 
     @Test fun ordinaryBossMovementCannotHurtThePlayerOnContact() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
@@ -162,7 +162,7 @@ class EncounterTest {
     }
 
     @Test fun theLanternShowsNameAndProportionalMeterWithoutNumbers() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         g.body.reset(c.x+80,c.y+16)
@@ -184,7 +184,7 @@ class EncounterTest {
     }
 
     @Test fun firingUpTheShaftWoundsTheVisibleSentryBeforeEntry() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.owned = Relic.PLUME
         g.world.cells[g.world.lairs[0]].boss = false
         g.world.unlock(g.keys)
@@ -227,7 +227,7 @@ class EncounterTest {
     }
 
     @Test fun wallsAndClosedPassagesStillBlockDistantShots() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.owned = Relic.PLUME
         g.world.cells[g.world.lairs[0]].boss = false
         g.world.unlock(g.keys)
@@ -247,7 +247,7 @@ class EncounterTest {
     }
 
     @Test fun shotsCannotLeaveThroughTheSealedArenaEntrance() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.awaken(0)
         val c = g.world.cells[g.world.lairs[0]]
         val west = g.world.cells[c.id-1]
@@ -267,7 +267,7 @@ class EncounterTest {
     }
 
     @Test fun geyserWarningsAllowMovementBeforeTheDamageWindow() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.awaken(1)
         val c = g.world.cells[g.world.lairs[1]]
         g.body.reset(c.x+160,c.y+16)
@@ -334,7 +334,7 @@ class EncounterTest {
 
     @Test fun anOrdinaryJumpClearsTheLanternBeam() {
         for (jump in listOf(false,true)) {
-            val g = Astralia().apply { begin(1) }
+            val g = Astra().apply { begin(1) }
             g.awaken(0)
             val c = g.world.cells[g.world.lairs[0]]
             g.body.reset(c.x+80,c.y+16)
@@ -352,7 +352,7 @@ class EncounterTest {
     }
 
     @Test fun guardianBurstsStayAtTheLastHitAndLeaveTheGatesOpen() {
-        val g = Astralia()
+        val g = Astra()
         val r = RenderContext(512)
         val pause = InputState().apply { set(InputButton.START) }
         val colors = mutableSetOf<Int>()
@@ -424,7 +424,7 @@ class EncounterTest {
     }
 
     @Test fun irisBreaksApartInTheEastHalfThenRevealsTheSky() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         g.openDeep()
         val c = g.world.cells[g.world.lairs[3]]
         g.body.gear = Gear.ECHO
@@ -474,7 +474,7 @@ class EncounterTest {
     }
 
     @Test fun bellWardenChangesTheBeatAtHalfHealthWithoutCrowdingOutCombat() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         g.awaken(5)
         val arena = g.world.cells[g.world.lairs[5]]
         g.body.reset(arena.x+80,arena.y+16)
@@ -505,7 +505,7 @@ class EncounterTest {
     }
 
     @Test fun eachSurfaceCourtVaultAndGuardianHasItsOwnMusicAndDistrictVoice() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val audio = AudioContext()
         val scores = mutableSetOf<List<Int>>()
         for (z in 0..5) for (location in 0..3) {

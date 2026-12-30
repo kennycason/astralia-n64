@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
@@ -8,7 +8,7 @@ import com.kengine.input.InputState
 import com.kengine.render.RenderContext
 import kotlin.test.*
 
-internal fun Astralia.openDeep() {
+internal fun Astra.openDeep() {
     for (z in world.lairs.indices) {
         if (z != 3) world.cells[world.lairs[z]].boss = false
         awaken(z)
@@ -16,7 +16,7 @@ internal fun Astralia.openDeep() {
     restoreGates()
 }
 
-internal fun Astralia.chooseHome() {
+internal fun Astra.chooseHome() {
     val c = world.cells[Empyrean.HOME]
     body.reset(c.centerX,c.y+16)
     update(InputState())
@@ -26,7 +26,7 @@ internal fun Astralia.chooseHome() {
     assertTrue(complete)
 }
 
-internal fun Astralia.visitWitness() {
+internal fun Astra.visitWitness() {
     val hall = world.cells[Empyrean.HALL]
     body.reset(hall.x+92,hall.y+16)
     cameraX = hall.centerX
@@ -39,7 +39,7 @@ internal fun Astralia.visitWitness() {
 class EmpyreanTest {
     private fun pad(vararg keys: InputButton) = InputState().apply { for (key in keys) set(key) }
     private val idle = pad()
-    private fun Astralia.visit(c: Chunk, x: Int = c.centerX) {
+    private fun Astra.visit(c: Chunk, x: Int = c.centerX) {
         body.reset(x,c.y+16)
         cameraX = c.centerX
         cameraY = c.y+105
@@ -47,7 +47,7 @@ class EmpyreanTest {
         assertSame(c,here)
     }
 
-    private fun sky(seed: Int = 1) = Astralia().apply {
+    private fun sky(seed: Int = 1) = Astra().apply {
         begin(seed)
         assertFalse(world.ascended)
         openDeep()

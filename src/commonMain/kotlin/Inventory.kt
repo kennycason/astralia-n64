@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawCenteredText
@@ -83,7 +83,7 @@ internal class Inventory {
 private const val ROWS = 8
 private const val DETAIL = 219
 
-internal fun Astralia.drawInventory(r: RenderContext) {
+internal fun Astra.drawInventory(r: RenderContext) {
     val inv = inventory
     val item = inv.current
     val first = (inv.cursor-3).coerceIn(0,maxOf(0,inv.count-ROWS))
@@ -161,7 +161,7 @@ private fun RenderContext.lines(a: String, b: String, c: String = "", d: String 
     if (d.isNotEmpty()) drawCenteredText(d,DETAIL,184,PALE)
 }
 
-private fun Astralia.describe(r: RenderContext, item: Item) {
+private fun Astra.describe(r: RenderContext, item: Item) {
     val keys = keyboardHints
     when (item) {
         Item.PULSE -> r.lines("YOUR STARTING BEAM.",

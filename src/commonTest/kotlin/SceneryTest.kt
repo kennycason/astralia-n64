@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -20,7 +20,7 @@ class SceneryTest {
     }
 
     @Test fun plantsStayOnTheProfileWhilePanningAndClimbing() {
-        val g = Astralia().apply { begin(0x1af142) }
+        val g = Astra().apply { begin(0x1af142) }
         var single = 0
         var groves = 0
         var open = 0
@@ -58,7 +58,7 @@ class SceneryTest {
     }
 
     @Test fun horizonsMoveMoreSlowlyAndKeepCoveringTheCameraAcrossRepeats() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL) }
+        val g = Astra().apply { begin(0x1af142); world.unlock(Doors.ALL) }
         for (landscape in listOf(WorldArt.COAST,WorldArt.CITY)) {
             val c = g.world.cells.first {
                 if (landscape == WorldArt.COAST) it.zone == 1 && !it.interior && it.lair < 0
@@ -90,7 +90,7 @@ class SceneryTest {
     }
 
     @Test fun caveRunsJoinAtFullSpeedAndKeepTheSkyAtTheirMouths() {
-        val g = Astralia()
+        val g = Astra()
         val a = g.world
         fun longCave(c: Chunk) = c.contour == Contour.CAVE_WEST && a.cells[c.id+1].contour == Contour.CAVE_MIDDLE
         for (seed in 1..32) {

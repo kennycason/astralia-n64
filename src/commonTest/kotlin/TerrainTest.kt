@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -80,7 +80,7 @@ class TerrainTest {
     }
 
     @Test fun lowDashJumpAndBeamMeetTheSameSteepFace() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL) }
+        val g = Astra().apply { begin(0x1af142); world.unlock(Doors.ALL) }
         val c = g.world.cells.first { it.contour == Contour.SCARP && it.basin == 0 }
         val b = g.body
         b.gear = Gear.SLIDE
@@ -132,7 +132,7 @@ class TerrainTest {
     }
 
     @Test fun crestAndSeamViewsFitBothRenderers() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL) }
+        val g = Astra().apply { begin(0x1af142); world.unlock(Doors.ALL) }
         val r = RenderContext(512)
         val idle = InputState()
         var count = 0
@@ -161,7 +161,7 @@ class TerrainTest {
     }
 
     @Test fun exposedShaftWallsReachTheSeamInBothRenderers() {
-        val g = Astralia().apply { begin(0x1af142); world.unlock(Doors.ALL) }
+        val g = Astra().apply { begin(0x1af142); world.unlock(Doors.ALL) }
         val c = g.world.cells.first { c ->
             c.zone >= 0 && !c.enemy && (0 until c.count).any {
                 c.blocks[it].shape == WorldArt.WALL && c.blocks[it].height == 240

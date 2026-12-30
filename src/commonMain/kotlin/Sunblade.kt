@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 
@@ -24,7 +24,7 @@ internal fun RenderContext.glaive(x: Int, y: Int, t: Int, tint: Int) {
     fillRect(x-2,y-2,5,5,PALE)
 }
 
-internal fun Astralia.drawSunblade(r: RenderContext, c: Chunk, x: Int, y: Int, active: Boolean) {
+internal fun Astra.drawSunblade(r: RenderContext, c: Chunk, x: Int, y: Int, active: Boolean) {
     val warning = if (active) fight.warning else 0
     val tint = if (warning in 1..12) PINK else GOLD
     val color = Atlas.colors[c.zone]

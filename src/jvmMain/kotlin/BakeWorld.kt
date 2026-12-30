@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.n64.N64Glb
 import com.kengine.n64.N64World

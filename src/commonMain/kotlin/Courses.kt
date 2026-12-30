@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -110,7 +110,7 @@ internal fun RenderContext.spikes(start: Int, base: Int, width: Int, height: Int
     }
 }
 
-internal fun Astralia.drawCourse(r: RenderContext, c: Chunk) {
+internal fun Astra.drawCourse(r: RenderContext, c: Chunk) {
     val left = c.x-cameraX+160
     val base = cameraY+104-c.y
     if (c.climb) {
@@ -207,7 +207,7 @@ internal fun Astralia.drawCourse(r: RenderContext, c: Chunk) {
     }
 }
 
-internal fun Astralia.drawHeartPiece(r: RenderContext, c: Chunk) {
+internal fun Astra.drawHeartPiece(r: RenderContext, c: Chunk) {
     val x = c.pickupX+160-cameraX
     val y = 120+cameraY-c.y-37+wave[(tick/4) and 31]/80
     r.drawTriangle(x-9,y,x+9,y,x,y+10,INK)

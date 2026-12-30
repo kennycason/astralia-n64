@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
@@ -30,7 +30,7 @@ internal fun RenderContext.crystal(x: Int, y: Int, zone: Int, lit: Boolean, size
 
 // The blocked hall is outside the camera's connected component. Put
 // the sleeping face on the approach, including on a floor or ceiling.
-internal fun Astralia.sleepingDoor(r: RenderContext, c: Chunk, side: Int) {
+internal fun Astra.sleepingDoor(r: RenderContext, c: Chunk, side: Int) {
     val wall = side == Way.W || side == Way.E
     val x = c.x+160-cameraX+when (side) { Way.W -> 17; Way.E -> 303; else -> 160 }
     val y = cameraY+120-c.y-when (side) { Way.S -> 37; Way.N -> 146; else -> 75 }
@@ -55,7 +55,7 @@ internal fun Astralia.sleepingDoor(r: RenderContext, c: Chunk, side: Int) {
 }
 
 // Keep the sockets visible after opening, clear of the travel lane.
-internal fun Astralia.hellGate(r: RenderContext, side: Int, x: Int, y: Int, closed: Boolean) {
+internal fun Astra.hellGate(r: RenderContext, side: Int, x: Int, y: Int, closed: Boolean) {
     val wall = side == Way.W || side == Way.E
     val inward = if (side == Way.W) 1 else -1
     // On the lowest landing the ceiling seam sits 9 pixels above the
@@ -112,7 +112,7 @@ internal const val GATE_OPENING = 168
 internal const val GATE_DURATION = GATE_HOLD + GATE_OPENING
 
 // A front view keeps the five sockets in frame for floor and ceiling gates too.
-internal fun Astralia.openingGate(r: RenderContext) {
+internal fun Astra.openingGate(r: RenderContext) {
     // Let the player see the sealed doors before the first crystal flies.
     val t = maxOf(0,gateTicks-GATE_HOLD)
     val split = (t-112).coerceIn(0,48)

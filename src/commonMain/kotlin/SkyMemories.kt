@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderAssetId
 import com.kengine.render.RenderContext
@@ -19,7 +19,7 @@ internal object Instruments {
 }
 
 // The light above the instrument goes out after its first viewing.
-internal fun Astralia.instrument(r: RenderContext, c: Chunk) {
+internal fun Astra.instrument(r: RenderContext, c: Chunk) {
     val x = c.centerX-cameraX+160
     val floor = cameraY+104-c.y
     if (x !in -96..416 || floor !in 0..408) return
@@ -149,7 +149,7 @@ private fun RenderContext.planet(x: Int, y: Int, hue: Int) {
     }
 }
 
-internal fun Astralia.skyView(r: RenderContext) {
+internal fun Astra.skyView(r: RenderContext) {
     val index = here.zone
     val memory = sky[index]
     val t = skyTime

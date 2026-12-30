@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.PortableReplay
 import com.kengine.input.InputButton
@@ -7,7 +7,7 @@ import com.kengine.render.RenderContext
 import kotlin.math.abs
 
 /** A controller-driven opener. Then skip only travel to stress each later arena. */
-class AstraliaReplay : PortableReplay<Astralia>(Astralia(true)) {
+class AstraReplay : PortableReplay<Astra>(Astra(true)) {
     companion object {
         private const val FETCH = 1980
         private const val DETOUR = 300
@@ -390,7 +390,7 @@ class AstraliaReplay : PortableReplay<Astralia>(Astralia(true)) {
 }
 
 // The same controller route works without the booster or an extra jump.
-internal fun Astralia.followLanternRoute(pad: InputState, t: Int) {
+internal fun Astra.followLanternRoute(pad: InputState, t: Int) {
     val fork = world.cells[world.junction]
     val level = here.row-fork.row
     val goal = when (level) {

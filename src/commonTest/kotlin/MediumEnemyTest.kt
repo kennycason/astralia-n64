@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -8,7 +8,7 @@ import kotlin.test.*
 class MediumEnemyTest {
     private val idle = InputState()
 
-    private fun Astralia.room(kind: MediumEnemy): Chunk {
+    private fun Astra.room(kind: MediumEnemy): Chunk {
         for (seed in 1..16) {
             begin(seed)
             world.unlock(Doors.ALL)
@@ -42,7 +42,7 @@ class MediumEnemyTest {
     }
 
     @Test fun eachOpeningAttackCanBeAvoidedWithoutEquipment() {
-        val g = Astralia()
+        val g = Astra()
         val pad = InputState()
         for (kind in MediumEnemy.entries) for (dodge in listOf(false,true)) {
             val c = g.room(kind)
@@ -72,7 +72,7 @@ class MediumEnemyTest {
     }
 
     @Test fun kilnCrabMarksTheHighShotAfterTheLowOne() {
-        val g = Astralia()
+        val g = Astra()
         val jump = InputState().apply { set(InputButton.A) }
         val crouch = InputState().apply { set(InputButton.DOWN) }
         for (duck in listOf(false,true)) {
@@ -88,7 +88,7 @@ class MediumEnemyTest {
     }
 
     @Test fun shotsFromOutsideUseTheVisibleBodyAndWoundsSurviveLeaving() {
-        val g = Astralia()
+        val g = Astra()
         val shot = Bolt()
         for (kind in MediumEnemy.entries) {
             val c = g.room(kind)
@@ -121,7 +121,7 @@ class MediumEnemyTest {
     }
 
     @Test fun bothRenderersFitTheBudgetThroughEachAttackAndRecovery() {
-        val g = Astralia()
+        val g = Astra()
         val r = RenderContext(512)
         val aim = InputState().apply { set(InputButton.R) }
         val move = InputState().apply { set(InputButton.RIGHT) }

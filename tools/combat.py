@@ -1,4 +1,4 @@
-"""Short, deterministic combat accents for Astralia's mono N64 mixer."""
+"""Short, deterministic combat accents for Astra 64's mono N64 mixer."""
 from math import exp, pi, sin, tanh, tau
 from pathlib import Path
 import random

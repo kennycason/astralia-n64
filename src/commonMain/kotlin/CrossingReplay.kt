@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.PortableReplay
 import com.kengine.input.InputButton
@@ -7,7 +7,7 @@ import com.kengine.render.RenderContext
 
 /** Seed 000002. Skip travel to the two northwest approaches, then use
  * controller input through the scenery, score and camera transitions. */
-class CrossingReplay : PortableReplay<Astralia>(Astralia(true)) {
+class CrossingReplay : PortableReplay<Astra>(Astra(true)) {
     companion object {
         private const val CINDER = 14 * Atlas.COLS + 13
         private const val SPORE = 19 * Atlas.COLS + 14

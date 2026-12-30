@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import kotlin.math.abs
@@ -41,7 +41,7 @@ internal class Counterfire {
         slot.reset(c)
     }
 
-    fun update(g: Astralia) {
+    fun update(g: Astra) {
         for (a in alerts) {
             val c = a.source ?: continue
             val x = g.enemyX(c)
@@ -73,7 +73,7 @@ internal class Counterfire {
         }
     }
 
-    fun draw(g: Astralia, r: RenderContext) {
+    fun draw(g: Astra, r: RenderContext) {
         for (a in alerts) {
             val c = a.source ?: continue
             if (a.age in 1..34) {

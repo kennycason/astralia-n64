@@ -1,13 +1,13 @@
-# Astralia · v3
+# Astra 64
 
-Experiment with OpenAI's Astra building a game in Kotlin Native (Kengine)
+Built with Astra 6.3 and Kengine in Kotlin/Native.
 
 The pilgrim sees a blue sea. Astra hears it. They follow the same tide
 through a vast machine, each wondering what lies beyond the world their
 senses make. Why does anything exist? How could it? And of all the skies
 there might have been, why this one?
 
-Astralia is a side-scrolling Nintendo 64 metroidvania. Six biomes share one
+Astra 64 is a side-scrolling Nintendo 64 metroidvania. Six biomes share one
 continuous surface. Tunnels link broad chambers and narrow climbs. In each
 biome a pair of gatehouses leads into a building with a hidden vault. Drift
 through petals, rain, sparks, spores and snow, then follow the lights inside.
@@ -426,7 +426,7 @@ same layout with fresh encounters. Powering off clears progress.
 <details>
 <summary>Full map for seed 1AF142 (spoilers)</summary>
 
-<img src="docs/astralia-1AF142.png" width="100%" alt="Seed 1AF142 has 637 screens and 13 breakable walls across the surface, six courts and their vaults."/>
+<img src="docs/astra-64-1AF142.png" width="100%" alt="Seed 1AF142 has 637 screens and 13 breakable walls across the surface, six courts and their vaults."/>
 
 </details>
 
@@ -604,30 +604,30 @@ Use JDK 17, Kotlin 2.5.0 and Kengine with `n64Main` and `realTimeClock` support
 at `../kengine`, or set its path in `kengine.local`.
 See [Kengine's N64 instructions](../kengine/docs/NINTENDO_64.md)
 for the console compiler and Docker setup. Use an **8 MB** configuration for
-Astralia. The Apple Silicon preview needs Xcode and Homebrew SDL3,
+Astra 64. The Apple Silicon preview needs Xcode and Homebrew SDL3,
 SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
 
 ```sh
 ./gradlew jvmTest macosArm64Test
 ./gradlew runDebugExecutableMacosArm64
 ./build-n64.sh
-./build-n64.sh -Pastralia.replay=true
-./build-n64.sh -Pastralia.crossings=true
-./gradlew dreamAtlas -Pastralia.seed=1AF142
+./build-n64.sh -Pastra.replay=true
+./build-n64.sh -Pastra.crossings=true
+./gradlew dreamAtlas -Pastra.seed=1AF142
 ```
 
-- `build/n64/astralia.z64` is the playable game. Add
-  `-Pastralia.stats=true` to show performance counters. The game and replay
-  use Kotlin/Native optimization by default. Pass `-Pastralia.optimize=false`
+- `build/n64/astra-64.z64` is the playable game. Add
+  `-Pastra.stats=true` to show performance counters. The game and replay
+  use Kotlin/Native optimization by default. Pass `-Pastra.optimize=false`
   to compare an unoptimized build.
-- `build/n64/astralia-crossings.z64` checks the two northwest exits from
+- `build/n64/astra-64-crossings.z64` checks the two northwest exits from
   Lotus Dusk on seed `000002`. It starts after The Lantern with Plume,
   Speed Booster, Slide and Jet Wings. It slides into Cinder Wood and back,
   skips to the higher approach, then crosses into Spore Hollow and back.
   Each 860-tick lap takes about 14.3 seconds at 60 Hz. The district name
   appears below the health bar. Restart the ROM to exercise first-time
   mesh recording again. Later laps reuse the display lists.
-- `build/n64/astralia-replay.z64` loops a 24,412-tick diagnostic. It collects
+- `build/n64/astra-64-replay.z64` loops a 24,412-tick diagnostic. It collects
   the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
   collects Slide outside, finds the map inside, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate and slides under it. After editing the seed,
@@ -645,10 +645,10 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   crosses the raised bridge and skips to the Still Point. After the Witness
   fight it walks home, taps Up and plays through the results and sunrise
   before starting the next lap.
-- `dreamAtlas` exports `docs/astralia-<seed>.png` with every gate open and
+- `dreamAtlas` exports `docs/astra-64-<seed>.png` with every gate open and
   `docs/caves-<seed>.png` with ten examples from the same collision data.
-- `./build-n64.sh -Pastralia.garden=true` builds Garden with its own mesh
-  bank. Add `-Pastralia.replay=true` for `astralia-garden-replay.z64`.
+- `./build-n64.sh -Pastra.garden=true` builds Garden with its own mesh
+  bank. Add `-Pastra.replay=true` for `astra-64-garden-replay.z64`.
   Pass `--garden` to the compiled Mac executable for the Garden preview.
 
 ### Reading the diagnostics
@@ -678,7 +678,7 @@ from a separate session stream. Each generation attempt resets the atlas's
 `XorShift32` from the displayed code and the attempt number. This keeps
 `000000` playable and makes retries independent of earlier runs. Preserve
 the order of `choose` calls when a change should keep existing layouts.
-Even `choose(1)` advances the stream. [AstraliaTest.kt](src/commonTest/kotlin/AstraliaTest.kt)
+Even `choose(1)` advances the stream. [AstraTest.kt](src/commonTest/kotlin/AstraTest.kt)
 checks layouts from before the migration, including `0D49F6`, which takes
 five retries.
 
@@ -799,7 +799,7 @@ groves share one mesh. Open shafts use hanging windows and clear landings.
 [SceneryTest.kt](src/commonTest/kotlin/SceneryTest.kt) projects the mesh
 commands back into screen coordinates and checks roots and skyline seams.
 
-<img src="docs/caves-1AF142.png" width="100%" alt="Ten passages from Astralia’s collision data, including a long ridge, a saddle and a banked turn."/>
+<img src="docs/caves-1AF142.png" width="100%" alt="Ten passages from Astra 64’s collision data, including a long ridge, a saddle and a banked turn."/>
 
 [RoomShapes.kt](src/commonMain/kotlin/RoomShapes.kt) lays out the ledges
 and rock formations inside each screen. The generator reserves space for
@@ -813,7 +813,7 @@ rising acid, lava and fragile ledges. [CourseTest.kt](src/commonTest/kotlin/Cour
 checks crossings in both directions, wall jumps, stored bursts, double jumps,
 landing rewards and both renderers. The optional Signal Shaft uses wall kicks. Every south exit needs a
 landing and each breakable wall needs space to build speed. Add input tests
-to [AstraliaTest.kt](src/commonTest/kotlin/AstraliaTest.kt) or
+to [AstraTest.kt](src/commonTest/kotlin/AstraTest.kt) or
 [SignalTest.kt](src/commonTest/kotlin/SignalTest.kt). The JVM
 [atlas tests](src/jvmTest/kotlin/AtlasTest.kt) check reciprocal links,
 the starting district and both routes from each fork, all five possible
@@ -826,7 +826,7 @@ and check that the new passages stay open. On seed `1AF142`
 there are 160 distinct interior layouts in the non-boss screens, comparing
 platform and obstacle bounds without the floor, ceiling, walls or scenery.
 
-[Astralia.kt](src/commonMain/kotlin/Astralia.kt) and Garden's
+[Astra.kt](src/commonMain/kotlin/Astra.kt) and Garden's
 [MainGame.kt](src/commonMain/kotlin/MainGame.kt) sample Kengine's
 `InputEdges` at the start of each tick. Keep this ahead of early returns
 so holding Start through a pause or R through a landing never creates a
@@ -901,11 +901,11 @@ checks that pausing keeps the beat and that walking along a district edge
 leaves the score and the sky together. The change takes 24 ticks and 48
 pixels of travel into the room, or 72 ticks if you stop near the edge.
 
-On N64, Astralia uses Kengine’s CPU mixer. Channel zero sustains a chord
+On N64, Astra 64 uses Kengine’s CPU mixer. Channel zero sustains a chord
 while seven channels share percussion, melody and effects. Kengine's
 `MusicLoop` fades the outgoing chord by 35 volume units per tick and
 holds it at zero for six ticks so a buffer refill can pick up the fade.
-Astralia scales authored levels by 5/3. The mixer smooths voice changes
+Astra 64 scales authored levels by 5/3. The mixer smooths voice changes
 and limits combined peaks. Run `python3 tools/score.py` to regenerate
 the 667,216-byte PCM bank. Keep the number of instruments in sync with
 `n64.gradle.kts`.
@@ -924,7 +924,7 @@ signal chords independently of the title music and Garden. Run
 `python3 tools/forge.py` to regenerate the Garden pilgrim GLB, sound cues and
 16-second, 120 BPM title loop. Run `python3 tools/drift.py` to regenerate
 only the title loop. Pulse sweeps from 180 to 66 Hz with a quiet attack. [BakeWorld.kt](src/jvmMain/kotlin/BakeWorld.kt) builds the mesh
-header and a ten-frame projectile sheet. Astralia uses 57 of the 64 resident
+header and a ten-frame projectile sheet. Astra 64 uses 57 of the 64 resident
 mesh slots. [Cavern.kt](src/commonMain/kotlin/Cavern.kt) uses the district sky
 as the world mesh and offsets instances relative to it. Young hydras share
 the crown model with Iris. A single scale mesh makes up her necks and body.

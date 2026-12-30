@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.assets.EmptyPortableAssetCatalog
 import com.kengine.assets.PortableAssetCatalog
@@ -11,7 +11,7 @@ private const val TILE = 24
 private const val SHEET = "gear"
 private val gearId = RenderAssetId.sprite(SHEET)
 
-internal object AstraliaArt : PortableAssetCatalog by EmptyPortableAssetCatalog {
+internal object AstraArt : PortableAssetCatalog by EmptyPortableAssetCatalog {
     override val spriteSheets = listOf(
         PortableSpriteSheetAsset(SHEET,"assets/gear.png",TILE,TILE,6),
         PortableSpriteSheetAsset("instruments","assets/instruments.png",56,56,3),

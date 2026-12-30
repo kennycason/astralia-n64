@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -57,7 +57,7 @@ class SignalTest {
     }
 
     @Test fun quickTapsSurviveTheStickDeadZoneButTurningBackCancelsAFlick() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val shaft = g.world.cells[g.world.junction+Atlas.COLS]
         val pad = InputState()
         fun input(x: Int, a: Boolean) {
@@ -98,7 +98,7 @@ class SignalTest {
     }
 
     @Test fun theSignalHatchStaysSolidUntilTheLanternFalls() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val c = g.world.cells[g.world.junction]
         val shaft = g.world.cells[c.id+Atlas.COLS]
         assertEquals(0,c.exits and Way.N)
@@ -122,7 +122,7 @@ class SignalTest {
     }
 
     @Test fun climbToAstraWithPlumeAndNoJumpGear() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0x1af142)
         val c = g.world.cells[g.world.junction]
         g.owned = Relic.PLUME
@@ -178,7 +178,7 @@ class SignalTest {
     }
 
     @Test fun echoBuildsDamageOnSuccessiveWallsAndResetsOnReuse() {
-        val g = Astralia().apply { begin(1) }
+        val g = Astra().apply { begin(1) }
         val shaft = g.world.cells[g.world.junction+Atlas.COLS]
         shaft.sunblade = true
         val bolt = Bolt()
@@ -201,7 +201,7 @@ class SignalTest {
         }
     }
 
-    private fun openFiringLane() = Astralia().apply {
+    private fun openFiringLane() = Astra().apply {
         begin(1)
         for (i in 0..3) {
             val room = world.cells[here.id+i]
@@ -245,7 +245,7 @@ class SignalTest {
     }
 
     @Test fun echoExpiresEvenBetweenWallsAndCannotBypassBreaker() {
-        val g = Astralia()
+        val g = Astra()
         g.begin(0)
         val c = g.world.cells[g.world.junction]
         val bolt = Bolt()
@@ -314,7 +314,7 @@ class SignalTest {
     }
 
     @Test fun titleAndPauseFitTheConsoleBuffer() {
-        val g = Astralia()
+        val g = Astra()
         val r = RenderContext(512)
         r.beginFrame(320,240,true)
         g.draw(r)
@@ -323,7 +323,7 @@ class SignalTest {
             .joinToString("") { r.commandText(it) }
         val district = Atlas.names[Atlas.startZone(g.seed)]
         val code = g.seed.toString(16).uppercase().padStart(6,'0')
-        assertEquals("ASTRALIA"+district+seedModifier(g.seed)+seedSubject(g.seed)+"BEGINSEED"+code+"MODECHILLHARDSHOW TIMEROFFONCHECKPOINTS ENABLED",text)
+        assertEquals("ASTRA 64"+district+seedModifier(g.seed)+seedSubject(g.seed)+"BEGINSEED"+code+"MODECHILLHARDSHOW TIMEROFFONCHECKPOINTS ENABLED",text)
         assertEquals(0,r.droppedCommandCount)
         g.begin(0x1af142)
         g.pausePage = PausePage.SETTINGS

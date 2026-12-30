@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton.*
 import com.kengine.input.InputState
@@ -9,7 +9,7 @@ class OpeningTest {
     private val render = RenderContext(512)
     private val idle = InputState()
 
-    private fun Astralia.labels(): List<String> {
+    private fun Astra.labels(): List<String> {
         render.beginFrame(320,240,true)
         draw(render)
         assertEquals(0,render.droppedCommandCount)
@@ -17,8 +17,8 @@ class OpeningTest {
     }
 
     @Test fun previewMatchesTheRunAndReusingTheAtlasResetsBothPaths() {
-        val g = Astralia()
-        val other = Astralia()
+        val g = Astra()
+        val other = Astra()
         for (seed in listOf(2,3,4,5,1,0x1af142,2)) {
             g.title = true
             g.seed = seed
@@ -54,7 +54,7 @@ class OpeningTest {
     }
 
     @Test fun observatoryAndMovementHintsFollowTheActualItems() {
-        val g = Astralia()
+        val g = Astra()
         for (seed in 1..3) {
             g.begin(seed)
             val station = g.world.cells.single { it.zone == 0 && it.chart }
@@ -74,7 +74,7 @@ class OpeningTest {
     // Play both choices from a fresh spawn, without moving the runner or
     // granting gear. Seed 2 is a shaft. Seed 3 has an upper return gallery.
     @Test fun eitherBranchCanProvideTheFirstPickup() {
-        val g = Astralia()
+        val g = Astra()
         val pad = InputState()
         for (seed in 2..3) for (booster in listOf(false,true)) {
             g.begin(seed)

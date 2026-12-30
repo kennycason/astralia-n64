@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.render.RenderContext
 import kotlin.math.abs
@@ -111,7 +111,7 @@ internal class Hydra {
 
 private val crownLight = intArrayOf(PINK, MINT, GOLD)
 
-internal fun Astralia.drawHydra(r: RenderContext) {
+internal fun Astra.drawHydra(r: RenderContext) {
     val h = fight.hydra
     val l = 160-cameraX
     val f = 120+cameraY

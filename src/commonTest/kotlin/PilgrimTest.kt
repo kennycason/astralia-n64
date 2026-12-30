@@ -1,4 +1,4 @@
-package game.astralia
+package game.astra
 
 import com.kengine.input.InputButton
 import com.kengine.input.InputState
@@ -8,7 +8,7 @@ import kotlin.test.*
 
 class PilgrimTest {
     @Test fun bothHostsAndTheSunriseShowTheSameIdleSamurai() {
-        val game = Astralia().apply { begin(1) }
+        val game = Astra().apply { begin(1) }
         val frame = RenderContext(512)
         val hero = RenderContext(80)
         val t = 24
@@ -39,7 +39,7 @@ class PilgrimTest {
     }
 
     @Test fun motionMirrorsAroundTheFeetWithinTheDrawBudget() {
-        val game = Astralia().apply { begin(1) }
+        val game = Astra().apply { begin(1) }
         val b = game.body
         val right = RenderContext(80)
         val left = RenderContext(80)
@@ -85,7 +85,7 @@ class PilgrimTest {
     }
 
     @Test fun aShotKicksTheGauntletWithoutMovingTheLaunchPoint() {
-        val game = Astralia().apply { begin(1) }
+        val game = Astra().apply { begin(1) }
         val pad = InputState().apply { set(InputButton.B) }
         val y = game.palm
         for (kick in 3 downTo 0) {
