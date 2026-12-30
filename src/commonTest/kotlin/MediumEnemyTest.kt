@@ -23,6 +23,24 @@ class MediumEnemyTest {
         error("No open lane for $kind")
     }
 
+    @Test fun minibossLifeIncludesTheDistrictAndDuelBonusesBeforeScaling() {
+        val a = Atlas().apply { generate(1) }
+        val fight = Patterns()
+        val mantis = a.cells.first { it.medium == MediumEnemy.PETAL_MANTIS && !it.trial }
+        val jelly = a.cells.first { it.medium == MediumEnemy.BELL_JELLY && it.trial }
+        val belfry = a.cells.single { it.belfry }
+        val patrol = a.cells.first { it.sunblade && !it.trial && it.zone == 2 }
+        assertEquals(9,fight.enemyLife(mantis,0))       // 6
+        assertEquals(23,fight.enemyLife(jelly,0))       // 9 + 1 pressure + 5 guard
+        assertEquals(17,fight.enemyLife(belfry,0))      // 5 + 1 pressure + 5 guard
+        assertEquals(6,fight.enemyLife(patrol,0))
+        fight.hard = true
+        assertEquals(11,fight.enemyLife(mantis,31))
+        assertEquals(44,fight.enemyLife(jelly,31))      // 9 + 9 pressure + 10 guard + 1 hard
+        assertEquals(38,fight.enemyLife(belfry,31))
+        assertEquals(15,fight.enemyLife(patrol,31))
+    }
+
     @Test fun eachOpeningAttackCanBeAvoidedWithoutEquipment() {
         val g = Astralia()
         val pad = InputState()
@@ -83,7 +101,7 @@ class MediumEnemyTest {
             g.update(idle)
             assertEquals(x,g.fight.x)
             assertEquals(y,g.fight.y)
-            assertTrue(g.fight.maximum in 6..19)
+            assertEquals(g.fight.enemyLife(c,0),g.fight.maximum)
             assertEquals(g.fight.maximum-1,g.fight.health)
             g.strike(2)
             val remaining = g.fight.health

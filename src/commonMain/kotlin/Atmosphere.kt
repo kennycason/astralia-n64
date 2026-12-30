@@ -90,11 +90,11 @@ internal fun Astralia.landmark(r: RenderContext, c: Chunk) {
 // A pair of parallax layers synthesized from integer time and camera position.
 // No particle objects, random draws or render-time string building on the N64.
 internal fun Astralia.weather(r: RenderContext) {
-    val z = here.zone
-    val rain = here.kind == Place.GROTTO || z == 1 && !here.interior
-    val sheltered = here.kind == Place.WORKS || here.kind == Place.CHIMNEY ||
-        here.kind == Place.PASSAGE || here.vault
-    if (z == 1 && here.vault) {
+    val z = backdrop.zone
+    val rain = backdrop.kind == Place.GROTTO || z == 1 && !backdrop.interior
+    val sheltered = backdrop.kind == Place.WORKS || backdrop.kind == Place.CHIMNEY ||
+        backdrop.kind == Place.PASSAGE || backdrop.vault
+    if (z == 1 && backdrop.vault) {
         // Reflections below the walkable causeway. The ripples follow the
         // bottom deck, so climbing out of the channel leaves them behind.
         val water = cameraY+120 - Atlas.VAULT*240-12

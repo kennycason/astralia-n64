@@ -109,20 +109,40 @@ internal fun Astralia.drawFeature(r: RenderContext, c: Chunk) {
     }
 }
 
-// A stationary vent in a few later, flat passages. Its timing and location
-// come from existing room data, without consuming a new generator roll.
-internal fun Chunk.canPlaceVent(): Boolean {
-    if (crossing || zone !in 2..5 || interior || links != (Way.W or Way.E) ||
-        feature || underpass || ramp || basin != 0 || trail != Trail.NONE || seals != 0 ||
-        shortcutWalls != 0 || lair >= 0 || medium != null || sunblade || item != 0 ||
-        door >= 0 || shrine || cache || chart || shard || lift >= 0) return false
-    // Leave room for a full jump above the vent, including in a low gallery.
-    for (i in 0 until count) {
-        val b = blocks[i]
-        if (!b.oneWay && b.top > y+16 && b.bottom < y+144 &&
-            b.left < ventX+36 && b.right > ventX-36) return false
+private const val REACH = 52
+private const val HALF_HEIGHT = 15
+private val Chunk.nozzleY get() = y+if (variant and 1 == 0) 84 else 144
+private val Chunk.fromWest get() = ventSide.toInt() == Way.W
+
+// Use the rolled terrain without consuming another generator draw. Keep a
+// full jump over floor vents and the whole central climb beside wall traps.
+internal fun Chunk.chooseVent(): Int {
+    if (crossing || feature || underpass || ramp || basin != 0 || trail != Trail.NONE ||
+        seals != 0 || shortcutWalls != 0 || lair >= 0 || medium != null || sunblade ||
+        item != 0 || door >= 0 || shrine || cache || chart || shard || lift >= 0) return 0
+    if (zone >= 2 && links == (Way.W or Way.E)) {
+        for (i in 0 until count) {
+            val b = blocks[i]
+            if (!b.oneWay && b.top > y+16 && b.bottom < y+144 &&
+                b.left < ventX+36 && b.right > ventX-36) return 0
+        }
+        return Way.S
     }
-    return true
+    if (links and Way.N == 0 || course || room == 0 || wingGate != 0 || enemy || wisps != 0 ||
+        kind == Place.SWITCHBACK || kind == Place.CHIMNEY || switchX != 0) return 0
+    for (i in 0..1) {
+        val side = if ((id+variant+i) and 1 == 0) Way.W else Way.E
+        if (links and side != 0) continue
+        val left = x+if (side == Way.W) 16 else 304-REACH
+        var clear = true
+        for (j in 0 until count) {
+            val b = blocks[j]
+            if (b.left < left+REACH && b.right > left &&
+                b.bottom < nozzleY+HALF_HEIGHT && b.top > nozzleY-HALF_HEIGHT-Runner.HEIGHT) clear = false
+        }
+        if (clear) return side
+    }
+    return 0
 }
 
 private val Chunk.ventX get() = centerX+if (variant and 1 == 0) 35 else -35
@@ -139,11 +159,47 @@ private fun Runner.inVent(x0: Int, ground: Int, age: Int): Boolean {
     return h > 0 && abs(x-x0) < 21 && y < ground+h && y+height > ground
 }
 
-internal fun Chunk.erupting(tick: Int) = floorVent && ventAge(tick) == RISE
-internal fun Chunk.ventHits(b: Runner, tick: Int) = floorVent && b.inVent(ventX,y+16,ventAge(tick))
+private fun extension(age: Int) = minOf(REACH,eruption(age))
+
+internal fun Chunk.erupting(tick: Int) = ventSide.toInt() != 0 && ventAge(tick) == RISE
+internal fun Chunk.ventHits(b: Runner, tick: Int): Boolean {
+    if (floorVent) return b.inVent(ventX,y+16,ventAge(tick))
+    if (!wallVent || b.y >= nozzleY+HALF_HEIGHT || b.y+b.height <= nozzleY-HALF_HEIGHT) return false
+    val reach = extension(ventAge(tick))
+    val distance = if (fromWest) b.x-x-16 else x+304-b.x
+    return reach > 0 && distance-Runner.RADIUS < reach
+}
 internal fun Patterns.trapHits(c: Chunk, b: Runner) = b.inVent(trapX,c.y+16,trapAge)
 
+private fun Astralia.drawWallVent(r: RenderContext, c: Chunk) {
+    val dir = if (c.fromWest) 1 else -1
+    val x = c.centerX+160-cameraX-dir*144
+    val y = cameraY+120-c.nozzleY
+    if (x !in -REACH..320+REACH || y !in -20..260) return
+    val age = c.ventAge(tick)
+    val hot = c.zone == 2 || c.zone == 3
+    r.fillRect(x-5,y-18,10,36,INK)
+    r.fillRect(x-2,y-16,4,32,if (age < RISE) GOLD else PINK)
+    if (age < RISE) {
+        val flash = if (age > RISE-12) PINK else GOLD
+        for (i in 1..4) r.fillRect(x+dir*i*10-1,y-1,3,2,flash)
+        val tip = x+dir*REACH
+        r.drawTriangle(tip,y,tip-7*dir,y-6,tip-7*dir,y+6,flash)
+        return
+    }
+    val reach = extension(age)
+    if (reach == 0) return
+    for (i in -1..1) {
+        val v = y+i*10
+        val tip = x+dir*reach
+        val drift = if (hot) wave[(age*2+i*6) and 31]/64 else 0
+        r.drawTriangle(x,v-6,x,v+6,tip,v+drift,PINK)
+        r.drawTriangle(x,v-5,x,v+1,tip,v+drift,if (hot) GOLD else PALE)
+    }
+}
+
 internal fun Astralia.drawTraps(r: RenderContext, c: Chunk) {
+    if (c.wallVent) return drawWallVent(r,c)
     val floor = cameraY+104-c.y
     val left = 160-cameraX+c.x
     if (c.trial) {

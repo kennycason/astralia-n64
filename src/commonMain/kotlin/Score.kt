@@ -24,6 +24,14 @@ private class Song(ticks: Int, val harmony: String, val down: String, val answer
 private val ascent = Song(13,"06245103","0-2--*-2","--2-1-2-",
     "L--3-6-8","b--9--H-","-6-4-2--","3----M--",
     "L--3-6-8","a-86--4-","-3--1--3","5---H---")
+// The sea turns upside down in groups of three. At the summit the
+// figure stretches out over suspended chords, then falls quiet at home.
+private val inverse = Song(12,"43501320","0-2*12","-201-2",
+    "H-8-6-","4-3L--","M--53-","1---3-","H-b-9-","8-65--","3-1-3-","L-----")
+private val lastLight = Song(16,"23140510","*--2--2-","---2-*--",
+    "L---3-5-","8--9--H-","a--9--8-","6-----5-","3--5-8--","b---H---","8-6---3-","5-------")
+private val home = Song(22,"2103","--------","--------",
+    "3---5---","8-----6-","3---1---","5-------")
 private val witness = Song(9,"06423150","02201-2*","0-120201",
     "L-36-8-b","H-9-8M6-","5-86-43-","L-1-3-5-",
     "L-36-8-b","H-a98-6-","4-3-1M3-","5---3-10")
@@ -153,6 +161,12 @@ internal class Score {
     // room for a mixer poll even when four updates share a frame.
     private val music = MusicLoop(fadeStep = mixLevel(21), silentTicks = 6)
 
+    // The gate climbs an open chord. The Witness gives it back in reverse.
+    fun crystalNote(audio: AudioContext, index: Int) {
+        val pitch = when (index) { 0 -> 0; 1 -> 3; 2 -> 5; 3 -> 6; 4 -> 8; else -> 11 }
+        audio.cue(keys[pitch],120)
+    }
+
     fun play(g: Astralia, audio: AudioContext) {
         if (g.title || g.complete || g.releaseTicks >= 0) {
             val gain = if (g.title || g.endingTick >= Finale.DAWN) 106 else 34
@@ -160,18 +174,21 @@ internal class Score {
             sequencer.reset()
             return
         }
-        val zone = if (g.inBattle) g.target.zone else g.here.zone
+        val zone = if (g.inBattle) g.target.zone else g.backdrop.zone
         // Glass chimes share the Rime Choir bank.
         val z = if (zone == Empyrean.ZONE) 5 else zone
         val duel = if (zone == Empyrean.ZONE) witness else battles[z]
-        if (g.arrivalTicks > 0) {
+        if (g.arrivalTicks > 0 && !g.paused) {
             // Give the gate and the voice space before the first beat.
-            music.sustain(audio,pads[duel.harmony[0]-'0'],mixLevel(if (g.paused) 14 else 28))
+            music.sustain(audio,pads[duel.harmony[0]-'0'],mixLevel(28))
             sequencer.reset()
             return
         }
         val song = when {
             g.inBattle -> duel
+            g.here.cosmic && g.homeward -> home
+            g.here.cosmic && g.backdrop.row == Atlas.SURFACE+2 -> lastLight
+            g.here.cosmic && g.backdrop.row == Atlas.SURFACE+1 -> inverse
             g.here.cosmic -> ascent
             g.here.vault -> vaults[z]
             g.here.interior -> courts[z]
@@ -184,12 +201,29 @@ internal class Score {
         val chord = pads[song.harmony[bar]-'0']
         val time = sequencer.tickInBar
         val edge = minOf(time,(song.pattern.ticksPerBar-time-4).coerceAtLeast(0))
-        val volume = if (g.deathTicks > 0) 18 else if (g.paused) 32 else if (g.here.vault) 64 else 89
+        val volume = when {
+            g.deathTicks > 0 -> 18
+            g.gateTicks > 0 -> 39
+            g.paused || g.here.vault || song === home -> 64
+            else -> 89
+        }
         val gain = volume * minOf(12,edge/3*3) / 12
         music.sustain(audio,chord,mixLevel(gain))
-        if (sequencer.onStep && !g.paused && g.deathTicks == 0) {
-            val note = song.bars[bar][column]
-            val quiet = g.here.interior && !g.inBattle
+        if (sequencer.onStep && g.deathTicks == 0 && g.gateTicks == 0) {
+            // Give each district an answering phrase in its own timbre.
+            // Substitute a register for an existing note to keep two voices.
+            val written = song.bars[bar][column]
+            val note = if (song === songs[z] && bar%8 >= 2 && written in '0'..'9') {
+                when (z) {
+                    0 -> if (column == 0) 'L' else written
+                    1 -> if (column%3 == 2) 'H' else written
+                    2 -> if (column == 3 || column == 5) 'M' else written
+                    3 -> if (column%4 == 0) 'L' else written
+                    4 -> if (column%5 == 1) 'M' else written
+                    else -> if (column == 0 || column == 6) 'H' else written
+                }
+            } else written
+            val quiet = g.here.interior && !g.inBattle || song === home
             val lead = when (note) {
                 'L' -> low[z]
                 'M' -> accents[z]
@@ -206,11 +240,20 @@ internal class Score {
             // of each bar, leaving the same number of voices for combat.
             val drum = if (g.inBattle && g.fight.secondPhase && column >= beat-2) {
                 if (column == beat-2) '0' else '1'
+            } else if (song === songs[z] && bar%8 >= 4) {
+                when (z) {
+                    0 -> "0-2-1-2*"
+                    1 -> "*-20-2"
+                    2 -> "0*20-10"
+                    3 -> "00-2*01-"
+                    4 -> "0--2*0-21-"
+                    else -> "*---2--2"
+                }[column]
             } else rhythm[column]
             if (drum == '*') {
                 if (lead == 0) audio.cue(accents[z],if (quiet) 39 else 66)
             } else if (!quiet && drum != '-') {
-                val strength = if (drum == '2') 60 else if (g.inBattle) 105 else 95
+                val strength = if (drum == '2') 60 else if (g.paused) 72 else if (g.inBattle) 105 else 95
                 audio.cue(drums[drum-'0'],strength)
             }
         }

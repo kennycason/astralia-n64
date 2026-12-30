@@ -24,7 +24,7 @@ internal fun Astralia.timerOption(r: RenderContext, x: Int, y: Int, selected: Bo
 }
 
 internal fun Astralia.runRecord(r: RenderContext) {
-    val t = endingTick-Finale.RECORD
+    val t = endingTick
     r.clear(INK)
     r.verticalGradient(NIGHT,INDIGO)
     for (i in 0..39) {

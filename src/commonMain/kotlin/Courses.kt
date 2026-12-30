@@ -10,6 +10,13 @@ private const val BANK = 56
 private const val BREAK = 32
 private const val RESTORE = 108
 
+// Keep these separate from the landscape table. Growing a 16-element
+// enum to 18 would reserve another 128 KiB allocator page on N64.
+private fun banks(h: Int) = Contour(BANK/2,0, BANK-8,h, BANK-1,h, BANK,0,
+    319-BANK,0, 320-BANK,h, 328-BANK,h, 320-BANK/2,0)
+internal val tidalBanks = banks(44)
+internal val lavaBanks = banks(20)
+
 internal fun Chunk.courseTerrain() {
     crumble = 0
     when (kind) {
@@ -26,10 +33,11 @@ internal fun Chunk.courseTerrain() {
         }
         Place.CRUMBLE -> step(80+variant%3*16,64+variant/3*8)
         Place.CROSSING -> {
-            val left = 56+variant%3*8
-            val right = 72+variant/3*8
-            block(WorldArt.SHELF,32,if (variant%2 == 0) left else right,96,16)
-            block(WorldArt.SHELF,192,if (variant%2 == 0) right else left,96,16)
+            val low = (if (zone == 1) 64 else 56)+variant%3*8
+            val high = 72+variant/3*8
+            val inset = if (course) variant/4*8 else 0
+            block(WorldArt.SHELF,32+inset,if (variant%2 == 0) low else high,96,16)
+            block(WorldArt.SHELF,192-inset,if (variant%2 == 0) high else low,96,16)
         }
     }
 }
@@ -54,7 +62,7 @@ internal fun Chunk.updateCrumble(body: Runner) {
 private fun Chunk.depth(tick: Int): Int {
     val phase = crankPhase(tick)
     return when (zone) {
-        1 -> 8+minOf(phase,256-phase)*3/8
+        1 -> 8+minOf(phase,256-phase)/4
         2,3 -> 11+wave[(tick/4+variant) and 31]/64
         else -> 14
     }
@@ -99,18 +107,42 @@ internal fun Astralia.drawCourse(r: RenderContext, c: Chunk) {
     val start = left+BANK
     val end = left+320-BANK
     val top = base-c.depth(tick)
-    val water = c.zone == 1
-    val lava = c.zone == 2 || c.zone == 3
-    val light = if (water) MINT else if (lava) GOLD else PINK
+    val acid = c.zone == 1
+    val liquid = acid || c.zone == 2 || c.zone == 3
+    val light = if (acid) 0xff36faff.toInt() else GOLD
     r.fillRect(start,base-2,end-start,7,INK)
-    if (water || lava) {
-        r.fillRect(start,top,end-start,base-top+3,if (water) 0xffa46443.toInt() else 0xff3225c8.toInt())
+    if (liquid) {
+        r.fillRect(start,top,end-start,base-top+3,if (acid) 0xff158aff.toInt() else 0xff3225c8.toInt())
+        if (acid) {
+            // A rolling lemon-yellow layer and bubbles under the surface
+            // keep the rising acid distinct from the red furnace pools.
+            val mid = (base+top)/2
+            r.fillRect(start,top,end-start,mid-top,0xff0ac6ff.toInt())
+            for (i in 0..3) {
+                val u = start+52*i
+                val w = (tick/3+i*9) and 31
+                r.drawTriangle(u,mid-1,u+52,mid-1,u+26,mid+(base-mid)*(256+wave[w])/640,0xff0ac6ff.toInt())
+                val v = base-((tick/2+i*11) and 31)
+                if (v in top+5..base-3) {
+                    val x = u+20+wave[w]/48
+                    r.fillRect(x,v,5,4,light)
+                    r.fillRect(x+1,v+1,3,2,0xff158aff.toInt())
+                }
+            }
+        }
         r.fillRect(start,top,end-start,3,light)
+        // Face the inside edges of the banks all the way down to the bed.
+        val h = c.contour.rise(BANK-1)
+        r.fillRect(start-3,base-h,3,h+4,Atlas.colors[c.zone])
+        r.fillRect(end,base-h,3,h+4,Atlas.colors[c.zone])
+    } else {
+        r.fillRect(start-2,base-3,4,7,GOLD)
+        r.fillRect(end-2,base-3,4,7,GOLD)
     }
     for (i in 0 until (320-2*BANK)/16) {
         val x = start+16*i
         if (x !in -16..319) continue
-        if (water || lava) {
+        if (liquid) {
             val w = (tick/3+i*9) and 31
             r.drawTriangle(x,top+1,x+8,top-2-wave[w]/100,x+16,top+1,light)
             val dy = (tick/2+i*11) and 31
@@ -120,8 +152,6 @@ internal fun Astralia.drawCourse(r: RenderContext, c: Chunk) {
             r.drawTriangle(x,base,x+8,top,x+6,base,PALE)
         }
     }
-    r.fillRect(start-2,base-3,4,7,GOLD)
-    r.fillRect(end-2,base-3,4,7,GOLD)
     if (c.kind != Place.CRUMBLE) return
     val broken = c.crumble >= BREAK
     val deck = c.blocks[if (broken) c.count else c.count-1]

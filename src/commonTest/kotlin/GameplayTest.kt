@@ -83,7 +83,7 @@ class GameplayTest {
         val g = Astralia().apply { begin(0xabc) }
         repeat(63) { g.update(idle) }
         g.complete = true
-        repeat(Finale.RECORD+40) { g.update(idle) }
+        repeat(40) { g.update(idle) }
         val r = g.frame()
         val row = (0 until r.commandCount).filter {
             r.commandField(it,0) == RenderCommandType.DRAW_TEXT && r.commandField(it,2) == 119
@@ -377,6 +377,38 @@ class GameplayTest {
             }
         }
         assertEquals(setOf(2,3,4,5),districts)
+    }
+
+    @Test fun wallJetsAndSpikesWarnFirstAndLeaveTheMiddleAndFloorClear() {
+        val a = Atlas()
+        val b = Runner(a)
+        val sides = mutableSetOf<Int>()
+        val zones = mutableSetOf<Int>()
+        for (seed in 1..24) {
+            a.generate(seed)
+            for (c in a.cells) if (c.wallVent) {
+                val side = c.ventSide.toInt()
+                sides.add(side)
+                zones.add(c.zone)
+                val start = (0 until 128).single { c.erupting(it) }
+                val face = if (side == Way.W) c.x+16 else c.x+304
+                val dir = if (side == Way.W) 1 else -1
+                val y = c.y+if (c.variant and 1 == 0) 84 else 144
+                b.reset(face+dir*Runner.RADIUS,y-12)
+                assertFalse(c.ventHits(b,start-1))
+                assertTrue(c.ventHits(b,start))
+                assertFalse(c.ventHits(b,start+24))
+                b.reset(face+dir*48,y-12)
+                assertFalse(c.ventHits(b,start))
+                assertTrue(c.ventHits(b,start+8))
+                b.reset(face+dir*60,y-12)
+                assertFalse(c.ventHits(b,start+8))
+                b.reset(face+dir*Runner.RADIUS,c.y+16)
+                assertFalse(c.ventHits(b,start+8))
+            }
+        }
+        assertEquals(setOf(Way.W,Way.E),sides)
+        assertEquals(setOf(1,2,3,4,5),zones)
     }
 
     @Test fun monsterHitsAndBossTellsPlayOnceAndTheHitFollowsTheCrown() {

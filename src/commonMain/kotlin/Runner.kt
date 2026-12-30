@@ -89,6 +89,13 @@ internal class Runner(private val atlas: Atlas? = null) {
 
     init { reset() }
 
+    // The two sides of the sky bridge share a floor and local coordinates.
+    // Carry fractional position, momentum, jumps and banked charge across it.
+    fun translate(dx: Int, dy: Int) {
+        px += dx * ONE
+        py += dy * ONE
+    }
+
     fun reset(start: Int = Garden.START, floor: Int = 0) {
         speedTicks = 0
         bank = 0

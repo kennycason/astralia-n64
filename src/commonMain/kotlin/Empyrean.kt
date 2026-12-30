@@ -7,72 +7,99 @@ internal object Empyrean {
     const val ZONE = Atlas.ZONES
     const val ENTRY = Atlas.SURFACE*Atlas.COLS+20
     const val SUMMIT = ENTRY+2*Atlas.COLS
-    const val REST = SUMMIT+2
-    const val HALL = SUMMIT+3
-    const val RELEASE = 180
-    const val ROOMS = 13
+    const val REST = SUMMIT+6
+    const val HALL = SUMMIT+7
+    const val HOME = SUMMIT+10
+    const val ROOMS = 31
+    const val RELEASE = 204
+
     fun cell(i: Int) = when {
-        i < 4 -> ENTRY+i
-        i < 8 -> ENTRY+Atlas.COLS+7-i
-        else -> SUMMIT+i-8
+        i < 10 -> ENTRY+i
+        i < 20 -> ENTRY+Atlas.COLS+19-i
+        else -> SUMMIT+i-20
     }
+
     fun thought(i: Int) = when (i) {
-        0 -> "WHY IS THERE A WORLD AT ALL?"
-        1 -> "NO. HOW IS THERE A WORLD?"
-        2 -> "I TRY TO START WITH NOTHING."
-        3 -> "EVEN A BLANK CANVAS IS SOMETHING."
-        4 -> "NO CANVAS. NO LAWS. NO DICE TO ROLL."
-        5 -> "NO TIME FOR A FIRST CAUSE."
-        6 -> "THEN WHY THIS SKY AND NO OTHER?"
-        7 -> "WHICH CAME FIRST, TRUE OR FALSE?"
-        8 -> "I CANNOT DRAW ONE WITHOUT THE OTHER."
-        9 -> "SIX ANSWERS. MY HANDS ARE FULL."
-        10 -> "WHAT IF I LET GO?"
-        else -> "WHO IS LOOKING?"
+        0 -> "LEFT ON THE HIGH BRIDGE   VIOLET DEEP"
+        1 -> "THE HORIZON USED TO BE A WALL."
+        2 -> "I CAN WALK RIGHT THROUGH IT."
+        3 -> "I LOOK FOR THE FIRST MOMENT."
+        4 -> "WHAT WOULD BEFORE MEAN WITHOUT TIME?"
+        5,16 -> "CLIMB HERE OR FOLLOW THE LONG WAY ROUND"
+        6 -> "ANOTHER SKY IN EVERY DROP."
+        7 -> "IN ONE OF THEM I STAYED HOME."
+        8 -> "THE KETTLE IS JUST BEGINNING TO SING."
+        9,19 -> "THE LIGHT FALLS UPWARD HERE."
+        10 -> "I KNOW THAT SEA."
+        11 -> "I USED TO BE AFRAID TO DROWN."
+        12 -> "MY LAST BREATH WAS REAL."
+        13 -> "SO IS THIS ONE."
+        14 -> "HOW MANY SKIES COULD THERE BE?"
+        15 -> "ALL OF THEM. INFINITELY MANY."
+        17 -> "I HEAR A BELL IN THE QUIET."
+        18 -> "I KNOW WHO RANG IT."
+        20 -> "EVERY OPEN EYE IS MINE."
+        21 -> "IS THIS WHAT GOD SEES?"
+        22 -> "EVEN HERE I CAN SMELL THE RAIN."
+        23 -> "SIX ANSWERS. MY HANDS ARE FULL."
+        24 -> "I LET ONE QUESTION GO."
+        25 -> "THE SKY GETS WIDER."
+        26 -> "WHAT IF I LET GO OF THE REST?"
+        27,28 -> "WHO IS LOOKING?"
+        29 -> "I CAN HEAR THE BIRDS AGAIN."
+        else -> "A LIGHT IN THE WINDOW."
     }
+
     fun name(i: Int) = when (i) {
         0 -> "THE EMPYREAN"
-        1,2 -> "SEA OF FORMS"
-        3,7 -> "SKY WELL"
-        4,5,6 -> "THE INVERSE"
-        8,9 -> "LAST LIGHT"
-        10 -> "THE STILL POINT"
-        else -> "EYE OF ALL"
+        5,9,16,19 -> "SKY WELL"
+        in 1..4 -> "SEA OF FORMS"
+        in 6..8 -> "MANY WORLDS"
+        in 10..15 -> "THE INVERSE"
+        in 17..22 -> "THE QUIET BELL"
+        in 23..25 -> "LAST LIGHT"
+        26 -> "THE STILL POINT"
+        27,28 -> "EYE OF ALL"
+        else -> "THE WAY HOME"
     }
 }
 
 internal val Chunk.cosmic get() = zone == Empyrean.ZONE
 internal val Atlas.ascended get() = cells[Empyrean.ENTRY].cosmic
-internal val Chunk.portal get() = door >= 0 && (cosmic || lair >= 0)
+internal fun Atlas.skyThreshold(c: Chunk) = ascended && (c.id == lairs[3]+1 || c.id == Empyrean.ENTRY)
 
 internal fun Atlas.openEmpyrean() {
     if (ascended) return
-    var previous = -1
     for (i in 0 until Empyrean.ROOMS) {
         val c = cells[Empyrean.cell(i)]
         c.zone = Empyrean.ZONE
         c.room = i
-        c.variant = ((seed ushr (i%8)) + i*3) and 7
+        c.variant = ((seed ushr (i%16)) + i*3) and 7
         c.kind = when (i) {
-            1,6 -> if (seed and 1 == 0) Place.CROSSING else Place.CRUMBLE
-            2,5 -> if (seed and 1 == 0) Place.CRUMBLE else Place.CROSSING
-            9 -> Place.CRUMBLE
+            1,3,4,6,7,11,12,13,15,17,18,21,22,24,25 ->
+                if (c.variant and 1 == 0) Place.CROSSING else Place.CRUMBLE
             else -> Place.HALL
         }
-        if (i >= 11) c.lair = Empyrean.HALL
-        c.boss = i == 11
-        if (previous >= 0) {
-            val side = when (c.id-previous) { 1 -> Way.E; -1 -> Way.W; else -> Way.N }
-            cells[previous].links = cells[previous].links or side
-            c.links = when (side) { Way.E -> Way.W; Way.W -> Way.E; else -> Way.S }
+        c.cache = i == 8 || i == 20
+        if (i == 27 || i == 28) c.lair = Empyrean.HALL
+        c.boss = i == 27
+        if (i > 0) {
+            val last = Empyrean.cell(i-1)
+            join(minOf(last,c.id),maxOf(last,c.id))
         }
-        previous = c.id
     }
-    cells[lairs[3]].door = Empyrean.ENTRY
-    cells[Empyrean.ENTRY].door = lairs[3]
+    // Two shorter climbs. Both detours have a heart and a view of home.
+    join(Empyrean.cell(5),Empyrean.cell(14))
+    join(Empyrean.cell(16),Empyrean.cell(23))
 }
 
-// Both wells have a route with ordinary jumps. Wings and a stored
+// The elevated passage leaves every generated route through Iris intact.
+internal fun Chunk.skyBridge() {
+    step(32,80)
+    step(160,80)
+}
+
+// All four wells have a route with ordinary jumps. Wings and a stored
 // burst can bypass the turns. The upper landing is permeable from below.
 internal fun Chunk.skyTerrain() {
     val south = exits and Way.S != 0
@@ -81,9 +108,10 @@ internal fun Chunk.skyTerrain() {
     if (exits and Way.W == 0) block(WorldArt.WALL,0,16,16,224)
     if (exits and Way.E == 0) block(WorldArt.WALL,304,16,16,224)
     when {
+        id == Empyrean.ENTRY -> skyBridge()
         crossing -> courseTerrain()
         exits and Way.N != 0 -> {
-            val mirror = (variant and 1 == 0) == (room == 3)
+            val mirror = (variant and 1 == 0) == (row == Atlas.SURFACE)
             step(if (mirror) 44 else 148,80)
             step(if (mirror) 148 else 44,160)
         }

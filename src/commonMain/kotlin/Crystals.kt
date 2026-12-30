@@ -106,3 +106,67 @@ internal fun Astralia.hellGate(r: RenderContext, side: Int, x: Int, y: Int, clos
         if (lit && (tick/8)%5 == i) r.drawStar(px+4,py-5,4,PALE)
     }
 }
+
+internal const val GATE_DURATION = 168
+
+// A front view keeps the five sockets in frame for floor and ceiling gates too.
+internal fun Astralia.openingGate(r: RenderContext) {
+    val t = gateTicks
+    val split = (t-112).coerceIn(0,48)
+    val gap = split*split/24
+    r.clear(INK)
+    r.verticalGradient(0xff250c1f.toInt(),0xff635dfa.toInt())
+    for (i in 0..31) {
+        val u = 80+i*97%160
+        val v = 207-(i*31+t*(1+i%3))%160
+        r.fillRect(u,v,2,3,if (i%2 == 0) GOLD else PINK)
+    }
+    // The road continues beyond the doors, towards the three crowns.
+    for (i in -1..1) {
+        val x = 160+i*33
+        val y = 86+i*i*21
+        r.drawTriangle(x-19,196,x,y,x+19,196,INK)
+        r.drawStar(x,y+14,6,PINK)
+    }
+    r.drawTriangle(160,163,255,211,65,211,INK)
+    for (s in -1..1 step 2) {
+        val edge = 160+s*gap
+        val left = if (s < 0) edge-160 else edge
+        r.fillRect(left,0,160,211,INK)
+        for (i in 0..3) {
+            val x = edge+s*(21+i*36)
+            r.fillRect(x-16,0,32,211,PANEL)
+            for (j in 0..3) {
+                val y = j*58+(i%2)*29
+                r.drawTriangle(x-16,y,x+16,y,x,y+48,dim[3])
+                r.drawTriangle(x-13,y,x+13,y,x,y+38,INK)
+            }
+        }
+        r.fillRect(edge-2,0,4,211,if (t >= 100) GOLD else VIOLET)
+        r.drawTriangle(edge,80,edge+s*67,149,edge,196,INK)
+        r.drawTriangle(edge,93,edge+s*48,147,edge,186,dim[3])
+        r.drawTriangle(edge,108,edge+s*32,147,edge,171,INK)
+        r.fillRect(if (s < 0) 0 else 259,0,61,211,INK)
+        r.fillRect(160+s*101,0,2,211,VIOLET)
+    }
+    r.fillRect(0,210,320,30,INK)
+    r.fillRect(0,210,320,2,GOLD)
+    for (i in 0..4) {
+        val z = crystalZone(i)
+        val age = t-20*(i+1)
+        val x = 160+(i-2)*39
+        val y = 50+(i-2)*(i-2)*10
+        val rise = (-age).coerceIn(0,19)
+        val lift = split*split/12
+        r.crystal(x,y-lift,z,false,15)
+        if (age > -20) {
+            val u = x+(160-x)*rise/20
+            val v = y-lift+(198-y)*rise*rise/400
+            r.crystal(u,v,z,true,11)
+            if (age in 0..12) r.drawStar(x,y,21-age,PALE)
+            if (age >= 0 && t < 112) r.drawLine(x,y+14,160,142,Atlas.colors[z])
+        }
+    }
+    if (t in 100..142) r.drawStar(160,142,44-kotlin.math.abs(116-t),PALE)
+    r.center(if (t < 112) "HELL GATE" else "VIOLET DEEP",219,if (t < 112) GOLD else MINT)
+}

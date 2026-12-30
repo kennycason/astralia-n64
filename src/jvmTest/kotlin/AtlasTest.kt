@@ -310,8 +310,14 @@ class AtlasTest {
                     check(c.shielded && c.exits == c.links && c.shortcutWalls == 0)
                     check(if (c.belfry) c.links == Way.W || c.links == Way.E else c.links == Way.S)
                 }
-                if (c.floorVent) {
-                    check(c.zone >= 2 && c.links == (Way.W or Way.E) && c.seals == 0)
+                if (c.ventSide.toInt() != 0) {
+                    check(c.seals == 0 && c.shortcutWalls == 0)
+                    if (c.floorVent) check(c.zone >= 2 && c.links == (Way.W or Way.E))
+                    else {
+                        check(c.wallVent && c.zone >= 1 && c.links and Way.N != 0)
+                        check(c.links and c.ventSide.toInt() == 0 && !c.enemy && c.wisps == 0)
+                        check(!c.course && c.wingGate == 0 && c.kind != Place.CHIMNEY && c.kind != Place.SWITCHBACK)
+                    }
                     check(c.id != atlas.start && c.lair < 0 && !c.interior && !c.ramp && !c.feature)
                     check(c.item == 0 && c.door < 0 && !c.shrine && !c.cache && c.medium == null)
                     check(atlas.boosterRoute.way(c.id) == 0 && atlas.skillRoute.way(c.id) == 0)
@@ -475,7 +481,7 @@ class AtlasTest {
                 c.item == Gear.SLIDE || c.item == Gear.JETS)) check(seen[c.id])
             val size = atlas.cells.count { it.zone >= 0 }
             val extra = atlas.cells.count { it.course }
-            check(extra in Atlas.ZONES*3..Atlas.ZONES*5 && size-extra <= 690)
+            check(extra in Atlas.ZONES*3..Atlas.ZONES*8 && size-extra <= 690)
             check(atlas.cells.count { it.heartPiece } == 2*Atlas.ZONES)
             small = minOf(small, size)
             large = maxOf(large, size)
@@ -559,6 +565,6 @@ class AtlasTest {
         }
         assertTrue(origins.count { it } >= 50)
         assertTrue(openings.size >= 4)
-        assertTrue(small >= 300 && large <= 690+Atlas.ZONES*5 && large > small)
+        assertTrue(small >= 300 && large <= 690+Atlas.ZONES*8 && large > small)
     }
 }

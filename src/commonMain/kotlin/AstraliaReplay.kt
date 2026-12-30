@@ -20,8 +20,9 @@ class AstraliaReplay : PortableReplay<Astralia>(Astralia(true)) {
         private const val INTRO = FETCH+2220-150
         private const val BATTLE = 1750
         private const val EYE = 660
-        private const val ASCENT = 3000
-        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + INTRO + 5*BATTLE + EYE + ASCENT + Finale.REST + 90
+        private const val HALLS = INTRO+5*BATTLE+GATE_DURATION+EYE
+        private const val ASCENT = 3400
+        const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + HALLS + ASCENT + Finale.REST + 90
     }
     private val order = intArrayOf(1,4,2,5,3)
     private val pad = InputState()
@@ -326,13 +327,17 @@ class AstraliaReplay : PortableReplay<Astralia>(Astralia(true)) {
                 t == 2028 && game.owned != Relic.PLUME ||
                 t == 2100 && (game.pausePage != PausePage.INVENTORY || game.inventory.current != Item.PLUME) ||
                 t == 2140 && game.inventory.current != Item.BOOSTER) fail()
-        } else if (segment < INTRO+5*BATTLE+EYE) {
+        } else if (segment < HALLS) {
             val index = minOf(order.lastIndex,(segment-INTRO)/BATTLE)
             val z = order[index]
-            val elapsed = segment-INTRO-index*BATTLE
+            val elapsed = segment-INTRO-index*BATTLE-if (z == 3) GATE_DURATION else 0
+            if (elapsed == -GATE_DURATION) {
+                val gate = game.world.cells[game.world.deepGate]
+                place(gate,gate.centerX,gate.y+16)
+            }
             val lair = game.world.cells[game.world.lairs[z]]
             if (elapsed == 0) {
-                if (!game.world.accessible(z,game.keys)) fail()
+                if (!game.world.accessible(z,game.keys) || z == 3 && game.gateTicks != -1) fail()
                 game.awaken(z)
                 // Walk in past the western skull and let the shutter close.
                 val approach = game.world.cells[lair.id-1]
@@ -347,19 +352,29 @@ class AstraliaReplay : PortableReplay<Astralia>(Astralia(true)) {
             }
             game.update(pad)
             if (elapsed == (if (z == 3) BATTLE+EYE else BATTLE)-1 && lair.boss) fail()
-        } else if (segment < INTRO+5*BATTLE+EYE+ASCENT) {
+        } else if (segment < HALLS+ASCENT) {
             if (!game.world.ascended) fail()
             // Allow a full collapse after a late kill, then pick up
             // the actual heart shrines before the last encounter.
-            val n = segment-INTRO-5*BATTLE-EYE-Finale.IRIS
+            val n = segment-HALLS-Finale.IRIS
             if (n in 0 until Atlas.ZONES*12 && n%12 == 0) {
                 val shrine = game.world.cells.first { it.shrine && it.zone == n/12 }
                 place(shrine,shrine.pickupX,shrine.y+16)
             } else if (n >= Atlas.ZONES*12) {
-                if (!game.here.cosmic) {
+                val walk = n-Atlas.ZONES*12
+                if (walk == 0) {
+                    val bridge = game.world.cells[game.world.lairs[3]+1]
+                    place(bridge,bridge.centerX-64,bridge.y+96)
+                }
+                if (walk < 70) pad.set(InputButton.RIGHT)
+                else if (walk == 70) {
+                    if (!game.here.cosmic) fail()
                     val rest = game.world.cells[Empyrean.REST]
                     place(rest,rest.x+272,rest.y+16)
-                } else if (game.releaseTicks < 0) fire()
+                } else if (!game.homeward) fire()
+                else if (game.releaseTicks < 0 && !game.complete) {
+                    if (game.nearHome) pad.set(InputButton.UP) else pad.set(InputButton.RIGHT)
+                }
             }
             game.update(pad)
         } else {

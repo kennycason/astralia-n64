@@ -359,9 +359,9 @@ class AstraliaTest {
 
     @Test fun sharedCodesKeepTheirOriginalLayoutsAcrossRerolls() {
         val world = Atlas()
-        // Captured before moving the generator into Kengine. Update these
-        // only when intentionally changing which world a player code means.
-        fun check(code: String, start: Int, booster: Int, layout: Int) {
+        // Record the full layout plus the original map outside the optional
+        // spires. Extending a spire must preserve the rest of a shared seed.
+        fun check(code: String, start: Int, booster: Int, layout: Int, main: Int) {
             val seed = Atlas.seedCode.parse(code)
             world.generate(seed)
             assertEquals(seed,world.seed)
@@ -369,8 +369,12 @@ class AstraliaTest {
             assertEquals(Atlas.startZone(seed),world.cells[start].zone,code)
             assertEquals(Gear.BOOSTER,world.cells[booster].item,code)
             var hash = 1
-            fun add(value: Int) { hash = hash*31+value }
+            var outside = 1
             for (c in world.cells) if (c.zone >= 0) {
+                fun add(value: Int) {
+                    hash = hash*31+value
+                    if (!c.course) outside = outside*31+value
+                }
                 add(c.id)
                 add(c.zone)
                 add(c.room)
@@ -384,14 +388,15 @@ class AstraliaTest {
                 add(if (c.enemy) 1 else 0)
                 add(c.lair)
             }
+            assertEquals(main,outside,code)
             assertEquals(layout,hash,code)
         }
-        check("000000",61,107,1363047976)
-        check("000002",434,344,-197250714)
-        check("1AF142",6,52,1841952527)
-        check("FFFFFF",247,294,-377327622)
-        check("0D49F6",426,337,1687230036) // Five rejected layouts before success.
-        check("000000",61,107,1363047976)
+        check("000000",61,107,-215590905,-1925364062)
+        check("000002",434,344,2113073661,-918616800)
+        check("1AF142",6,52,1777836569,-1170165124)
+        check("FFFFFF",247,294,-2022929958,467957799)
+        check("0D49F6",426,337,-889331964,-2007350349) // Five rejected layouts before success.
+        check("000000",61,107,-215590905,-1925364062)
     }
 
     @Test fun bootRandomnessOnlySelectsTheSuggestedWorld() {
@@ -528,7 +533,7 @@ class AstraliaTest {
                 assertFalse(c.boss)
                 if (z != 3) {
                     assertTrue(Doors.open(Doors.inner[z],g.keys))
-                    assertEquals(g.keys == Doors.ALL,g.pickupLabel == "5 CRYSTALS   VIOLET DEEP OPEN")
+                    assertEquals(g.keys == Doors.ALL,g.pickupLabel == "5 CRYSTALS   SEEK THE HELL GATE")
                 }
                 assertTrue(g.fight.petals.none { it.life > 0 })
             }
@@ -567,6 +572,8 @@ class AstraliaTest {
         assertTrue(game.body.hasSlide && game.body.airJumps == 1)
         repeat(3) {
             val visits = mutableListOf<Int>()
+            val skies = mutableListOf<Int>()
+            var delayed = 0
             var slides = 0
             repeat(CrossingReplay.LENGTH) { tick ->
                 host.step(pad)
@@ -575,11 +582,23 @@ class AstraliaTest {
                 if (game.body.slide > 0) slides++
                 val r = host.render
                 val world = (0 until r.commandCount).first { r.commandField(it,0) == RenderCommandType.DRAW_WORLD_3D }
-                assertEquals(WorldArt.SKY+zone,r.commandField(world,6))
+                val sky = r.commandField(world,6)-WorldArt.SKY
+                assertEquals(game.backdrop.zone,sky)
+                if (skies.lastOrNull() != sky) skies.add(sky)
+                if (sky != zone) delayed++
+                if (tick == 52 || tick == 502) assertEquals(0,sky)
+                if (tick == 75 || tick == 525) assertEquals(zone,sky)
                 assertEquals(0,host.audio.droppedCommandCount)
                 assertFalse(replay.failed,"tick $tick, cell ${game.here.id}")
             }
             assertEquals(listOf(0,2,0,4,0),visits)
+            assertTrue(delayed >= 2*23)
+            // The last turn ends close to the seam. Wait out the dwell.
+            repeat(72) {
+                game.update(pad)
+                if (skies.last() != game.backdrop.zone) skies.add(game.backdrop.zone)
+            }
+            assertEquals(visits,skies)
             assertTrue(slides > 0)
         }
     }

@@ -40,6 +40,14 @@ class Astralia(
     internal val guardianBurst = GuardianBurst()
     internal var here = world.cells[0]
         private set
+    internal var backdrop = here
+        private set
+    private var settling = 0
+    // 0 is waiting for the player, positive ticks animate the sockets, -1 is open.
+    internal var gateTicks = 0
+        private set
+    internal val homeward get() = world.ascended && !world.cells[Empyrean.HALL].boss
+    internal val nearHome get() = here.id == Empyrean.HOME && homeward && atCenter
     // The camera cell and the encounter have different lifetimes.
     internal var target = here
         private set
@@ -289,7 +297,7 @@ class Astralia(
     }
 
     internal fun restoreGates() {
-        world.unlock(keys)
+        world.unlock(keys,deepOpen = gateTicks < 0)
         world.closeSleeping(skySeen)
     }
 
@@ -332,6 +340,7 @@ class Astralia(
         body.gear = 0
         charts = 0
         memories = 0
+        gateTicks = 0
         irisFall = 0
         releaseTicks = -1
         skySeen = 0
@@ -386,6 +395,9 @@ class Astralia(
 
     private fun enter(c: Chunk, reset: Boolean = false) {
         if (here.trial && here.gates != 0 && here !== c) world.trialDoor(here,false)
+        if (c.cosmic && c !== here) {
+            if (c.id == Empyrean.ENTRY && !here.cosmic) tell("THE EMPYREAN") else timer = 0
+        }
         if (c.id == Empyrean.REST && !c.seen) {
             checkpoint = c.id
             health = capacity
@@ -393,6 +405,13 @@ class Astralia(
             tell("THE STILL POINT   HEALTH RESTORED")
         }
         if (c.crossing) arrivedFromRight = body.x > c.centerX
+        // A real walk crosses at a shared edge. A respawn, door or direct
+        // relocation already has its own cut and should start in the new scene.
+        if (reset || here.interior != c.interior || here.cosmic != c.cosmic ||
+            abs(here.col-c.col)+abs(here.row-c.row) != 1) {
+            backdrop = c
+            settling = 0
+        } else if (here.zone != c.zone || c.cosmic && here.row != c.row) settling = 0
         here = c
         c.seen = true
         val lair = if (c.lair >= 0) world.cells[c.lair] else c
@@ -405,6 +424,48 @@ class Astralia(
         arrivalTicks = 0
         target = next
         fight.enter(next,body,owned)
+    }
+
+    // A brief step across a district line leaves the score and sky alone.
+    // Stay for 24 ticks and move inside, or linger for a little over a second.
+    private fun settleScene() {
+        val c = here
+        if (inBattle || c.zone == backdrop.zone && (!c.cosmic || c.row == backdrop.row)) {
+            backdrop = c
+            settling = 0
+            return
+        }
+        val depth = if (c.row != backdrop.row) minOf(body.y-c.y,c.y+240-body.y)
+            else minOf(body.x-c.x,c.x+320-body.x)
+        if (++settling >= 72 || settling >= 24 && depth >= 48) {
+            backdrop = c
+            settling = 0
+        }
+    }
+
+    // The raised lane shares the same screen coordinates on both sides.
+    // Translate the camera with the runner, without a door animation or reset.
+    private fun crossSkyBridge(previousX: Int) {
+        if (!world.skyThreshold(here) || body.y-here.y !in 96..186) return
+        // Cross the far pier to change skies. Reversing inside the arch
+        // cannot switch back until the other pier is reached.
+        val mid = here.centerX + if (here.cosmic) -40 else 40
+        if (here.cosmic) {
+            if (previousX < mid || body.x >= mid) return
+        } else if (previousX >= mid || body.x < mid) return
+        val dest = world.cells[if (here.cosmic) world.lairs[3]+1 else Empyrean.ENTRY]
+        val dx = dest.x-here.x
+        val dy = dest.y-here.y
+        body.translate(dx,dy)
+        cameraX += dx
+        cameraY += dy
+        for (b in shots) b.life = 0
+        missiles.clear()
+        counterfire.clear()
+        if (dest.cosmic && !dest.seen) checkpoint = dest.id
+        pickupTicks = 0
+        if (!dest.cosmic) tell("VIOLET DEEP")
+        fx = fx or 128
     }
 
     internal fun explode(x: Int, y: Int, zone: Int) {
@@ -508,12 +569,8 @@ class Astralia(
         val firstVisit = !dest.seen
         enter(dest,true)
         pickupTicks = 0
-        if (dest.portal) {
-            checkpoint = if (dest.cosmic && world.cells[Empyrean.REST].seen) Empyrean.REST else dest.id
-        }
         val needsMap = dest.interior && !dest.vault && charts and (1 shl dest.zone) == 0 && firstVisit
         tell(when {
-            dest.cosmic -> Empyrean.thought(0)
             !needsMap -> dest.placeName()
             dest.row == Atlas.COURT -> "SEEK THE SIGNAL   ONE LEVEL UP"
             else -> "SEEK THE SIGNAL   ONE LEVEL DOWN"
@@ -622,7 +679,7 @@ class Astralia(
                 2 -> "CRYSTAL 2 OF 5"
                 3 -> "CRYSTAL 3 OF 5"
                 4 -> "CRYSTAL 4 OF 5"
-                else -> "5 CRYSTALS   VIOLET DEEP OPEN"
+                else -> "5 CRYSTALS   SEEK THE HELL GATE"
             }
             announce(found.label,hint,label,260)
             guardianBurst.start(victim.zone,fight)
@@ -729,11 +786,7 @@ class Astralia(
             }
             endingTick++
             if (endingTick == Finale.REST+8192) endingTick = Finale.REST
-            fx = when (endingTick) {
-                Finale.PAGE, 2*Finale.PAGE, 3*Finale.PAGE -> 256
-                Finale.DAWN -> 256
-                else -> 0
-            }
+            if (endingTick == Finale.DAWN) fx = 256
             return
         }
         // The run clock includes every menu tick, even when the HUD is hidden.
@@ -749,6 +802,19 @@ class Astralia(
             deathStep()
             return
         }
+        if (gateTicks > 0) {
+            when (++gateTicks) {
+                20,40,60,80,100 -> fx = 1024
+                112 -> fx = 32
+                GATE_DURATION -> {
+                    gateTicks = -1
+                    restoreGates()
+                    grace = maxOf(grace,60)
+                    fx = 128
+                }
+            }
+            return
+        }
         if (start && irisFall == 0 && releaseTicks < 0) {
             showMoves = false
             pausePage = if (here.interior || here.cosmic) PausePage.INTERIOR else PausePage.SURFACE
@@ -761,24 +827,37 @@ class Astralia(
         if (irisFall > 0) {
             if (--irisFall == 0) {
                 enter(here,true)
-                announce("SIXTH CRYSTAL","UP AT THE HALO IN THE LEFT HALF","THE EMPYREAN OPENS",210)
+                announce("SIXTH CRYSTAL","CROSS THE HIGH BRIDGE TO THE RIGHT","THE EMPYREAN OPENS",210)
                 fx = 256
             } else if (irisFall%18 == 0) fx = 64
             return
         }
         if (releaseTicks >= 0) {
             tick = (tick+1) and 8191
-            if (!input.isPressed(InputButton.B)) {
-                releaseTicks++
-                if (releaseTicks%30 == 0) fx = 256
-                if (releaseTicks == Empyrean.RELEASE) {
-                    complete = true
-                    fx = 32
+            // Follow the actual impact, even after a shot across the arena.
+            cameraX += (fight.x.coerceIn(target.x+160,target.x+480)-cameraX).coerceIn(-9,9)
+            cameraY += (target.y+110-cameraY).coerceIn(-4,4)
+            when (++releaseTicks) {
+                12,24,36,48,60 -> combatSounds.defeat()
+                72 -> fx = 32
+                102,118,134,150,166,182 -> fx = 1024
+                Empyrean.RELEASE -> {
+                    releaseTicks = -1
+                    restoreGates()
+                    enter(here,true)
+                    impactTicks = 0
+                    hitTicks = 0
+                    tell("THE WAY HOME LIES EAST")
                 }
             }
             return
         }
         if (crossing > 0) return doorStep()
+        if (nearHome && use && !jump && !input.isPressed(InputButton.B)) {
+            complete = true
+            fx = 256
+            return
+        }
         // Doors and instruments require a fresh Up, separate from aiming.
         if (use && (nearDoor || nearInstrument) && !inBattle && !jump && !input.isPressed(InputButton.B) &&
             !input.isPressed(InputButton.R) &&
@@ -850,6 +929,7 @@ class Astralia(
             (holdJump || !aim.locked && !(firing && input.leftStickY < -250))
         val shoulder = input.isPressed(InputButton.L) || input.isPressed(InputButton.R)
         val burst = body.burst
+        val previousX = body.x
         body.step(dir, run, down, jump, holdJump,
             firing || shoulder || dir == 0 && (up || down), launch = burstDirection, strafe = aim.locked,
             storeDown = downInput)
@@ -864,10 +944,18 @@ class Astralia(
         if (body.jumped) fx = fx or if (body.wingTicks == 16) 4 else 1
         if (body.bank > bank) fx = fx or 16
         if (body.burst > burst) fx = fx or 32
+        crossSkyBridge(previousX)
         // Feet can be below a bridge while the head crosses into the next cell.
         val c = world.cell(body.x,body.y)
         if (c !== here) enter(c)
         if (!inBattle && target.boss && (target.cosmic || hasSkyMemory(target.zone))) crossThreshold()
+        settleScene()
+        if (gateTicks == 0 && c.id == world.deepGate && keys == Doors.ALL && !inBattle) {
+            gateTicks = 1
+            pickupTicks = 0
+            fx = 128
+            return
+        }
         if (c.shielded) startTrial(c)
         if (world.lightSwitch(c,body)) {
             fx = fx or 256
@@ -1005,6 +1093,8 @@ class Astralia(
 
     override fun audio(audio: AudioContext) {
         score.play(this,audio)
+        if (fx and 1024 != 0)
+            score.crystalNote(audio,if (gateTicks > 0) gateTicks/20-1 else 5-(releaseTicks-102)/16)
         for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.cue(sounds[i], levels[i])
         if (fx and 512 != 0) audio.cue(growls[if (target.cosmic) 5 else target.zone],136)
         combatSounds.play(audio,fx and 512 != 0 || complete)

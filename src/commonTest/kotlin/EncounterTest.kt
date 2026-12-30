@@ -438,7 +438,8 @@ class EncounterTest {
         g.strike(Hydra.CORE_HP,Hydra.CORE)
         assertFalse(g.complete)
         assertTrue(g.world.ascended)
-        assertEquals(Empyrean.ENTRY,c.door)
+        assertEquals(-1,c.door)
+        assertTrue(g.world.skyThreshold(g.world.cells[c.id+1]))
         assertEquals(x,g.fight.x)
         val r = RenderContext(512)
         val audio = AudioContext(16)
@@ -450,6 +451,7 @@ class EncounterTest {
                 g.visitWitness()
                 g.strike(g.fight.health)
             }
+            if (it == Finale.IRIS+Empyrean.RELEASE) g.chooseHome()
             for (mesh in listOf(false,true)) {
                 r.beginFrame(320,240,mesh)
                 g.draw(r)
@@ -461,9 +463,10 @@ class EncounterTest {
             assertEquals(0,audio.droppedCommandCount)
             g.update(idle)
         }
-        assertTrue("RELEASE B" in lines)
-        assertTrue("NOTHING AND EVERYTHING" in lines)
-        assertTrue("I PUT TWO CUPS ON THE TABLE." in lines)
+        assertFalse("RELEASE B" in lines)
+        assertFalse("NOTHING AND EVERYTHING" in lines)
+        assertTrue("I HAVE SEEN ENOUGH." in lines)
+        assertTrue("LET US GO HOME. I WILL MAKE TEA FOR TWO." in lines)
         assertTrue("START   RETURN TO TITLE" in lines)
         g.update(InputState().apply { set(InputButton.START) })
         assertTrue(g.title)

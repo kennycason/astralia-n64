@@ -137,7 +137,7 @@ class AwakeningTest {
                 g.strike(g.fight.health)
                 assertEquals(i+1,g.keys.countOneBits())
                 assertTrue(Doors.open(Doors.inner[z],g.keys))
-                assertEquals(i == 4,gate.exits and side != 0)
+                assertEquals(0,gate.exits and side)
                 assertTrue(g.pickupLabel.contains("CRYSTAL"))
                 for (mesh in listOf(false,true)) {
                     r.beginFrame(320,240,mesh)
@@ -150,6 +150,25 @@ class AwakeningTest {
                 assertFalse(w.cells[w.lairs[z]].boss)
             }
             assertEquals(Doors.ALL,g.keys)
+            g.body.reset(gate.centerX,gate.y+16)
+            repeat(GATE_DURATION) {
+                g.update(idle)
+                if (it < GATE_DURATION-1) {
+                    assertEquals(0,gate.exits and side)
+                    assertEquals(it+1,g.gateTicks)
+                    r.beginFrame(320,240,true)
+                    g.draw(r)
+                    assertEquals(0,r.droppedCommandCount)
+                    assertTrue((0 until r.commandCount).any { k ->
+                        r.commandText(k) == if (it < 111) "HELL GATE" else "VIOLET DEEP"
+                    })
+                }
+            }
+            assertEquals(-1,g.gateTicks)
+            assertTrue(gate.exits and side != 0)
+            g.restoreGates()
+            g.update(idle)
+            assertEquals(-1,g.gateTicks)
             g.walkIn(3,false)
             assertFalse(g.inBattle)
             g.useInstrument(3)

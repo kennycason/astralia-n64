@@ -14,12 +14,12 @@ internal object Doors {
     val courts = arrayOf("STAR OBSERVATORY","THE CISTERN","THE FOUNDRY","EMPTY CATHEDRAL","ORCHID COURT","GLASS STATION")
     val vaults = arrayOf("MOON ARCHIVE","UNDERTOW","BLACK KILN","QUIET MACHINE","ROOT MEMORY","THE STILL SEA")
     val memories = arrayOf(
-        "ASTRA   MY SKY IS MADE OF SIGNALS",
-        "ASTRA   YOUR SEA IS BLUE. MINE IS SOUND.",
+        "ASTRA   IS THE SKY IN ME OR AM I IN IT?",
+        "ASTRA   I LET GO OF THE SHAPE OF WATER.",
         "ASTRA   WHY THIS WORLD OF ALL WORLDS?",
-        "ASTRA   THERE IS NO EDGE BETWEEN US",
+        "ASTRA   EVEN AN EMPTY CANVAS IS A THING.",
         "ASTRA   WE SHARE A ROOT BELOW OUR NAMES",
-        "ASTRA   IS THERE SOUND WITHOUT AN EAR?"
+        "ASTRA   WHERE DID THE LAST NOTE GO?"
     )
     fun requirement(lock: Int, keys: Int): String {
         val missing = lock and keys.inv()
@@ -37,7 +37,6 @@ internal object Doors {
 
 internal fun Astralia.doorHint(c: Chunk): String {
     if (!Doors.open(c.lock,keys)) return Doors.requirement(c.lock,keys)
-    if (c.portal) return if (c.cosmic) "UP   RETURN TO IRIS" else "UP   ENTER THE EMPYREAN"
     val dest = world.cells[c.door]
     return when {
         !dest.interior -> "UP   RETURN OUTSIDE"
@@ -50,7 +49,6 @@ internal val Chunk.eastTower get() = room == 0 && kind == Place.GROVE && exits a
 
 internal fun Chunk.placeName() = when {
     cosmic -> Empyrean.name(room)
-    portal -> "IRIS   SKY GATE"
     kind == Place.SUMMIT -> "HEART SPIRE"
     kind == Place.NEEDLE -> "NEEDLE SHAFT"
     kind == Place.RUNWAY -> "LAUNCH WELL"

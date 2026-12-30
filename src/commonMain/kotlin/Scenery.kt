@@ -5,7 +5,7 @@ import com.kengine.render.RenderContext
 // Only the distant horizon scrolls at a fraction of walking speed. Repeat
 // a 480px skyline so it keeps moving in the same direction across rooms.
 internal fun Astralia.panorama(r: RenderContext) {
-    val c = here
+    val c = backdrop
     val landscape = when {
         c.zone == 1 && !c.interior || c.room == 0 && c.row == world.cells[world.coast].row -> WorldArt.COAST
         c.room == 0 || c.kind == Place.CITY || c.kind == Place.TERRACE ||

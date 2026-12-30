@@ -163,13 +163,15 @@ and Rime Choir have tougher enemies even when you start there.
    Deep**. The gate can sit in a wall, a floor or a ceiling. Each socket
    lights up in the defeated guardian’s color. A closed gate names a
    guardian you still need to defeat.
-9. With five crystals the gate opens automatically. Inside Violet Deep,
+9. Bring all five crystals to the **Hell Gate**. When you reach its
+   approach, the crystals take their places and the doors part. The
+   passage stays open for the rest of the run. Inside Violet Deep,
    climb **Empty Cathedral**. Tap **Up** at the orrery to awaken **Iris,
    Night Hydra** and open the way to her hall.
 10. Break the crowns and defeat the eye to earn the **sixth crystal**.
-    Stand in the halo in the **left half of Iris’s hall** and tap **Up**.
-    The halo at the foot of the **Empyrean** brings you back the same way.
-    You can leave to hunt for gear or hearts before taking on the Witness.
+    In the **right half of Iris’s hall**, jump onto the raised bridge and
+    run right through the arch into the **Empyrean**. Walk left through
+    the same arch to return. The floor below still leads through the hall.
 
 ### Reading the atlas
 
@@ -217,9 +219,10 @@ floor. The interior map marks an unused instrument with a mint cross.
 Climb the two overlapping platforms below it, then jump through the floor.
 
 Stand by the instrument and tap **Up** to see the district guardian in
-the stars and read the pilgrim’s thoughts. The climb can move with the
-seed. The constellation stays with the guardian. The Cistern always shows
-Tidemother’s jellyfish, for example. The first viewing refills your health
+the stars. Each instrument holds a two-line reflection on perception,
+existence or what survives a life. You can find the outer five in any
+order. The seed changes the climb. Each constellation stays with its
+guardian. The Cistern always shows Tidemother’s jellyfish. The first viewing refills your health
 and opens every approach to that guardian, including shafts. The fight
 starts when you cross the threshold in the arena. You can revisit the sky
 at any time. The run timer keeps counting while you read.
@@ -295,6 +298,15 @@ warns you where a column of flame or spikes will erupt. The mark stays
 where it first appeared, so you can step aside or jump over it. Watch
 for the same warning over fixed vents in some later passages.
 
+In shafts, a dotted arrow from the wall marks the full reach of a flame
+jet or a row of spikes. The arrow flashes pink before the trap fires.
+Climb near the middle or wait for the spikes to pull back. You can run
+under both kinds of trap.
+
+Medium patrols and duel guards have about 50% more health than in v0.21.
+The bonus applies after district, victory and difficulty bonuses. Their
+attack timing and damage stay the same.
+
 | District | Enemy | How to dodge |
 |---|---|---|
 | Lotus Dusk | Petal Mantis | Watch the arrows along the floor. Jump when it opens its blades and dashes. |
@@ -308,8 +320,10 @@ for the same warning over fixed vents in some later passages.
 
 Each district has a second family of enemies. Aim for the golden eye in the
 middle. Each district has its own instrument, with separate themes for the
-surface, court, vault and guardian. The music softens on the atlas. Drift
-returns at the ending.
+surface, court, vault and guardian. The music keeps playing on every
+pause page. The sky, weather and music wait for you to cross into the
+next district, so stepping back across a boundary keeps the same song.
+Drift returns at the ending.
 
 The opening shore and Tidal Vault look out over a line of broken cliffs
 and a signal mast. Watch the distant lights move behind the pillars of
@@ -334,8 +348,8 @@ where you can sprint past blue waterfalls and back into daylight.
 | Spore Hollow | The Mycelium | Leave the marked beds. Crouch under the descending canopy | Bloom adds healing drops while you’re hurt |
 | Cinder Wood | Ash Stag | Jump the charge and low shockwaves. Duck the flying antlers | Orbit fires three shots |
 | Rime Choir | Bell Warden | Evade the slam and falling ice. Jump as the two chimes meet | Frost slows hostile bullets by 25% |
-| Violet Deep | Iris, Night Hydra | Break all three crowns. Jump the ring or move into the mint gap | Sixth crystal and halo |
-| The Empyrean | The Witness | Move out of the beam. Wait for the wings to fold before dodging the volley | The ending |
+| Violet Deep | Iris, Night Hydra | Break all three crowns. Jump the ring or move into the mint gap | Sixth crystal and sky bridge |
+| The Empyrean | The Witness | Move out of the beam. Watch the orbits tighten before dodging the volley | The walk home |
 
 Guardian victories raise the pressure on routes outside Lotus Dusk. Later enemies fire earlier, aimed shots move faster and
 the grace period after a hit falls from 90 ticks to 60 on CHILL. Gear and
@@ -363,23 +377,25 @@ new position. Jump the ring and sidestep the column. On the next pass,
 find the mint gap and duck the high beam. Each crown has 60 health on
 CHILL and the eye has 144.
 
-The Empyrean winds across three skies. Cross the spikes, turn back west
-above the first well and climb again at the far end. Hold **Down + A**
-to drop through a well on the way back. Both wells and all five crossings
-can be cleared with ordinary jumps. Your first visit to the **Still Point**
-restores your health and sets a CHILL checkpoint before the last hall.
+The Empyrean winds through 31 screens under three skies. Head east,
+west, then east again. On each of the first two levels you can take the
+first well or follow the long way around to a heart and a second well.
+Hold **Down + A** to drop back through a well. Ordinary jumps are enough
+for the full climb. The **Still Point** restores your health on your first
+visit and sets a CHILL checkpoint before the last hall.
 
-The Witness has 360 health on CHILL and 432 on HARD. Watch the wings
-fold in. The volley follows a moment later. At half health the sky goes
-dark and a second fan comes from the other side of the eye. Watch for
-the converging chimes and the opening in the eclipse.
+The Witness has 360 health on CHILL and 432 on HARD. Aim at the mask.
+When the rings draw in, prepare to dodge the volley. At half health the
+sky goes dark, a third eye opens and a second fan comes from the other
+side of the mask. Watch for the converging chimes and the opening in
+the eclipse.
 
-When the last fight falls quiet, **release B** (K on Mac). Each half
-second with your hand open returns one crystal. Holding fire again
-pauses the return. The clock stops when you let go of the last crystal.
-It includes pauses, retries and door transitions. Your clear time,
-deaths and seed appear before sunrise. Once the story begins, Start
-skips ahead to the closing scene. Press Start there to return to the title.
+After the mask breaks apart and the crystals rise, walk east to the
+house. You can still turn back. **Tap Up at the light** when you are
+ready to go home. That stops the clock, including time spent in menus,
+retries and the final walk. Your time, deaths and seed appear before
+sunrise. Start skips ahead to the closing scene. Press Start there to
+return to the title.
 
 The guardian's gold life meter turns pink at half health.
 Skulls above the doorways mark both ends of a hall. Horns mark the
@@ -399,7 +415,7 @@ Sun Ward blocked the hit. At zero hearts, the pilgrim bursts into shards and
 a blue spark rises from the spot. The return takes about two and a half seconds.
 
 **Progress lasts for this run.** In CHILL, death returns you to the last
-guardian you defeated or the start. Above Iris the halo and the Still Point
+guardian you defeated or the start. Above Iris the sky bridge and the Still Point
 serve as checkpoints. You keep equipped weapons, relics, gear, extra hearts, heart pieces, cleared
 enemies, shortcuts, maps, awakenings, crystals and memories. Reusing the seed recreates the
 same layout with fresh encounters. Powering off clears progress.
@@ -512,11 +528,14 @@ Climb the Heart Spire for the other. Each piece restores your health,
 and every third piece adds a heart to your maximum for the rest of the run.
 You can collect all 12 at full health. Inventory tracks your total.
 
-The route to each spire spans three to five screens. Time your jumps over
-spikes, rising water and lava. A cracked gold platform gives you just over
-half a second after landing before it falls. If you miss, you take a hit
-and return to the bank you entered from. Watch for the gold platform to
-reappear before trying again.
+The route to each spire spans three to eight screens. The longest routes
+link six crossings before the climb. Jump over pink spikes, bubbling
+yellow-orange acid in Tidal Vault and red lava in Cinder Wood and Violet
+Deep. The sloped stone banks stay dry even at high tide.
+
+A cracked gold platform gives you just over half a second after landing
+before it falls. If you miss, you take a hit and return to the bank you
+entered from. Watch for the gold platform to reappear before trying again.
 
 | Districts | Climb | Try this |
 |---|---|---|
@@ -597,7 +616,7 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   Each 810-tick lap takes about 13.5 seconds at 60 Hz. The district name
   appears below the health bar. Restart the ROM to exercise first-time
   mesh recording again. Later laps reuse the display lists.
-- `build/n64/astralia-replay.z64` loops a 25,134-tick diagnostic. It collects
+- `build/n64/astralia-replay.z64` loops a 24,352-tick diagnostic. It collects
   the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
   collects Slide outside, finds the map inside, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate and slides under it. After editing the seed,
@@ -610,9 +629,10 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   climbs East Tower and Bell Court, fights The Lantern and checks the earned
   Plume in Inventory. It skips travel between the later halls and walks past
   each western skull to start the fight. It uses controller inputs against
-  every guardian, closing in on each hydra head and jumping as the eye aims. It
-  collects the six heart shrines, skips to the Still Point, fights the Witness
-  and releases fire. It plays through the ending, results and sunrise
+  every guardian. It watches the Hell Gate open, closes in on each
+  hydra head and jumps as the eye aims. It collects the six heart shrines,
+  crosses the raised bridge and skips to the Still Point. After the Witness
+  fight it walks home, taps Up and plays through the results and sunrise
   before starting the next lap.
 - `dreamAtlas` exports `docs/astralia-<seed>.png` with every gate open and
   `docs/caves-<seed>.png` with ten examples from the same collision data.
@@ -665,19 +685,20 @@ door if it would strand the instrument behind its own guardian.
 shutters, sockets and gate. [AwakeningTest.kt](src/commonTest/kotlin/AwakeningTest.kt)
 checks the instrument controls, entrances, crystals and the Hell Gate.
 
-[Empyrean.kt](src/commonMain/kotlin/Empyrean.kt) activates 13 cells in
+[Empyrean.kt](src/commonMain/kotlin/Empyrean.kt) activates 31 cells in
 the three spare rows between the surface and courts after Iris falls.
 The climb uses the existing collision and crossing systems. It draws its
 own sky and guardian in [EmpyreanView.kt](src/commonMain/kotlin/EmpyreanView.kt).
-[EmpyreanTest.kt](src/commonTest/kotlin/EmpyreanTest.kt) checks the halo,
-both wells, the checkpoint, the two arrangements, the command budgets and
-the release sequence. The seed maps above show the six districts before
-the halo opens.
+[EmpyreanTest.kt](src/commonTest/kotlin/EmpyreanTest.kt) checks the bridge,
+all four wells, the checkpoint, the music, the command budgets and the walk
+home. The seed maps above show the six districts before the bridge opens.
 
 The generator checks both ends of a possible Slide shortcut with all
 such tunnels closed. Each spire has one entrance and stays within its
 district. Crowded layouts retry deterministically until every district
-has a spire and a refuge. The new gate and court rules can give a seed
+has a spire and a refuge. Once all six spires fit, the generator extends
+their approaches into unused space without rolling the main routes again.
+The new gate and court rules can give a seed
 a different map in v0.19 than it had in v0.18.
 
 Thirteen of the eighteen gear upgrades are outdoors. Each district
@@ -777,7 +798,7 @@ variant selection and `terrain` together.
 Budget nine collision blocks per cell. Keep ordinary rises below the
 111-pixel single-jump peak. Switchbacks require steering between ledges.
 [Courses.kt](src/commonMain/kotlin/Courses.kt) defines the spire climbs,
-moving water and fragile ledges. [CourseTest.kt](src/commonTest/kotlin/CourseTest.kt)
+rising acid, lava and fragile ledges. [CourseTest.kt](src/commonTest/kotlin/CourseTest.kt)
 checks crossings in both directions, wall jumps, stored bursts, double jumps,
 landing rewards and both renderers. The optional Signal Shaft uses wall kicks. Every south exit needs a
 landing and each breakable wall needs space to build speed. Add input tests
@@ -791,7 +812,7 @@ across 10,001 sampled seeds.
 pickup choices on seeds `000002` and `000003` with controller inputs.
 For each seed, they also run through the three diamond-marked walls
 and check that the new passages stay open. On seed `1AF142`
-there are 159 distinct interior layouts in the non-boss screens, comparing
+there are 165 distinct interior layouts in the non-boss screens, comparing
 platform and obstacle bounds without the floor, ceiling, walls or scenery.
 
 [Astralia.kt](src/commonMain/kotlin/Astralia.kt) and Garden's
@@ -860,8 +881,14 @@ drop, anvil, bass pulse, hollow log or glass bell. The same instrument
 plays a variation inside the court. Electric keys, moving bass chords
 and a kick, clap and hi-hat kit carry the surface and battle themes.
 The guardians switch to a kick-clap pickup at half health.
-The Empyrean and the Witness have separate eight-bar themes that share
-a rising figure and the Rime Choir chimes.
+The surface themes trade phrases with their local instrument and change
+the drum pattern in the second half of each eight-bar call. The Empyrean
+has a theme for each level, a separate duel and a quiet four-bar walk
+home. The Hell Gate plays a rising chord and the Witness returns it in
+reverse. [AmbienceTest.kt](src/commonTest/kotlin/AmbienceTest.kt)
+checks that pausing keeps the beat and that walking along a district edge
+leaves the score and the sky together. The change takes 24 ticks and 48
+pixels of travel into the room, or 72 ticks if you stop near the edge.
 
 On N64, Astralia uses Kengine’s CPU mixer. Channel zero sustains a chord
 while seven channels share percussion, melody and effects. Kengine's

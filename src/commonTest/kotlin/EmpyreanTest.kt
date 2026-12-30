@@ -1,5 +1,6 @@
 package game.astralia
 
+import com.kengine.audio.AudioAssetId
 import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
@@ -13,6 +14,16 @@ internal fun Astralia.openDeep() {
         awaken(z)
     }
     restoreGates()
+}
+
+internal fun Astralia.chooseHome() {
+    val c = world.cells[Empyrean.HOME]
+    body.reset(c.centerX,c.y+16)
+    update(InputState())
+    assertTrue(nearHome)
+    assertFalse(complete)
+    update(InputState().apply { set(UP) })
+    assertTrue(complete)
 }
 
 internal fun Astralia.visitWitness() {
@@ -50,18 +61,31 @@ class EmpyreanTest {
         repeat(Finale.IRIS) { update(idle) }
     }
 
-    @Test fun haloIsTwoWayAndStartingAgainRemovesTheWholeSky() {
+    @Test fun highBridgeIsTwoWayAndStartingAgainRemovesTheWholeSky() {
         for (seed in listOf(0,1,2,0x1af142,Atlas.MAX_SEED)) {
             val g = sky(seed)
             val w = g.world
-            val iris = w.cells[w.lairs[3]]
+            val iris = w.cells[w.lairs[3]+1]
             val entry = w.cells[Empyrean.ENTRY]
             assertEquals(Empyrean.ROOMS,w.cells.count { it.cosmic })
             g.body.gear = Gear.JETS
+            g.visit(iris,iris.centerX-54)
+            val jump = pad(A)
+            repeat(87) { g.update(jump) }
+            assertEquals(iris.y+96,g.body.y)
             for (dest in listOf(entry,iris,entry)) {
-                assertTrue(g.nearDoor)
-                g.update(pad(UP))
-                repeat(Doors.DURATION+1) { g.update(idle) }
+                assertFalse(g.nearDoor)
+                val right = dest === entry
+                val walk = pad(if (right) RIGHT else LEFT)
+                repeat(72) {
+                    val dx = g.body.x-g.here.centerX
+                    val cx = g.cameraX-g.here.centerX
+                    g.update(walk)
+                    assertEquals(0,g.crossing)
+                    assertTrue(kotlin.math.abs(dx-(g.body.x-g.here.centerX)) <= 2)
+                    assertTrue(kotlin.math.abs(cx-(g.cameraX-g.here.centerX)) <= 6)
+                    assertEquals(g.here.y+96,g.body.y)
+                }
                 assertSame(dest,g.here)
                 assertEquals(Gear.JETS,g.gear)
                 assertEquals(Doors.ALL,g.keys)
@@ -80,16 +104,36 @@ class EmpyreanTest {
                 if (page == PausePage.SURFACE) assertTrue("EMPYREAN ABOVE IRIS" in labels)
             }
             g.begin(seed)
-            assertFalse(w.ascended || w.cells.any { it.cosmic || it.portal })
+            assertFalse(w.ascended || w.cells.any { it.cosmic || w.skyThreshold(it) })
             assertEquals(-1,g.releaseTicks)
             assertEquals(0,g.irisFall)
         }
     }
 
-    @Test fun bothWellsCanBeClimbedAndDescendedWithoutGear() {
+    @Test fun theLowerFloorStillPassesUnderTheBridgeAndReversingInsideTheArchKeepsTheSky() {
+        val g = sky()
+        val bridge = g.world.cells[g.world.lairs[3]+1]
+        g.visit(bridge,bridge.centerX-100)
+        val right = pad(RIGHT)
+        val left = pad(LEFT)
+        repeat(98) { g.update(right) }
+        assertSame(bridge,g.here)
+        assertTrue(g.body.x > bridge.centerX+50)
+        g.body.reset(bridge.centerX-24,bridge.y+96)
+        repeat(8) {
+            repeat(22) { g.update(right) }
+            repeat(22) { g.update(left) }
+            assertSame(bridge,g.here)
+        }
+        repeat(54) { g.update(right) }
+        assertEquals(Empyrean.ENTRY,g.here.id)
+        assertEquals(Runner.WALK,g.body.vx)
+    }
+
+    @Test fun allFourWellsCanBeClimbedAndDescendedWithoutGear() {
         for (seed in 0..7) {
             val g = sky(seed)
-            for (room in listOf(3,7)) {
+            for (room in listOf(5,9,16,19)) {
                 val c = g.world.cells[Empyrean.cell(room)]
                 g.visit(c)
                 val up = pad(A)
@@ -98,7 +142,7 @@ class EmpyreanTest {
                     g.update(idle)
                     assertEquals(c.y+96+80*it,g.body.y,"seed $seed well $room jump $it")
                 }
-                assertEquals(room+1,g.here.room)
+                assertEquals(c.id+Atlas.COLS,g.here.id)
                 val down = pad(DOWN,A)
                 repeat(95) { g.update(down) }
                 assertEquals(c.y+16,g.body.y)
@@ -107,7 +151,7 @@ class EmpyreanTest {
         }
     }
 
-    @Test fun stillPointRestoresHealthAndTheWitnessWaitsForRelease() {
+    @Test fun stillPointRestoresHealthAndTheWalkHomeWaitsForThePlayer() {
         val g = sky()
         g.health = 1
         g.visit(g.world.cells[Empyrean.REST])
@@ -122,13 +166,18 @@ class EmpyreanTest {
         g.visitWitness()
         g.strike(g.fight.health)
         val held = pad(B)
-        repeat(200) { g.update(held) }
+        repeat(Empyrean.RELEASE) {
+            assertEquals(it,g.releaseTicks)
+            g.update(held)
+        }
+        assertEquals(-1,g.releaseTicks)
         assertFalse(g.complete)
-        assertEquals(0,g.releaseTicks)
-        repeat(90) { g.update(idle) }
-        repeat(50) { g.update(held) }
-        assertEquals(90,g.releaseTicks)
-        repeat(90) { g.update(idle) }
+        assertTrue(g.homeward)
+        val walk = pad(RIGHT)
+        repeat(720) { g.update(if (g.nearHome) idle else walk) }
+        assertTrue(g.nearHome)
+        assertFalse(g.complete)
+        g.update(pad(UP))
         assertTrue(g.complete)
     }
 
@@ -152,8 +201,9 @@ class EmpyreanTest {
                 g.audio(audio)
                 assertEquals(0,audio.droppedCommandCount)
             }
-            for (i in 0..10) {
+            for (i in 0 until Empyrean.ROOMS) {
                 val c = g.world.cells[Empyrean.cell(i)]
+                if (c.lair >= 0) continue
                 g.visit(c,c.x+28)
                 for (pan in -152..152 step 19) {
                     g.cameraX = c.centerX+pan
@@ -172,6 +222,13 @@ class EmpyreanTest {
             assertTrue(g.inBattle)
             g.visit(g.world.cells[Empyrean.HALL+1])
             checkFrame()
+            g.strike(g.fight.health)
+            repeat(Empyrean.RELEASE) {
+                checkFrame()
+                g.update(shoot)
+            }
+            assertTrue(g.homeward && !g.complete)
+            checkFrame()
         }
     }
 
@@ -186,12 +243,22 @@ class EmpyreanTest {
                 assertEquals(0,audio.droppedCommandCount)
                 for (i in 0 until audio.commandCount) sample.add(audio.commandField(i,1))
             }
-            assertTrue(sample.distinct().size > 10)
+            if (g.homeward) {
+                // The last four bars deliberately leave out the drum kit.
+                for (pitch in listOf(1,3,5,6,8)) assertTrue(AudioAssetId.sound("key$pitch") in sample)
+                for (i in 0..2) assertFalse(AudioAssetId.sound("drum$i") in sample)
+            } else assertTrue(sample.distinct().size > 10)
             return sample
         }
-        g.visit(g.world.cells[Empyrean.ENTRY])
-        val climb = notes()
+        val scores = mutableSetOf<List<Int>>()
+        for (id in listOf(Empyrean.ENTRY,Empyrean.cell(10),Empyrean.REST)) {
+            g.visit(g.world.cells[id])
+            assertTrue(scores.add(notes()))
+        }
         g.visitWitness()
-        assertNotEquals(climb,notes())
+        assertTrue(scores.add(notes()))
+        g.strike(g.fight.health)
+        repeat(Empyrean.RELEASE) { g.update(idle) }
+        assertTrue(scores.add(notes()))
     }
 }

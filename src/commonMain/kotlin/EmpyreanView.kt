@@ -18,29 +18,36 @@ internal fun RenderContext.nimbus(x: Int, y: Int, radius: Int, tint: Int) {
     }
 }
 
-// Six points of light turn around an opening in the old arena.
+// The same two piers frame the raised lane on both sides of the seam.
 internal fun Astralia.skyGate(r: RenderContext, c: Chunk) {
     val x = c.centerX+160-cameraX
-    val y = cameraY+120-c.y-78
-    if (x !in -72..392 || y !in -72..312) return
+    val feet = cameraY+24-c.y
+    val y = feet-56
+    if (x !in -76..396 || y !in -72..312) return
+    val dir = if (c.cosmic) -1 else 1
     for (s in -1..1 step 2) {
-        r.drawTriangle(x-42,y,x,y+60*s,x+42,y,INDIGO_SKY)
-        r.drawTriangle(x-32,y,x,y+46*s,x+32,y,INK)
-        r.drawTriangle(x-12,y,x,y+38*s,x+12,y,if (s > 0) MINT else IVORY)
+        val u = x+s*44
+        r.fillRect(u-5,feet-96,11,96,INDIGO_SKY)
+        r.fillRect(u-1,feet-96,3,96,GOLD)
+        r.drawTriangle(u-10,feet-92,u,feet-120,u+10,feet-92,IVORY)
+        r.drawTriangle(x-44,y,x,y+s*55,x+44,y,INK)
     }
-    r.nimbus(x,y,49,GOLD)
+    r.nimbus(x,y,48,GOLD)
     for (i in 0..5) {
         val t = tick+i*48
-        r.crystal(x+fight.drift(t,9)/5,y+fight.drift(t+72,9)/5,i,true,5)
+        r.crystal(x+fight.drift(t,9)*3/16,y+fight.drift(t+72,9)*3/16,i,true,5)
     }
-    r.drawStar(x,y,9+wave[(tick/3) and 31]/70,PALE)
+    for (i in 0..2) {
+        val u = x+dir*(i*12-16)
+        r.drawTriangle(u,y-8,u+dir*9,y,u,y+8,if (tick/8%3 == i) GOLD else MINT)
+    }
 }
 
 // The sky changes as the climb turns back across itself. The lowest
 // horizon is a sea, the middle one inverted, the last a field of light.
 private fun Astralia.firmament(r: RenderContext) {
-    val level = here.row-Atlas.SURFACE
-    val night = inBattle && fight.secondPhase
+    val level = backdrop.row-Atlas.SURFACE
+    val night = (inBattle && fight.secondPhase) || releaseTicks in 0..71
     val top = when {
         night -> INK
         level == 0 -> INDIGO_SKY
@@ -54,7 +61,7 @@ private fun Astralia.firmament(r: RenderContext) {
         else -> 0xffb4eaff.toInt()
     }
     r.verticalGradient(top,horizon)
-    val mid = 160+(world.cells[Empyrean.ENTRY].centerX+480-cameraX)/15
+    val mid = 160+(world.cells[Empyrean.ENTRY].centerX+1440-cameraX)/21
     val line = if (level == 1) 69 else 155
     val dir = if (level == 1) -1 else 1
     val y = line-dir*44+wave[(tick/14) and 31]/64
@@ -85,6 +92,28 @@ private fun Astralia.firmament(r: RenderContext) {
         val v = (i*71+i*i*5+cameraY/9)%167
         if (i%7 == 0) r.drawStar(u,v,3+wave[(turn+i) and 31]/150,IVORY)
         else r.fillRect(u,v,2,2,PALE)
+    }
+    // A procession of small worlds follows the low road. Higher up,
+    // paired streams of light run back into the inverted sea.
+    if (level == 0) for (i in 0..2) {
+        val u = (i*157+8192-cameraX/5)%471-72
+        val v = 51+i*29+wave[(tick/9+i*7) and 31]/32
+        if (u !in -42..362 || abs(u-mid) < 68) continue
+        val radius = 12+5*i
+        for (j in 0..31 step 4) {
+            r.drawTriangle(u,v,u+wave[j]*radius/256,v+wave[(j+8) and 31]*radius/256,
+                u+wave[(j+4) and 31]*radius/256,v+wave[(j+12) and 31]*radius/256,
+                if (j < 12) LAPIS else AMETHYST)
+        }
+        r.drawLine(u-radius*2,v+9,u+radius*2,v-9,IVORY)
+        r.drawStar(u+radius,v-5,3,MINT)
+    } else if (level == 1) for (i in 0..31) {
+        val u = i*11-8
+        val a = (i+cameraX/32+tick/5) and 31
+        val v = 147+wave[a]/8
+        val w = 147+wave[(a+1) and 31]/8
+        r.drawLine(u,v,u+11,w,IVORY)
+        if (i%2 == 0) r.drawLine(u,294-v,u+11,294-w,PEACH)
     }
     // Distant floating islands and long reflections.
     for (i in 0..6) {
@@ -133,7 +162,9 @@ internal fun Astralia.drawEmpyrean(r: RenderContext) {
         if (!window.shows(c)) return@visit
         for (i in 0 until c.count) skyTile(r,c.blocks[i])
         if (c.crossing) drawCourse(r,c)
-        if (c.portal) skyGate(r,c)
+        if (c.id == Empyrean.ENTRY) skyGate(r,c)
+        if (c.cache) drawHeartPiece(r,c)
+        if (c.id == Empyrean.HOME) homeLight(r,c)
         if (c.exits and Way.N != 0) {
             val x = c.centerX-cameraX+160
             val y = cameraY+36-c.y
@@ -142,7 +173,16 @@ internal fun Astralia.drawEmpyrean(r: RenderContext) {
                 r.drawTriangle(x-8,v,x+8,v,x,v-6,if ((tick/9)%3 == i) IVORY else LAPIS)
             }
         }
-        if (c.room == 10) {
+        if (c.id == Empyrean.SUMMIT) {
+            val x = c.centerX-cameraX+160
+            val y = cameraY+4-c.y+wave[(tick/6) and 31]/36
+            r.drawLine(x,y-120,x,y,INK)
+            r.drawTriangle(x-39,y+27,x,y-46,x+39,y+27,LAPIS)
+            r.drawTriangle(x-32,y+24,x,y-40,x+19,y+24,INDIGO_SKY)
+            r.fillRect(x-40,y+25,80,4,GOLD)
+            r.drawStar(x+wave[(tick/5) and 31]/24,y+33,8,IVORY)
+        }
+        if (c.id == Empyrean.REST) {
             val x = c.centerX-cameraX+160
             val y = cameraY+45-c.y
             r.nimbus(x,y,27,INDIGO_SKY)
@@ -150,7 +190,7 @@ internal fun Astralia.drawEmpyrean(r: RenderContext) {
             for (s in -1..1 step 2) r.drawTriangle(x-15,y,x,y+s*22,x+15,y,INDIGO_SKY)
             r.drawStar(x,y,15,IVORY)
         }
-        if (c.lair == c.id) {
+        if (c.boss) {
             val x = c.x-cameraX+168
             val y = cameraY+4-c.y
             r.fillRect(x-8,y-124,16,144,INK)
@@ -163,46 +203,144 @@ internal fun Astralia.drawEmpyrean(r: RenderContext) {
     if (inBattle && arrivalTicks <= REVEAL) witnessFace(r)
 }
 
+// A warm, ordinary window at the far side of the last sky.
+private fun Astralia.homeLight(r: RenderContext, c: Chunk) {
+    val x = c.centerX+160-cameraX
+    val y = cameraY+104-c.y
+    if (x !in -96..416) return
+    r.drawTriangle(x-78,y-71,x,y-121,x+78,y-71,INDIGO_SKY)
+    r.fillRect(x-59,y-72,118,72,INDIGO_SKY)
+    r.fillRect(x-23,y-78,46,78,INK)
+    r.fillRect(x-19,y-74,38,74,IVORY)
+    for (s in -1..1 step 2) {
+        val u = x+s*42
+        r.fillRect(u-11,y-54,22,26,GOLD)
+        r.fillRect(u-1,y-54,2,26,INDIGO_SKY)
+        r.fillRect(u-11,y-42,22,2,INDIGO_SKY)
+        r.drawLine(x,y-121,x+s*78,y-71,GOLD)
+    }
+    for (i in 0..15) {
+        val h = (tick/2+i*41)%120
+        r.fillRect(x+wave[(i*7+tick/5) and 31]/6,y-h,2,3,GOLD)
+    }
+    r.drawStar(x,y-95,6+wave[(tick/4) and 31]/100,IVORY)
+}
+
+// Two counter-rotating inclined orbits. The small eyes are satellites,
+// leaving the dark central mask as the only solid target.
 private fun Astralia.witnessFace(r: RenderContext) {
-    val x = fight.x+160-cameraX
+    val t = releaseTicks
+    val x = fight.x+160-cameraX+if (t < 0) 0 else wave[(t*5) and 31]/64
     val y = cameraY+120-fight.y
     val second = fight.secondPhase
-    val light = if (fight.flash > 0) PINK else IVORY
+    val light = if (fight.flash > 0 && t < 0) PINK else IVORY
     val edge = if (second) PINK else GOLD
-    val pulse = fight.drift(tick,4)/32
-    // Three pairs of articulated wings, folding back for the volley.
-    for (s in -1..1 step 2) {
-        for (i in 0..5) {
-            val u = x+s*(76-i%2*19+wave[(tick/4+i*3) and 31]/20-fight.windup)
-            val v = y-64+i*23+pulse
-            val joint = x+s*(35+i%2*8)
-            val bend = y-24+i*9
-            r.drawTriangle(x,y,u,v,joint,bend+13,INDIGO_SKY)
-            r.drawTriangle(x+s*12,y,u,v,joint,bend+7,if (i%2 == 0) light else edge)
-            r.drawTriangle(joint,bend,joint,bend+6,u,v,if (second) AMETHYST else VIOLET)
+    val radius = if (t < 0) 78-fight.windup else 78-t
+    val tilt = 36+fight.drift(tick,6)/14
+    for (side in -1..1 step 2) {
+        val color = if (side < 0) MINT else edge
+        for (i in 0..31 step 2) {
+            val a = (i+2) and 31
+            val u = wave[i]*radius/256
+            val v = wave[a]*radius/256
+            val h = y+(wave[(i+8) and 31]*radius/3+side*u*tilt*3)/256
+            val k = y+(wave[(a+8) and 31]*radius/3+side*v*tilt*3)/256
+            r.drawLine(x+u,h,x+v,k,color)
+            if (i%4 == 0) r.fillRect(x+u-1,h-1,3,3,light)
+        }
+        for (i in 0..2) {
+            val a = tick+96*i+if (side < 0) 48 else 0
+            val dx = fight.drift(a,9)*radius/256
+            val u = x+dx*side
+            val v = y+fight.drift(a+72,9)*radius/768+side*dx*tilt/85
+            val hue = Atlas.colors[i+if (side < 0) 0 else 3]
+            for (s in -1..1 step 2) {
+                r.drawTriangle(u-12,v,u,v+s*9,u+12,v,INK)
+                r.drawTriangle(u-10,v,u,v+s*6,u+10,v,hue)
+            }
+            r.fillRect(u-2,v-4,4,8,INK)
+            r.fillRect(u,v-3,2,3,PALE)
         }
     }
-    r.nimbus(x,y,38+pulse/2,edge)
-    for (i in 0..5) {
-        val t = tick+i*32
-        val u = x+fight.drift(t,6)/6
-        val v = y+fight.drift(t+48,6)/6
-        r.crystal(u,v,i,true,4)
-    }
+    // A tall split crown over a porcelain face. Its third eye opens in
+    // the second phase and tracks the pilgrim during windup.
+    val split = if (t >= 0) t/4 else if (second) 5 else 1
     for (s in -1..1 step 2) {
-        r.drawTriangle(x-31,y,x,y+s*40,x+31,y,INK)
-        r.drawTriangle(x-28,y,x,y+s*35,x+28,y,edge)
-        r.drawTriangle(x-27,y,x,y+s*26,x+27,y,INDIGO_SKY)
-        r.drawTriangle(x-25,y,x,y+s*(13+fight.windup/6),x+25,y,light)
-        r.drawTriangle(x-10,y,x,y+s*13,x+10,y,if (second) PINK else LAPIS)
-        r.drawTriangle(x-4,y,x,y+s*10,x+4,y,INK)
+        val u = x+s*split
+        val tip = u+s*29
+        r.drawTriangle(u,y-39,tip,y-11,u,y+43,INK)
+        r.drawTriangle(u,y-36,tip-s*3,y-11,u,y+37,light)
+        r.drawTriangle(tip,y-10,tip+s*8,y-55,u+s*8,y-26,edge)
+        r.drawTriangle(tip,y-10,tip+s*4,y-42,u+s*13,y-22,INDIGO_SKY)
+        r.drawTriangle(u,y+38,tip,y-11,u+s*14,y+33,AMETHYST)
+        r.drawTriangle(u+s*3,y+6,tip-s*4,y-9,u+s*7,y-4,INK)
+        r.fillRect(u+s*11-2,y-4,4,5,if (second) PINK else LAPIS)
+        r.drawTriangle(u,y+16,u+s*8,y+11,u,y+29,INDIGO_SKY)
+        r.drawTriangle(x-12,y-19,x,y-19+s*10,x+12,y-19,INK)
+        if (second) r.drawTriangle(x-9,y-19,x,y-19+s*6,x+9,y-19,GOLD)
     }
-    r.fillRect(x-3,y-6,4,4,PALE)
-    if (fight.phaseTicks > 0) r.nimbus(x,y,49+fight.phaseTicks%42,PALE)
-    if (fight.windup > 0) {
+    if (second) r.fillRect(x+(body.x-fight.x).coerceIn(-64,64)/16-2,y-24,4,10,INK)
+    if (t < 0 && fight.phaseTicks > 0) r.nimbus(x,y,49+fight.phaseTicks%42,PALE)
+    if (t < 0 && fight.windup > 0) {
         for (i in 0..31 step 4) {
-            val radius = 64-fight.windup
-            r.fillRect(x+wave[i]*radius/256-2,y+wave[(i+8) and 31]*radius/256-2,4,4,PINK)
+            val d = 64-fight.windup
+            r.fillRect(x+wave[i]*d/256-2,y+wave[(i+8) and 31]*d/256-2,4,4,PINK)
         }
+    }
+}
+
+// Six successive fractures, one expanding shock front and six rising
+// trails. Keep the player and the arena visible through the entire collapse.
+internal fun Astralia.unmakeWitness(r: RenderContext) {
+    val t = releaseTicks
+    val x = fight.x+160-cameraX
+    val y = cameraY+120-fight.y
+    val age = t-72
+    if (age < 0) {
+        witnessFace(r)
+        for (i in 0..5) {
+            val a = t-12*i
+            if (a !in 0..23) continue
+            val u = x+wave[(i*13) and 31]/8
+            val v = y+wave[(i*13+8) and 31]/8
+            r.drawStar(u,v,29-a,PALE)
+            r.nimbus(u,v,5+a*2,Atlas.colors[i])
+        }
+        return
+    }
+    if (age < 64) {
+        val d = 16+age*5
+        r.nimbus(x,y,d,IVORY)
+        r.nimbus(x,y,d*2/3,MINT)
+        if (age < 30) {
+            val h = 90-age*3
+            r.drawStar(x,y,h,PALE)
+            for (s in -1..1 step 2) r.drawTriangle(x,y-h/3,x+s*h*3,y,x,y+h/3,IVORY)
+        }
+        for (i in 0..31) {
+            val a = (i+age/5) and 31
+            val dx = wave[a]
+            val dy = wave[(a+8) and 31]
+            val dist = d*(3+i%5)/7
+            val u = x+dx*dist/256
+            val v = y+dy*dist/256+age*age/36
+            val size = 64-age
+            r.drawTriangle(u-dy/84,v+dx/84,u+dy/84,v-dx/84,
+                u-dx*size/410,v-dy*size/410,if (age < 10) PALE else Atlas.colors[i%6])
+        }
+    }
+    for (i in 0..5) {
+        val rise = (age-30-i*16).coerceAtLeast(0)
+        val a = tick+i*48
+        val d = minOf(62,age*3)
+        val u = x+fight.drift(a,9)*d/256+rise
+        val v = y+fight.drift(a+72,9)*d/256-rise*rise/5
+        if (v < -50) continue
+        val color = Atlas.colors[i]
+        if (rise > 0) {
+            r.drawTriangle(u-3,v,u+3,v,u-12,v+rise*3,color)
+            r.drawStar(u,v,12,IVORY)
+        }
+        r.crystal(u,v,i,true,7)
     }
 }

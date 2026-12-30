@@ -140,7 +140,9 @@ internal class Chunk(val id: Int) {
     var medium: MediumEnemy? = null
     var wounds = 0
     var feature = false
-    var floorVent = false
+    var ventSide: Byte = 0 // Way.S for the floor, Way.W/E for shaft walls.
+    val floorVent get() = ventSide.toInt() == Way.S
+    val wallVent get() = ventSide.toInt() == Way.W || ventSide.toInt() == Way.E
     val mutation get() = !sunblade && medium == null && !sentry && (id*13+variant*7+row)%9 < 4
     // Most enemies belong to the biome. Rare roaming sentries split the
     // rhythm in open rooms, including the deeper galleries.
@@ -280,7 +282,7 @@ internal class Atlas {
 
     fun cell(x: Int, y: Int) = cells[y.coerceIn(0, HEIGHT-1)/240 * COLS + x.coerceIn(0, WIDTH-1)/320]
 
-    private fun join(a: Int, b: Int) {
+    internal fun join(a: Int, b: Int) {
         val h = b == a+1
         cells[a].links = cells[a].links or if (h) Way.E else Way.N
         cells[b].links = cells[b].links or if (h) Way.W else Way.S
@@ -478,14 +480,24 @@ internal class Atlas {
         // Two pieces in each district. A crowded seed retries rather
         // than leaving the last heart impossible to finish.
         for (z in 0 until ZONES) if (!addCourse(z)) return false
+        for (z in 0 until ZONES) extendCourse(z)
+        for (c in cells) if (c.crossing) c.contour = when (c.zone) {
+            1 -> tidalBanks
+            2,3 -> lavaBanks
+            else -> Contour.FLAT
+        }
         unlock(0)
         markReachable(useExits=true)
         for (z in 0 until ZONES) if (z != 3) {
             if (!reachable[lairs[z]] && !reachable[lairs[z]+1]) return false
             if (!connectCourt(z)) return false
         }
-        for (c in cells) c.floorVent = c.canPlaceVent() && c.room != cells[lairs[c.zone]].room &&
-            c.id != start && boosterRoute.way(c.id) == 0 && skillRoute.way(c.id) == 0
+        for (c in cells) {
+            c.ventSide = 0
+            if (c.zone !in 1 until ZONES || c.interior || c.room == cells[lairs[c.zone]].room ||
+                c.id == start || boosterRoute.way(c.id) != 0 || skillRoute.way(c.id) != 0) continue
+            c.ventSide = c.chooseVent().toByte()
+        }
         return true
     }
 
@@ -1162,6 +1174,45 @@ internal class Atlas {
             c.cache = i == width+1
         }
         return true
+    }
+
+    // Reserve all six spires first. Spend leftover space on longer runs
+    // without changing the random rolls or taking another spire's entrance.
+    private fun extendCourse(z: Int) {
+        val end = cells.first { it.zone == z && it.climb }
+        val dir = if (end.links and Way.W != 0) 1 else -1
+        val limit = when (z) { 0 -> 1; 1,2 -> 2; else -> 3 }
+        var extra = 0
+        for (n in 1..limit) {
+            val id = end.id+dir*n
+            if (end.col+dir*n !in 0 until COLS || cells[id].zone >= 0) break
+            if (cells[id+COLS].zone < 0) extra = n
+        }
+        if (extra == 0) return
+        val last = end.id+dir*extra
+        val climb = end.kind
+        // Only the original dead-end summit is vacated.
+        val old = cells[end.id+COLS]
+        old.zone = -1
+        old.links = 0
+        old.room = -1
+        old.site = Site.OPEN
+        old.kind = Place.PASSAGE
+        old.cache = false
+        end.links = end.links and Way.N.inv()
+        line(end.id,last,z)
+        line(last,last+COLS,z)
+        for (i in 0..extra+1) {
+            val c = cells[if (i == extra+1) last+COLS else end.id+dir*i]
+            c.room = end.room
+            c.site = Site.RESERVED
+            c.kind = when (i) {
+                extra+1 -> Place.SUMMIT
+                extra -> climb
+                else -> Place.CROSSING
+            }
+            c.cache = i == extra+1
+        }
     }
 
     private fun buildLandscapes() {
@@ -1847,7 +1898,7 @@ internal class Atlas {
 
     // Only guardian seals close links. Height, momentum and the one-way
     // landings decide which climbs a player can make.
-    fun unlock(keys: Int) {
+    fun unlock(keys: Int, deepOpen: Boolean = true) {
         liftCount = 0
         for (c in cells) {
             if (c.zone < 0) continue
@@ -1855,7 +1906,8 @@ internal class Atlas {
             var seals = c.seals
             while (seals != 0) {
                 val side = seals.takeLowestOneBit()
-                if (!Doors.open(sealKey(c,side),keys)) exits = exits and side.inv()
+                val lock = sealKey(c,side)
+                if (!Doors.open(lock,keys) || lock == Doors.ALL && !deepOpen) exits = exits and side.inv()
                 seals = seals xor side
             }
             c.exits = exits
@@ -1984,6 +2036,7 @@ internal class Atlas {
                 c.block(WorldArt.SHELF,224,0,96,16)
         } else c.block(if (south) WorldArt.BRIDGE else WorldArt.FLOOR,0,0,320,16)
         if (arena) {
+            if (ascended && c.id == lairs[3]+1) c.skyBridge()
             // The opening below the lintel is 80px high. During a fight
             // the same wall reaches the floor. Never wall off the center.
             val bottom = if (exits and c.arenaSide == 0) 16 else LINTEL
@@ -1991,7 +2044,7 @@ internal class Atlas {
             if (!north) c.block(WorldArt.FLOOR,0,224,320,16)
             else {
                 // Only one-way steps may return under the player on victory.
-                c.step(48,80)
+                if (!ascended || c.id != lairs[3]+1) c.step(48,80)
                 c.step(128,160)
             }
             return

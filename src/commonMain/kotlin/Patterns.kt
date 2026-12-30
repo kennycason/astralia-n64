@@ -102,7 +102,8 @@ internal class Patterns {
             else -> 1
         }
         val guard = if (c.trial) 4+level else 0
-        return base+level+level/2+guard+if (hard) 1 else 0
+        val life = base+level+level/2+guard+if (hard) 1 else 0
+        return if (medium != null || c.trial) life+(life+1)/2 else life
     }
 
     fun enter(c: Chunk, body: Runner, relics: Int = 0) {

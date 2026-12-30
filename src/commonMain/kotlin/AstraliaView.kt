@@ -49,7 +49,7 @@ private fun RenderContext.slope(c: Chunk, x: Int, y: Int) {
 }
 
 private fun Astralia.scenery(r: RenderContext) {
-    val z = here.zone
+    val z = backdrop.zone
     if (r.supportsWorld3D) window.beginScene(r,cameraX,cameraY,z)
     else r.verticalGradient(INK,dim[z])
     val l = 160-cameraX
@@ -131,11 +131,11 @@ private fun Astralia.scenery(r: RenderContext) {
         if (!inBattle) {
             roomLights(r,c)
             if (c.crossing || c.climb) drawCourse(r,c)
-            if (c.floorVent || c.trial && c.shielded) drawTraps(r,c)
+            if (c.ventSide.toInt() != 0 || c.trial && c.shielded) drawTraps(r,c)
             if (c.feature || c.id == world.coast && c.kind == Place.TERRACE) drawFeature(r,c)
         }
         if (c.instrument) instrument(r,c)
-        if (c.portal) {
+        if (world.skyThreshold(c)) {
             if (irisFall == 0) skyGate(r,c)
         } else if (c.door >= 0 || c.chart || c.shard) landmark(r,c)
         if (c.cracks != 0) {
@@ -475,13 +475,17 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
     if (title) return front(r)
     if (skyTime >= 0) return skyView(r)
     if (complete && endingTick >= Finale.DAWN) return horizon(r)
-    if (complete && endingTick >= Finale.RECORD) return runRecord(r)
-    if (complete || releaseTicks >= 0) return transcendence(r)
+    if (complete) return runRecord(r)
+    if (gateTicks > 0) return openingGate(r)
     r.clear(INK)
     if (here.cosmic) drawEmpyrean(r) else {
         scenery(r)
         weather(r)
-        window.stone(r,cameraX,cameraY,here.zone,tick)
+        window.stone(r,cameraX,cameraY,backdrop.zone,tick)
+    }
+    if (releaseTicks >= 0) {
+        actors(r)
+        return unmakeWitness(r)
     }
     if (deathTicks > 0) return drawDeath(r)
     guardianBurst.draw(r,this)
@@ -586,9 +590,12 @@ internal fun Astralia.drawAstralia(r: RenderContext) {
         nearDoor && body.bank == 0 && timer <= 90 -> doorHint(here)
         here.id == world.deepGate && !nearDoor -> if (keys == Doors.ALL) "HELL GATE OPEN   VIOLET DEEP"
             else world.frontierHint(here,keys)
+        nearHome -> "UP   GO HOME"
+        here.id == Empyrean.HOME -> Empyrean.thought(here.room)
         timer > 0 -> notice
+        here.cosmic && here.lair >= 0 && homeward -> "EAST   THE WAY HOME"
         here.cosmic -> Empyrean.thought(here.room)
-        world.ascended && here.lair == world.lairs[3] -> if (here.portal) "UP AT THE HALO   EMPYREAN" else "WEST   HALO TO THE EMPYREAN"
+        world.ascended && here.lair == world.lairs[3] -> "EAST ON THE HIGH BRIDGE   EMPYREAN"
         here.id == world.coast && seekingEcho -> "ECHO   CLIMB EAST THEN WEST TO THE SHAFT"
         here.id == world.junction && seekingEcho -> "CLIMB HERE   ECHO BEAM ABOVE"
         here.id == world.junction-Atlas.COLS && seekingEcho -> "UP TO SIGNAL SHAFT   ECHO BEAM"

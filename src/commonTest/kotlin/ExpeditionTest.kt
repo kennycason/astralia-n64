@@ -197,9 +197,10 @@ class ExpeditionTest {
         g.visitWitness()
         g.strike(g.fight.health)
         repeat(Empyrean.RELEASE) { g.update(idle) }
+        g.chooseHome()
         assertTrue(g.complete)
         val ticks = g.runTicks
-        repeat(Finale.RECORD+40) { g.update(idle) }
+        repeat(40) { g.update(idle) }
         assertEquals(ticks,g.runTicks)
         val r = RenderContext(512)
         r.beginFrame(320,240,true)

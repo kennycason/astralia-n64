@@ -140,6 +140,58 @@ class CourseTest {
         }
     }
 
+    @Test fun solidBanksContainTheWholeTideAndLeaveDryRespawns() {
+        val a = Atlas().apply { generate(1) }
+        val b = Runner(a)
+        for (zone in 1..3) {
+            val pools = a.cells.filter { it.zone == zone && it.crossing }
+            assertTrue(pools.isNotEmpty())
+            for (c in pools) {
+                val floor = c.y+16
+                val rim = c.rampRise(c.x+55)
+                assertTrue(rim > 4)
+                assertEquals(rim,c.rampRise(c.x+264))
+                for (right in listOf(false,true)) {
+                    assertEquals(0,c.rampRise(c.bankX(right)))
+                    val edge = c.x+if (right) 263 else 56
+                    b.reset(edge,floor)
+                    assertTrue((0..255).all { c.pitHits(b,it) })
+                    b.reset(edge,floor+rim-4) // Leave room for the wave tips too.
+                    assertTrue((0..255).none { c.pitHits(b,it) })
+                    b.reset(edge+if (right) 1 else -1,floor)
+                    assertTrue((0..255).none { c.pitHits(b,it) })
+                }
+            }
+        }
+    }
+
+    @Test fun longSpireRunsStayOptionalAndEndInOneReward() {
+        val a = Atlas()
+        var longest = 0
+        for (seed in 0..24) {
+            a.generate(seed)
+            for (z in 0 until Atlas.ZONES) {
+                val end = a.cells.single { it.zone == z && it.climb }
+                val direction = if (end.links and Way.W != 0) -1 else 1
+                val top = a.cells[end.id+Atlas.COLS]
+                assertTrue(top.heartPiece && top.links == Way.S && top.room == end.room)
+                var crossings = 0
+                var brittle = 0
+                var c = a.cells[end.id+direction]
+                while (c.course) {
+                    assertTrue(c.crossing && c.room == end.room && c.links == (Way.W or Way.E))
+                    if (c.kind == Place.CRUMBLE) brittle++
+                    crossings++
+                    c = a.cells[c.id+direction]
+                }
+                assertEquals(1,brittle)
+                assertTrue(crossings in 1..when (z) { 0 -> 4; 1,2 -> 5; else -> 6 })
+                longest = maxOf(longest,crossings)
+            }
+        }
+        assertEquals(6,longest)
+    }
+
     @Test fun aBrittleShelfWaitsForContactThenDropsAndReturns() {
         val g = game()
         val c = g.world.cells.first { it.kind == Place.CRUMBLE }
@@ -171,7 +223,7 @@ class CourseTest {
             val course = g.world.cells.filter { it.zone == z && it.course }
             assertEquals(1,course.count { it.climb })
             assertEquals(1,course.count { it.kind == Place.CRUMBLE })
-            assertTrue(course.size in 3..5)
+            assertTrue(course.size in 3..8)
         }
         for ((i,c) in pieces.withIndex()) {
             assertTrue(c.prize)
@@ -254,7 +306,7 @@ class CourseTest {
             val g = game(seed)
             g.capacity = 21
             g.health = 21
-            for (c in g.world.cells) if (c.course || c.crossing || c.kind == Place.SWITCHBACK) {
+            for (c in g.world.cells) if (c.course || c.crossing || c.wallVent || c.kind == Place.SWITCHBACK) {
                 g.visit(c,c.x+32)
                 g.cameraX = c.centerX
                 g.cameraY = c.y+105

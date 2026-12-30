@@ -43,7 +43,11 @@ class TerrainTest {
                 }
             }
         }
-        assertEquals(Contour.entries.toSet()-Contour.FLAT,seen)
+        val expected = with(Contour) {
+            setOf(CREST,WIDE_CREST,FOOTHILLS,SADDLE,TERRACES,MESA,PEAK,SCARP,WEST_BANK,EAST_BANK,
+                CAVE_WEST,CAVE_MIDDLE,CAVE_EAST,RIDGE_WEST,RIDGE_EAST,tidalBanks,lavaBanks)
+        }
+        assertEquals(expected,seen)
     }
 
     @Test fun burstCrossesTheCrownWithoutLosingSpeedOrContact() {
