@@ -60,7 +60,6 @@ internal class Patterns {
     var x = 0
     var y = 0
     var flash = 0
-    val transcendent get() = health*4 <= maximum
     val secondPhase get() = health * 2 <= maximum
 
     var pressure = 0
@@ -106,7 +105,7 @@ internal class Patterns {
         }
         val guard = if (c.trial) 4+level else 0
         val life = base+level+level/2+guard+if (hard) 1 else 0
-        return if (medium != null || c.trial) life+(life+1)/2 else life
+        return if (medium != null || c.trial) life*2 else life
     }
 
     fun enter(c: Chunk, body: Runner, relics: Int = 0) {
@@ -123,7 +122,7 @@ internal class Patterns {
                 2 -> 84+pressure*12
                 4 -> 144+pressure*18
                 5 -> 150+pressure*18
-                Empyrean.ZONE -> 324
+                Empyrean.ZONE -> 480
                 else -> Hydra.LIFE
             }
             if (hard) life+life/5 else life

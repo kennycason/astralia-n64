@@ -243,18 +243,3 @@ internal fun Astra.drawCrumble(r: RenderContext, c: Chunk) {
         }
     }
 }
-
-internal fun Astra.drawHeartPiece(r: RenderContext, c: Chunk) {
-    val x = c.pickupX+160-cameraX
-    val y = 120+cameraY-c.y-37+wave[(tick/4) and 31]/80
-    r.drawTriangle(x-9,y,x+9,y,x,y+10,INK)
-    for (side in -1..1 step 2) {
-        val l = x+if (side < 0) -9 else 1
-        r.fillRect(l,y-6,8,7,INK)
-        r.fillRect(l+1,y-5,6,6,PINK)
-        r.fillRect(l+2,y-4,3,2,PALE)
-        r.drawTriangle(x,y,x+side*8,y,x,y+8,PINK)
-    }
-    r.fillRect(x-1,y-1,2,5,GOLD)
-    if (tick and 31 < 12) r.drawStar(x+11,y-6,4,GOLD)
-}

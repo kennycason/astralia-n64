@@ -121,14 +121,16 @@ private val Chunk.fromWest get() = ventSide == Way.W
 
 // Use the rolled terrain without consuming another generator draw. Keep a
 // full jump over floor vents and the whole central climb beside wall traps.
-internal fun Chunk.chooseTrap(): Int {
+internal fun Chunk.chooseTrap(seed: Int): Int {
     // Keep both entrances and the refill at x=80 clear. A fall through
     // the overlook can be caught on either of its two side shelves.
-    if (basin == 3) return SPIKE_BED
+    if (basin == 3 && !interior) return SPIKE_BED
     if (crossing || feature || underpass || ramp || basin != 0 ||
         trail != Trail.NONE && trail != Trail.SPUR ||
         seals != 0 || shortcutWalls != 0 || lair >= 0 || medium != null || sunblade ||
         item != 0 || door >= 0 || shrine || cache || chart || shard || lift >= 0) return 0
+    val machine = machine(seed)
+    if (machine != 0 || interior) return machine
     if (links == (Way.W or Way.E) && room != 0 && wisps == 0 &&
         (trail == Trail.SPUR || zone < 2)) {
         for (i in 0 until count) {
@@ -180,8 +182,11 @@ private fun Runner.inVent(x0: Int, ground: Int, age: Int): Boolean {
 
 private fun extension(age: Int) = minOf(REACH,eruption(age))
 
-internal fun Chunk.erupting(tick: Int) = ventSide != 0 && ventAge(tick) == RISE
+internal fun Chunk.erupting(tick: Int) = if (trap.toInt() == ARC) arcAge(tick) == RISE
+    else ventSide != 0 && ventAge(tick) == RISE
 internal fun Chunk.ventHits(b: Runner, tick: Int): Boolean {
+    if (trap.toInt() == RAIL_SAW) return sawHits(b,tick)
+    if (trap.toInt() == ARC) return arcHits(b,tick)
     if (spikeBed) return b.x >= teethLeft && b.x < teethLeft+TEETH && b.y < y+16+TOOTH_HEIGHT
     if (floorVent) return b.inVent(ventX,y+16,ventAge(tick))
     if (!wallVent || b.y >= nozzleY+HALF_HEIGHT || b.y+b.height <= nozzleY-HALF_HEIGHT) return false
@@ -219,6 +224,7 @@ private fun Astra.drawWallVent(r: RenderContext, c: Chunk) {
 }
 
 internal fun Astra.drawTraps(r: RenderContext, c: Chunk) {
+    if (c.trap.toInt() == RAIL_SAW || c.trap.toInt() == ARC) return drawMachine(r,c)
     if (c.wallVent) return drawWallVent(r,c)
     val floor = cameraY+104-c.y
     if (c.spikeBed) {

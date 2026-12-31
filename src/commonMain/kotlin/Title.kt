@@ -197,6 +197,7 @@ internal fun Astra.front(r: RenderContext) {
         save.failed -> "SAVE FAILED   TRY AGAIN"
         save.invalid -> "SAVE UNREADABLE   NEW RUN TO REPLACE"
         save.available && titleRow == 0 -> if (keyboardHints) "K   BACK TO CONTINUE" else "B   BACK TO CONTINUE"
+        seedFocus && streamed -> "LEFT RIGHT   DIGIT      Z R   CHANGE"
         titleRow == 3 -> "RUN TIME ALWAYS ON PAUSE MAP"
         hard && save.enabled -> "ONE LIFE   SAVE AND QUIT ONLY"
         hard -> "TOUGHER FOES   ONE LIFE"

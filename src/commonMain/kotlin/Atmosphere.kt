@@ -89,6 +89,10 @@ internal fun Astra.landmark(r: RenderContext, c: Chunk) {
         val dx = wave[a]/11
         r.fillRect(x+dx,y+wave[(a+8) and 31]/16+dx/3,2,2,if (i%2==0) color else PETAL)
     }
+    if (c.shard) {
+        lifePickup(r,x,y,true)
+        return
+    }
     r.drawTriangle(x-9,y,x,y-13,x+9,y,INK)
     r.drawTriangle(x-9,y,x,y+13,x+9,y,INK)
     r.drawSpark(x,y,5,color)

@@ -246,14 +246,14 @@ class PlaytestTest {
                 g.draw(r)
                 assertEquals(0,r.droppedCommandCount)
                 val lines = (0 until r.commandCount).map { r.commandText(it) }
-                val header = lines.indexOf(when (g.selected) {
+                val weapon = when (g.selected) {
                     Relic.ECHO -> "ECHO"
                     Relic.RIPPLE -> "RIPPLE"
                     Relic.PRISM -> "PRISM"
                     Relic.ORBIT -> "ORBIT"
                     else -> "PULSE"
-                })
-                assertTrue(header >= 0 && r.commandField(header,2) < 30)
+                }
+                assertFalse(lines.indices.any { lines[it] == weapon && r.commandField(it,2) < 30 })
                 for (line in listOf(g.pickupTitle,g.pickupLabel,g.pickupHint)) {
                     assertTrue(line.isNotBlank() && line in lines && line.length <= 46,line)
                     val i = lines.lastIndexOf(line)

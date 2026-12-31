@@ -235,7 +235,7 @@ internal class Score {
         val battle = song === witness || song === battles[zone]
         val quiet = song === courts[zone] || song === vaults[zone] || song === home
         val reveal = battle && g.arrivalTicks > 0
-        val final = song === witness && g.fight.transcendent
+        val final = song === witness && g.fight.secondPhase
         val breakdown = reveal || final && g.fight.phaseTicks > 0 ||
             g.deathTicks > 0 || g.gateTicks > 0 || next == null
         val volume = when {

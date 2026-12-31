@@ -43,6 +43,8 @@ internal class WhiteTower {
         private set
     var portal = -1
         private set
+    var shuffledBeam = true
+        private set
     private var left = 0
     private var right = 0
 
@@ -65,7 +67,8 @@ internal class WhiteTower {
         return w.cells[Tower.id(x,floor)]
     }
 
-    fun build(w: Atlas) {
+    fun build(w: Atlas, shuffleBeam: Boolean) {
+        shuffledBeam = shuffleBeam
         dice.reset(w.seed xor 0x5a17d00d)
         left = 1+dice.nextInt(4)
         right = 7+dice.nextInt(4)
@@ -73,7 +76,9 @@ internal class WhiteTower {
         val life = 5+dice.nextInt(3)
         val bell = 9+dice.nextInt(2)
         val shrine = 11+dice.nextInt(3)
+        // Roll the original chapel first so the same seed keeps its bridges and exits.
         val beam = 15+dice.nextInt(3)
+        var beamRoom = -1
         val crown = 19+dice.nextInt(3)
         var nextBridge = 3+dice.nextInt(3)
         for (y in 0..23) {
@@ -93,7 +98,7 @@ internal class WhiteTower {
                     val guard = alcove(w,y)
                     guard.room = Tower.GUARD+when (y) { life -> 0; bell -> 1; else -> 2 }
                     guard.enemy = true
-                    if (y == beam) guard.item = Gear.HOLY
+                    if (y == beam) beamRoom = guard.id
                     if (y == life) guard.shrine = true
                     if (y == bell) bellRoom = guard.id
                 }
@@ -135,7 +140,29 @@ internal class WhiteTower {
                 c.kind = if (dice.nextInt(2) == 0) Place.CROSSING else Place.CRUMBLE
             } else if (c.floor > 0 && (c.col+c.floor)%2 == 0 && dice.nextInt(4) != 0) {
                 c.enemy = true
+            } else if (horizontal && c.floor > 0) {
+                c.trap = c.machine(w.seed).toByte()
             }
         }
+        // Sample uniformly among optional dead ends after the last layout roll.
+        // Swap the entire encounter so the reward stays guarded and the route stays open.
+        val original = w.cells[beamRoom]
+        var chapel = original
+        if (shuffleBeam) {
+            var choices = 1
+            for (id in Tower.BASE until Tower.BASE+Tower.SIZE) {
+                val c = w.cells[id]
+                if (c.cache && dice.nextInt(++choices) == 0) chapel = c
+            }
+        }
+        if (chapel !== original) {
+            original.room = 100+original.id-Tower.BASE
+            original.cache = true
+            original.enemy = false
+            chapel.room = Tower.GUARD+2
+            chapel.cache = false
+            chapel.enemy = true
+        }
+        chapel.item = Gear.HOLY
     }
 }

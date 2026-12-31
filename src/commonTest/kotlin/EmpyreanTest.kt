@@ -346,13 +346,13 @@ class EmpyreanTest {
         }
     }
 
-    @Test fun witnessKeepsTheHardModeBonusOnTheReducedBaseLife() {
+    @Test fun witnessKeepsTheHardModeBonusOnTheLongerFight() {
         val g = sky()
         g.visitWitness()
-        assertEquals(324,g.fight.maximum)
+        assertEquals(480,g.fight.maximum)
         val fight = Patterns().apply { hard = true }
         fight.enter(g.target,g.body,31)
-        assertEquals(388,fight.maximum)
+        assertEquals(576,fight.maximum)
     }
 
     @Test fun stillPointRestoresHealthAndTheWalkHomeWaitsForThePlayer() {

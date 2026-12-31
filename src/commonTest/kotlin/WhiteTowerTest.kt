@@ -26,6 +26,7 @@ class WhiteTowerTest {
     @Test fun bothRoutesReachTheCrownWithoutAnyGuardOrSecret() {
         val w = Atlas()
         val layouts = mutableSetOf<List<Int>>()
+        val beamFloors = mutableSetOf<Int>()
         for (seed in 0..63) {
             w.generate(seed)
             w.openEmpyrean()
@@ -36,7 +37,10 @@ class WhiteTowerTest {
             assertEquals(3,active.count { it.trial })
             assertEquals(1,active.count { it.chart })
             assertEquals(1,active.count { it.shrine && it.archangel })
-            assertEquals(1,active.count { it.item == Gear.HOLY && it.archangel })
+            val beam = active.single { it.item == Gear.HOLY }
+            assertTrue(beam.archangel && beam.trial && !beam.cache && !beam.shrine)
+            assertTrue(beam.links == Way.W || beam.links == Way.E)
+            beamFloors.add(beam.floor)
             assertTrue(layouts.add(active.map { it.id }))
             val reachable = mutableSetOf<Int>()
             fun explore(c: Chunk) {
@@ -53,6 +57,28 @@ class WhiteTowerTest {
             assertEquals(active.size-3,reachable.size)
             assertTrue(w.tower.rest in reachable && w.tower.portal in reachable)
             for (floor in 0..22) assertEquals(2,active.count { it.floor == floor && it.links and Way.N != 0 })
+        }
+        assertTrue(beamFloors.any { it < 5 } && beamFloors.any { it > 18 },beamFloors.toString())
+    }
+
+    @Test fun openedTowersKeepTheOriginalChapelAcrossRepeatedSaves() {
+        val disk = InMemoryPortableStorage(1968)
+        var g = Astra().apply {
+            begin(1)
+            openDeep()
+            world.cells[world.lairs[3]].boss = false
+            world.openEmpyrean(shuffleBeam = false)
+            restoreGates()
+            attachStorage(disk)
+        }
+        val original = g.world.cells.single { it.item == Gear.HOLY }
+        assertTrue(original.floor in 15..17)
+        repeat(2) {
+            assertTrue(g.save.write(g,Empyrean.ENTRY))
+            g = Astra().apply { attachStorage(disk); update(InputState().apply { set(START) }) }
+            val beam = g.world.cells.single { it.item == Gear.HOLY }
+            assertEquals(original.id,beam.id)
+            assertTrue(beam.trial && !beam.cache && !g.world.tower.shuffledBeam)
         }
     }
 
@@ -137,10 +163,17 @@ class WhiteTowerTest {
         b.advance(g)
         assertEquals(g.fight.maximum-7,g.fight.health)
         assertEquals(0,b.life)
-        g.strike(g.fight.health-g.fight.maximum/2)
-        assertTrue(g.fight.secondPhase && !g.fight.transcendent)
+        g.strike(g.fight.health-g.fight.maximum/2-1)
+        assertFalse(g.fight.secondPhase)
+        g.strike(1)
+        assertTrue(g.fight.secondPhase && g.fight.phaseTicks > 0)
+        val r = RenderContext(512)
+        r.beginFrame(320,240,true)
+        g.draw(r)
+        assertTrue((0 until r.commandCount).any { r.commandText(it) == "THE SELF" })
+        repeat(Patterns.PHASE_BREAK) { g.update(idle) }
         g.strike(g.fight.health-g.fight.maximum/4)
-        assertTrue(g.fight.transcendent && g.fight.phaseTicks > 0)
+        assertEquals(0,g.fight.phaseTicks)
     }
 
     @Test fun optionalBellSavesTheMiddleOfTheClimb() {

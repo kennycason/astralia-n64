@@ -23,7 +23,7 @@ gradle.beforeProject {
         val optimize = providers.gradleProperty("astra.optimize").orNull != "false"
         tasks.withType<Exec>().configureEach {
             if (name == "compileAstra64KotlinStatic" || name == "compileAstra64ReplayKotlinStatic" ||
-                name == "compileAstra64CrossingsKotlinStatic") {
+                name == "compileAstra64MusicKotlinStatic" || name == "compileAstra64CrossingsKotlinStatic") {
                 inputs.property("astra.optimized", optimize)
                 if (optimize) argumentProviders.add(CommandLineArgumentProvider { listOf("-opt") })
             }

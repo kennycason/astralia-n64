@@ -17,7 +17,8 @@ import kotlin.random.Random
 class Astra(
     internal val stats: Boolean = false,
     private val rolls: Random = Random.Default,
-    internal val keyboardHints: Boolean = false
+    internal val keyboardHints: Boolean = false,
+    internal val streamed: Boolean = false
 ) : PortableGame {
     override val assets: PortableAssetCatalog get() = AstraArt
     internal val world = Atlas()
@@ -176,6 +177,8 @@ class Astra(
     internal var confirming = false
     private val seedRepeat = InputRepeat(delayTicks=24,intervalTicks=4)
     private var fx = 0
+    private val soundtrack = if (streamed) Soundtrack() else null
+    private val previousButton = if (streamed) InputButton.Z else InputButton.L
     private val score = Score()
     private val combatSounds = CombatSounds()
     private val growls = IntArray(Atlas.ZONES) { AudioAssetId.sound("growl$it") }
@@ -314,9 +317,9 @@ class Astra(
         if (!seedFocus) seedDigit = -1
         else if (edges.justPressed(InputButton.LEFT)) seedDigit = if (seedDigit <= 0) code.digits-1 else seedDigit-1
         else if (edges.justPressed(InputButton.RIGHT)) seedDigit = (seedDigit+1)%code.digits
-        else if (edges.justPressed(InputButton.L) || edges.justPressed(InputButton.R)) {
+        else if (edges.justPressed(previousButton) || edges.justPressed(InputButton.R)) {
             if (seedDigit < 0) seedDigit = 0
-            seed = code.stepDigit(seed,seedDigit,pad.axis(InputButton.L,InputButton.R))
+            seed = code.stepDigit(seed,seedDigit,pad.axis(previousButton,InputButton.R))
         }
         // Only the highlighted seed accepts C input. The displayed value is
         // the exact value passed to generation, including leading zeroes.
@@ -330,10 +333,10 @@ class Astra(
     }
 
     private fun pauseInput(page: PausePage) {
-        showMoves = page == PausePage.INVENTORY && edges.isHeld(InputButton.Z)
+        showMoves = page == PausePage.INVENTORY && edges.isHeld(if (streamed) InputButton.C_UP else InputButton.Z)
         val back = edges.justPressed(InputButton.B)
         val accept = edges.justPressed(InputButton.A)
-        val previousPage = edges.justPressed(InputButton.L)
+        val previousPage = edges.justPressed(previousButton)
         val nextPage = edges.justPressed(InputButton.R)
         val before = edges.justPressed(InputButton.LEFT) || edges.justPressed(InputButton.UP)
         val after = edges.justPressed(InputButton.RIGHT) || edges.justPressed(InputButton.DOWN)
@@ -717,7 +720,6 @@ class Astra(
     internal fun strike(damage: Int, part: Int = -1, victim: Chunk = target) {
         if (victim.boss && (!inBattle || arrivalTicks > 0 || victim !== target)) return
         if (!victim.boss && !victim.enemy || victim.shielded) return
-        val wasSelf = victim.cosmic && fight.transcendent
         val wasLate = if (hydraBattle) fight.hydra.exposed else fight.secondPhase
         val hit = if (victim.boss && hydraBattle && part >= 0) fight.hydra.damage(part,damage) else damage
         if (hit == 0) return
@@ -739,8 +741,7 @@ class Astra(
             fight.health = maxOf(0,fight.health-hit)
             fight.flash = 5
             if (fight.health > 0) {
-                if (victim.boss && ((!wasLate && (if (hydraBattle) fight.hydra.exposed else fight.secondPhase)) ||
-                        victim.cosmic && !wasSelf && fight.transcendent)) {
+                if (victim.boss && !wasLate && (if (hydraBattle) fight.hydra.exposed else fight.secondPhase)) {
                     fight.changePhase(victim.zone)
                     fx = fx or 512
                 }
@@ -781,7 +782,7 @@ class Astra(
                 Relic.PLUME -> "ECHO UP SIGNAL SHAFT   LOTUS DUSK"
                 Relic.PRISM -> "UNDERTOW OPEN   TRIPLE DAMAGE"
                 Relic.ORBIT -> "BLACK KILN OPEN   KINETIC UNSEALED"
-                Relic.BLOOM -> "ROOT MEMORY OPEN   FOES DROP HEARTS"
+                Relic.BLOOM -> "ROOT MEMORY OPEN   FOES DROP LIFE"
                 else -> "STILL SEA OPEN   SLOWS ENEMY SHOTS"
             }
             val label = when (keys.countOneBits()) {
@@ -888,7 +889,7 @@ class Astra(
     }
 
     override fun update(input: InputState) {
-        step(input)
+        step(soundtrack?.controls(input) ?: input)
         if (title || complete || hard || !save.enabled) return
         // Coalesce pickups, deaths and gate changes within one simulation tick.
         // Quiet exploration needs at most one deferred write every 30 seconds.
@@ -1112,7 +1113,7 @@ class Astra(
             c.shrine = false
             capacity++
             health = capacity
-            announce("HEART SHRINE","HEALTH RESTORED","MAX HEALTH INCREASED")
+            announce("LIFE STAR","HEALTH RESTORED","MAX HEALTH INCREASED")
         }
         if (c.heartPiece && atShrine && body.grounded) {
             c.cache = false
@@ -1121,9 +1122,9 @@ class Astra(
             if (madeHeart) capacity++
             health = capacity
             val hint = when (heartPieces%3) {
-                1 -> "HEART PIECE   1 OF 3"
-                2 -> "HEART PIECE   2 OF 3"
-                else -> "3 PIECES   MAX HEALTH INCREASED"
+                1 -> "LIFE SHARD   1 OF 3"
+                2 -> "LIFE SHARD   2 OF 3"
+                else -> "LIFE STAR   MAX HEALTH INCREASED"
             }
             announce(if (c.trail == Trail.REFUGE) "REFUGE" else "HEART SPIRE",hint,"HEALTH RESTORED")
         } else if (c.cache && !c.trial && !c.heartPiece && atShrine && health < capacity) {
@@ -1233,7 +1234,11 @@ class Astra(
     }
 
     override fun audio(audio: AudioContext) {
-        score.play(this,audio)
+        if (soundtrack == null) score.play(this,audio) else soundtrack.play(this,audio)
+        playEffects(audio)
+    }
+
+    internal fun playEffects(audio: AudioContext) {
         if (fx and 1024 != 0)
             score.crystalNote(audio,if (gateTicks > 0) (gateTicks-GATE_HOLD)/20-1 else 5-(releaseTicks-102)/16)
         for (i in sounds.indices) if (fx and (1 shl i) != 0) audio.cue(sounds[i], levels[i])
@@ -1242,6 +1247,9 @@ class Astra(
         fx = 0
     }
 
-    override fun draw(render: RenderContext) = drawAstra(render)
+    override fun draw(render: RenderContext) {
+        drawAstra(render)
+        soundtrack?.draw(this,render)
+    }
     override fun cleanup() {}
 }

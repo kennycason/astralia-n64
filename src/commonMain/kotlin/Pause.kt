@@ -60,12 +60,16 @@ private fun Astra.settings(r: RenderContext) {
         r.fillRect(34,168,2,35,MINT)
     }
     timerOption(r,48,180,settingsRow == 2)
-    r.center(if (keyboardHints) "SPACE SELECT   K BACK" else "A SELECT   B BACK",218,PALE)
+    r.center(when {
+        keyboardHints -> "SPACE SELECT   K BACK"
+        streamed -> "A SELECT  B BACK   L TRACK  HOLD L 3S ON/OFF"
+        else -> "A SELECT   B BACK"
+    },218,PALE)
 }
 
 internal fun Astra.drawPause(r: RenderContext, page: PausePage) {
     r.clear(INK)
-    r.key(if (keyboardHints) "Q" else "L",17,14,VIOLET)
+    r.key(if (keyboardHints) "Q" else if (streamed) "Z" else "L",17,14,VIOLET)
     r.key(if (keyboardHints) "E" else "R",291,14,VIOLET)
     r.drawTriangle(33,17,37,13,37,21,VIOLET)
     r.drawTriangle(287,17,283,13,283,21,VIOLET)
@@ -132,7 +136,7 @@ private fun RenderContext.legend(local: Boolean) {
         mapSkull(95,203,false)
         drawText("BEATEN",102,200,MINT,1)
         cross(231,201)
-        drawText("HEART",239,200,PALE,1)
+        drawText("LIFE",239,200,PALE,1)
     }
     val open = if (local) 127 else 144
     val locked = if (local) 187 else 181

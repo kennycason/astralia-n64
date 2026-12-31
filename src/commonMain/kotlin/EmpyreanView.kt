@@ -190,9 +190,9 @@ internal fun Astra.drawEmpyrean(r: RenderContext) {
             r.nimbus(x,y,17,MINT)
             r.drawStar(x,y,9,PALE)
         }
-        if (c.shielded) drawTraps(r,c)
+        if (c.shielded || c.trap.toInt() != 0) drawTraps(r,c)
         if (c.enemy) angel(r,c)
-        if (!c.enemy && (c.cache || c.shrine)) drawHeartPiece(r,c)
+        if (!c.enemy && (c.cache || c.shrine)) drawLifePickup(r,c)
         if (c.id == world.tower.home) homeLight(r,c)
         if (c.exits and Way.N != 0) {
             val x = c.centerX-cameraX+160
@@ -261,14 +261,14 @@ private fun Astra.witnessFace(r: RenderContext) {
     val t = releaseTicks
     val x = fight.x+160-cameraX+if (t < 0) 0 else wave[(t*5) and 31]/64
     val y = cameraY+120-fight.y
-    val second = fight.secondPhase
+    val opening = fight.windup > 0
     val light = if (fight.flash > 0 && t < 0) PINK else IVORY
-    if (fight.transcendent) {
+    if (fight.secondPhase) {
         self(r,x,y,light)
         if (t < 0 && (fight.windup > 0 || fight.phaseTicks > 0)) r.nimbus(x,y,52-fight.windup,PINK)
         return
     }
-    val edge = if (second) PINK else GOLD
+    val edge = if (opening) PINK else GOLD
     val radius = if (t < 0) 78-fight.windup else 78-t
     val tilt = 36+fight.drift(tick,6)/14
     for (side in -1..1 step 2) {
@@ -282,7 +282,7 @@ private fun Astra.witnessFace(r: RenderContext) {
             r.drawLine(x+u,h,x+v,k,color)
             if (i%4 == 0) r.fillRect(x+u-1,h-1,3,3,light)
         }
-        if (!second) continue
+        if (!opening) continue
         for (i in 0..2) {
             val a = tick+96*i+if (side < 0) 48 else 0
             val dx = fight.drift(a,9)*radius/256
@@ -297,9 +297,8 @@ private fun Astra.witnessFace(r: RenderContext) {
             r.fillRect(u,v-3,2,3,PALE)
         }
     }
-    // A tall split crown over a porcelain face. Its third eye opens in
-    // the second phase and tracks the pilgrim during windup.
-    val split = if (second) 6 else 1
+    // The third eye tracks the pilgrim during windup before the mask falls.
+    val split = if (opening) 6 else 1
     for (s in -1..1 step 2) {
         val u = x+s*split
         val tip = u+s*29
@@ -309,12 +308,12 @@ private fun Astra.witnessFace(r: RenderContext) {
         r.drawTriangle(tip,y-10,tip+s*4,y-42,u+s*13,y-22,INDIGO_SKY)
         r.drawTriangle(u,y+38,tip,y-11,u+s*14,y+33,AMETHYST)
         r.drawTriangle(u+s*3,y+6,tip-s*4,y-9,u+s*7,y-4,INK)
-        r.fillRect(u+s*11-2,y-4,4,5,if (second) PINK else LAPIS)
+        r.fillRect(u+s*11-2,y-4,4,5,if (opening) PINK else LAPIS)
         r.drawTriangle(u,y+16,u+s*8,y+11,u,y+29,INDIGO_SKY)
         r.drawTriangle(x-12,y-19,x,y-19+s*10,x+12,y-19,INK)
-        if (second) r.drawTriangle(x-9,y-19,x,y-19+s*6,x+9,y-19,GOLD)
+        if (opening) r.drawTriangle(x-9,y-19,x,y-19+s*6,x+9,y-19,GOLD)
     }
-    if (second) r.fillRect(x+(body.x-fight.x).coerceIn(-64,64)/16-2,y-24,4,10,INK)
+    if (opening) r.fillRect(x+(body.x-fight.x).coerceIn(-64,64)/16-2,y-24,4,10,INK)
     if (t < 0 && fight.phaseTicks > 0) r.nimbus(x,y,49+fight.phaseTicks%42,PALE)
     if (t < 0 && fight.windup > 0) {
         for (i in 0..31 step 4) {

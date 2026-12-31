@@ -67,7 +67,7 @@ internal val Chunk.throne get() = temple && room == Empyrean.THRONE
 internal val Atlas.ascended get() = cells[Empyrean.ENTRY].cosmic
 internal fun Atlas.skyThreshold(c: Chunk) = ascended && (c.id == lairs[3]+1 || c.id == Empyrean.ENTRY)
 
-internal fun Atlas.openEmpyrean() {
+internal fun Atlas.openEmpyrean(shuffleBeam: Boolean = true) {
     if (ascended) return
     for (i in 0..Empyrean.THRONE) {
         if (i in 4 until Empyrean.SHRINE) continue
@@ -78,7 +78,7 @@ internal fun Atlas.openEmpyrean() {
         c.cache = i == Empyrean.SHRINE
         if (i != 0 && i != Empyrean.SHRINE) join(c.id-1,c.id)
     }
-    tower.build(this)
+    tower.build(this,shuffleBeam)
 }
 
 // The elevated passage leaves every generated route through Iris intact.
@@ -132,7 +132,7 @@ internal fun Patterns.witness(c: Chunk, body: Runner) {
     x += (goal-x).coerceIn(-speed,speed)
     val dip = minOf(beat-88,166-beat).coerceIn(0,36)
     y += (c.y+132+drift(patternTick,7)/12-dip*2-y).coerceIn(-4,4)
-    if (transcendent && beat == 137) {
+    if (secondPhase && beat == 137) {
         for (i in 0..31 step 4) spoke(i+turn*3+2,385)
     }
     when (beat) {

@@ -21,7 +21,7 @@ class AstraReplay : PortableReplay<Astra>(Astra(true)) {
         private const val BATTLE = 1750
         private const val EYE = 660
         private const val HALLS = INTRO+5*BATTLE+GATE_DURATION+EYE
-        private const val ASCENT = 3800
+        private const val ASCENT = 4400
         const val LENGTH = COURT + TUNNEL + SIGNAL + FORGE + TOUR + HALLS + ASCENT + Finale.REST + 90
     }
     private val order = intArrayOf(1,4,2,5,3)
@@ -355,13 +355,14 @@ class AstraReplay : PortableReplay<Astra>(Astra(true)) {
         } else if (segment < HALLS+ASCENT) {
             if (!game.world.ascended) fail()
             // Allow a full collapse after a late kill, then pick up
-            // the actual heart shrines before the last encounter.
+            // the six Life Stars and six vault memories for the longer duel.
             val n = segment-HALLS-Finale.IRIS
-            if (n in 0 until Atlas.ZONES*12 && n%12 == 0) {
-                val shrine = game.world.cells.first { it.shrine && it.zone == n/12 }
-                place(shrine,shrine.pickupX,shrine.y+16)
-            } else if (n >= Atlas.ZONES*12) {
-                val walk = n-Atlas.ZONES*12
+            if (n in 0 until Atlas.ZONES*24 && n%12 == 0) {
+                val memory = n%24 == 12
+                val c = game.world.cells.first { it.zone == n/24 && (if (memory) it.shard else it.shrine) }
+                place(c,if (memory) c.centerX else c.pickupX,c.y+16)
+            } else if (n >= Atlas.ZONES*24) {
+                val walk = n-Atlas.ZONES*24
                 if (walk == 0) {
                     val bridge = game.world.cells[game.world.lairs[3]+1]
                     place(bridge,bridge.centerX-64,bridge.y+96)

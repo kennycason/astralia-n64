@@ -91,8 +91,8 @@ internal fun Astra.ivoryHalls(r: RenderContext) {
 // Fold a rotating rosette through nested diamonds. Each ring traces a
 // different phase, with a much quieter central opening behind the duel.
 internal fun Astra.mirrors(r: RenderContext, crown: Boolean) {
-    val self = inBattle && fight.transcendent
-    val eclipse = inBattle && fight.secondPhase && !self
+    val self = inBattle && fight.secondPhase
+    val eclipse = inBattle && !self && fight.windup > 0
     r.verticalGradient(if (self) VESPER else INK,when {
         self -> BLUE
         eclipse -> DUSK

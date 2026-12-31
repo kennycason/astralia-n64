@@ -184,20 +184,7 @@ private fun Astra.scenery(r: RenderContext) {
             val glint = 4-abs((tick and 31)-16)/2
             if (glint > 1) r.drawStar(x+if (tick and 32 == 0) 12 else -12,y-8,glint,PALE)
         }
-        if (c.shrine) {
-            if (r.supportsWorld3D) {
-                window.anchored(r,Art.ROOT,c.pickupX,c.y+16,8)
-                window.mesh(r,Art.PRISM,c.pickupX,c.y+37+abs((tick and 63)-32)/5,2,(tick*6) and 1023)
-            } else {
-                r.fillRect(l+c.pickupX-5,floor-c.y-50,10,30,MINT)
-                r.fillRect(l+c.pickupX-15,floor-c.y-40,30,10,MINT)
-            }
-        }
-        if (c.heartPiece) drawHeartPiece(r,c)
-        else if (c.cache) {
-            if (r.supportsWorld3D) window.mesh(r,Art.PLUME,c.pickupX,c.y+34,0,(tick*8) and 1023,scale=600)
-            else r.fillRect(l+c.pickupX-4,floor-c.y-38,8,8,GOLD)
-        }
+        if (c.shrine || c.cache) drawLifePickup(r,c)
         if (c.slideGate) {
             val u = l+c.x+c.tunnelLeft+32
             val v = floor-c.y-16
@@ -519,29 +506,9 @@ internal fun Astra.drawAstra(r: RenderContext) {
     }
     val top = if (stats) 27 else 9
     r.fillRect(9,top,116,20,INK)
-    val spacing = minOf(10,54/capacity)
-    val pipWidth = maxOf(1,spacing-2)
-    for (i in 0 until capacity) {
-        val color = when {
-            i < health -> if (hitTicks > 30 && lostHearts != 0) PALE else PINK
-            hitTicks > 0 && i < health+lostHearts -> if (hitTicks > 24) PALE else GOLD
-            else -> 0xff60444b.toInt()
-        }
-        val x = 15+i*spacing
-        r.fillRect(x,top+5,pipWidth,7,color)
-        if (hitTicks > 0 && i >= health && i < health+lostHearts) {
-            r.fillRect(x,top+5,pipWidth,7-hitTicks/5,0xff60444b.toInt())
-            val age = 36-hitTicks
-            if (age < 18) for (s in -1..1 step 2) {
-                val u = x+spacing/2+s*(age/2+1)
-                r.fillRect(u,top+8+age*age/15,2,3-age/6,if (s < 0) PINK else GOLD)
-            }
-        }
-    }
+    lifeMeter(r,top)
     if (save.failed) r.key("SAVE FAILED",15,top+33,PINK)
-    val weapon = when (selected) { Relic.HOLY -> "HOLY"; Relic.PRISM -> "PRISM"; Relic.ORBIT -> "ORBIT"; Relic.ECHO -> "ECHO"; Relic.RIPPLE -> "RIPPLE"; else -> "PULSE" }
     for (i in 0 until missileCount) r.fillRect(114-i*6,top+23,4,3,if (i < missiles.active) PINK else GOLD)
-    r.drawText(weapon,73,top+5,if (owned and 1 == 0) GOLD else MINT,1)
     if (showTimer) {
         val width = elapsedTimeWidth(runTicks)
         val panel = maxOf(50,width+6)
@@ -561,7 +528,7 @@ internal fun Astra.drawAstra(r: RenderContext) {
     }
     val warning = when {
         !inBattle || arrivalTicks > 0 -> ""
-        fight.phaseTicks > 0 && target.cosmic && fight.transcendent -> "THE SELF"
+        fight.phaseTicks > 0 && target.cosmic && fight.secondPhase -> "THE SELF"
         fight.phaseTicks > 0 -> if (hydraBattle) "EYE OPENING" else "PHASE TWO"
         fight.laser.remaining > 0 -> fight.laser.cue
         fight.hazard.attack != null -> fight.hazard.attack?.cue.orEmpty()
@@ -586,7 +553,7 @@ internal fun Astra.drawAstra(r: RenderContext) {
     if (showPickup) pickupBanner(r)
     val text = when {
         hydraBattle && fight.hydra.exposed -> "IRIS   EYE EXPOSED"
-        inBattle && target.cosmic && fight.transcendent -> "THE WITNESS   SELF"
+        inBattle && target.cosmic && fight.secondPhase -> "THE WITNESS   SELF"
         inBattle -> Atlas.guardians[target.zone]
         showPickup -> ""
         here.archangel && here.trial -> "ARCHANGEL"

@@ -135,7 +135,12 @@ internal fun Astra.drawInventory(r: RenderContext) {
     }
     r.drawCenteredText(kind,DETAIL,118,tint)
     describe(r,item)
-    r.drawText("HEART PIECES",158,200,VIOLET,1)
+    r.drawText("LIFE SHARDS",158,200,VIOLET,1)
+    val pieces = if (heartPieces == 12) 3 else heartPieces%3
+    for (i in 0..2) {
+        val x = 277+i*6
+        r.drawTriangle(x-3,207,x,200,x+3,207,if (i < pieces) lifeColor(i*10) else RULE)
+    }
     r.drawDecimalRight(heartPieces,250,200,PINK)
     r.drawText("/12",250,200,PALE,1)
     if (inv.count > 1) {
@@ -147,8 +152,8 @@ internal fun Astra.drawInventory(r: RenderContext) {
         r.key(if (keyboardHints) "SPACE" else "A",if (keyboardHints) 72 else 90,218,GOLD)
         r.drawText("EQUIP",if (keyboardHints) 112 else 106,218,GOLD,1)
     }
-    r.key(if (keyboardHints) "SHIFT" else "Z",if (keyboardHints) 150 else 153,218,MINT)
-    r.drawText("MOVES",if (keyboardHints) 190 else 170,218,PALE,1)
+    r.key(if (keyboardHints) "SHIFT" else if (streamed) "C UP" else "Z",if (keyboardHints || streamed) 150 else 153,218,MINT)
+    r.drawText("MOVES",if (keyboardHints || streamed) 190 else 170,218,PALE,1)
     r.key(if (keyboardHints) "ENTER" else "START",228,218,VIOLET)
     r.drawText("RESUME",268,218,PALE,1)
 }
@@ -219,7 +224,7 @@ private fun Astra.describe(r: RenderContext, item: Item) {
             if (keys) "TURNS GOLD. PRESS K" else "TURNS GOLD. PRESS B",
             "TO ADD 5 DAMAGE TO", "THE CENTER SHOT.")
         Item.PLUME -> r.lines("LANTERN DEFEATED.", "ECHO IS UP SIGNAL SHAFT", "ONE SCREEN EAST OF THE", "STAR OBSERVATORY.")
-        Item.BLOOM -> r.lines("WHILE YOU ARE HURT,", "EVERY ENEMY YOU DEFEAT", "DROPS A HEART.")
+        Item.BLOOM -> r.lines("WHILE YOU ARE HURT,", "EVERY ENEMY YOU DEFEAT", "DROPS A LIFE TRIANGLE.")
         Item.FROST -> r.lines("ENEMY SHOTS MOVE", "A QUARTER SLOWER.", "ALWAYS ACTIVE.")
     }
 }

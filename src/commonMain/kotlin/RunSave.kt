@@ -7,7 +7,7 @@ import com.kengine.storage.PortableStorage
 private const val LEGACY = 0x41535401
 private const val VERSION = 0x41535402
 private const val CELLS = Atlas.COLS*Atlas.ROWS
-private const val ROOMS = 84 // 20 words and one reserved word
+private const val ROOMS = 84 // 21 words, including the tower layout flag
 // The old three sky rows provide 135 bytes. Three bit planes cover 300
 // tower cells. The approach moves to 115..118 and the shrine stays at 121..127.
 private const val SKY = ROOMS+Atlas.SURFACE*Atlas.COLS
@@ -154,6 +154,8 @@ internal class RunSave {
         put(68,g.lessons.seen)
         put(72,if (g.deathTicks > 0) g.capacity else g.health)
         put(76,if (g.deathTicks > 0) 0 else g.ward)
+        // The reserved word was zero in saves with the fixed beam chapel.
+        put(80,if (!world.ascended || world.tower.shuffledBeam) 1 else 0)
         data.fill(0,WALLS)
         data.fill(0,SKY,SKY+135)
         for (c in world.cells) {
@@ -197,7 +199,7 @@ internal class RunSave {
     fun restore(world: Atlas): Int {
         for (z in world.lairs.indices) world.cells[world.lairs[z]].boss = wins and (1 shl z) == 0
         if (wins and 8 != 0) {
-            world.openEmpyrean()
+            world.openEmpyrean(shuffleBeam = get(0) == LEGACY || get(80) == 1)
             world.cells[world.tower.hall].boss = wins and 64 == 0
         }
         val legacy = get(0) == LEGACY

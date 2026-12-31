@@ -42,16 +42,16 @@ generator can give that seed a different map in a later build.
 | Add or subtract 1 | C-up / C-down | U / I |
 | Add or subtract 100 in decimal | C-right / C-left | V / C |
 | Choose a hex digit | Right / Left | Right / Left |
-| Change just that digit | R / L | E / Q |
+| Change just that digit | R / Z | E / Q |
 | Return to New Run | Up or A | Up or Space |
 
 Hold a C-button for repeat. For the map below, use Right to select each digit
-and the shoulders to dial in **1AF142**. Values wrap from FFFFFF to 000000.
+and R or Z to dial in **1AF142**. Values wrap from FFFFFF to 000000.
 
 ### Pause and inventory
 
 **Start** pauses or resumes, even while holding Z. Pause opens the map
-for your current location. Use **L / R** to move between **Surface**,
+for your current location. Use **Z / R** to move between **Surface**,
 **Interior**, **Inventory** and **Settings**. To reach Inventory, press R twice
 from Surface or once from Interior.
 On Mac, use **Enter** to pause and **Q / E** to change pages.
@@ -70,13 +70,13 @@ a larger version. The map keeps the contents of pink dots
 a surprise.
 
 Each pickup gets a winged banner at the bottom for a few seconds. It stays
-there as you jump or fall, leaving your health, weapon and minimap visible.
+there as you jump or fall, leaving your health and minimap visible. Check Inventory for the beam name.
 Inventory starts with Pulse and shows only what you have collected. It
 highlights your latest pickup. Move up or down to read what each item
 does and how to use it. The gold star marks the equipped beam. Press
 **A** (Space on Mac) on another beam to equip it. Browsing keeps your
 current weapon, and passive effects work automatically.
-Hold **Z** (Shift on Mac) in Inventory for a movement guide. Release it
+Hold **C-up** (Shift on Mac) in Inventory for a movement guide. Release it
 to keep browsing. Movement tips appear once per run, even across deaths.
 You can always check a locked doorway or a sealed passage again.
 
@@ -219,8 +219,8 @@ The atlas begins with one screen. Walking reveals each screen you visit.
 A **MAP** signal fills in the surface and court of its biome. Bright rooms
 are explored and dim ones are newly charted. The vault stays hidden until
 you explore it or find its **vault memory**. This reveals the rest of the
-vault, adds one heart to your maximum and refills your health once per run.
-A district signal marks each remaining surface upgrade and heart piece
+vault, adds one life triangle to your maximum and refills your health once per run.
+A district signal marks each remaining surface upgrade and Life Shard
 with a pink dot. A lone dot in the dark hints at a hidden prize. You still have to
 find the way in. Hidden weapon paths and health refuges appear as you
 walk into them. You can finish the game with Pulse.
@@ -240,11 +240,11 @@ the guardian’s skull, even if you haven't explored the route yet.
 After the fight, a broken mint skull marks the same arena
 on the surface map and minimap. While you're inside, a white frame
 surrounds the skull and a short line marks your half of the arena.
-Mint crosses mark heart shrines.
+Mint crosses mark Life Star shrines.
 Pale arches are open doors and pink arches are locked. A pink bar across
 a passage marks a guardian seal. Gatehouses and passage locks name the
 guardian to defeat. Gold cracks and low vents lead to optional routes.
-Each heart shrine refills your health and adds a heart. Two or three mint ticks
+Each Life Star refills your health and adds a triangle. Two or three mint ticks
 below a gear room suggest a jump sequence. Gold ticks there point to a
 floor switch. A vertical burst can clear the gap even without wings.
 
@@ -341,9 +341,15 @@ jet or a row of spikes. The arrow flashes pink before the trap fires.
 Climb near the middle or wait for the spikes to pull back. You can run
 under both kinds of trap.
 
-Medium patrols and duel guards get a 50% health bonus, rounded up.
-The bonus applies after district, victory and difficulty bonuses. Their
-attack timing and damage stay the same.
+Watch for spinning saws on short rails and paired lightning nodes in
+the six districts and the White Tower. Jump across the rail when the saw
+moves toward you. Dots travel inward from both nodes for just over half
+a second before the lightning strikes. Jump the arc or wait outside the
+nodes until the flash ends. The violet nodes are safe while they recharge.
+
+Medium patrols, duel guards and archangels have double their base health
+after district, victory and difficulty bonuses. Their attack timing
+and damage stay the same.
 
 | District | Enemy | How to dodge |
 |---|---|---|
@@ -357,16 +363,36 @@ attack timing and damage stay the same.
 ### The six districts and the Empyrean
 
 Each district has a second family of enemies. Aim for the golden eye in the
-middle. Each district has its own instrument, with separate themes for the
-surface, court, vault and guardian. A steady kick connects the themes
-and keeps time on every pause page. The sky and music wait for you to
-cross into the next district, so stepping back across a boundary keeps
-the same song. The new melody enters on the next beat. Drift returns
-at the ending.
+middle.
+
+### Soundtrack
+
+The N64 soundtrack starts in **Auto** with The Sky Below on the title
+screen. In play, the music follows the district sky once you cross the
+boundary. Stepping back before the sky changes keeps the current track.
+
+| Area | Track |
+|---|---|
+| Lotus Dusk | The Sky Below |
+| Tidal Vault | Undertow |
+| Cinder Wood | Afterglow |
+| Spore Hollow | Already Here |
+| Rime Choir | The Still Sea |
+| Violet Deep | Quiet Machine |
+| White Tower and the Empyrean | Infinite Mirrors |
+
+Tap **L** to pick a song in table order, then return to **Auto** after
+Infinite Mirrors. A selected song loops across areas, battles and menus.
+Hold **L for three seconds** to switch music off or back on. The game
+remembers the selection while muted. Effects and crystal notes still play.
+Track names and mode changes appear for 1.2 seconds. Restarting the ROM
+resets the selection to Auto.
+
+### District landmarks
 
 Inside a gatehouse, the district sky shows through a row of pointed
-windows. A pair of amber lamps marks the inside of the doorway. The
-drums soften and dust drifts across the room.
+windows. A pair of amber lamps marks the inside of the doorway. Dust
+drifts across the room.
 
 The opening shore and Tidal Vault look out over a line of broken cliffs
 and a signal mast. Watch the distant lights move behind the pillars of
@@ -396,7 +422,7 @@ where you can sprint past blue waterfalls and back into daylight.
 
 Guardian victories raise the pressure on routes outside Lotus Dusk. Later enemies fire earlier, aimed shots move faster and
 the grace period after a hit falls from 90 ticks to 60 on CHILL. Gear and
-extra hearts never raise the difficulty. The Lantern rests for a second
+extra life triangles never raise the difficulty. The Lantern rests for a second
 between sequences. Later guardians recover more quickly, down to two
 thirds of a second for Iris on CHILL. Shots already in flight keep moving.
 At half health the first five guardians clear their attacks and give you two
@@ -408,7 +434,7 @@ close in for three quarters of a second before the beam fires for a quarter
 second. You can cross the lines safely while they close. The upper right
 shows which way to dodge. Stray bullets clear when a beam is marked.
 In the second half of Spore Hollow, Rime Choir, Violet Deep and Empyrean fights,
-**X2** warns that the marked attack costs two hearts.
+**X2** warns that the marked attack costs two life triangles.
 You can pass through a moving guardian safely except during the Ash Stag's
 marked charge and the Bell Warden's downward slam.
 
@@ -428,10 +454,12 @@ are enough to climb. Hold **Down + A** to fall through several platforms
 and release to catch the next one.
 
 Three optional archangels guard dead ends. Their doors close once you
-step inside. The first guards a permanent heart. The second awakens the
-**Quiet Bell**, refilling health and giving you a checkpoint halfway up.
-The last guards the **Holy Beam**. The **Still Point** restores health
-and sets a checkpoint just before the last hall.
+step inside. One guards a Life Star. Another awakens the **Quiet Bell**,
+refilling health and giving you a checkpoint halfway up. The **Holy Beam**
+can turn up in a side chapel anywhere from the lower galleries to the
+upper reaches. Its archangel moves with it. The seed fixes its location.
+Saves that already opened the tower in v0.24 keep the original chapel.
+The **Still Point** restores health and sets a checkpoint before the last hall.
 
 For the **Sun Shrine**, follow a side branch about halfway up the tower.
 The door can be on either side. Tap **Up** under the star to enter. The spring is
@@ -449,12 +477,12 @@ through. Watch for a pink flash before the attack.
 | Wheel | Two rings of shots | Step through the first gap, then move over for the second. |
 | Cantor | Five falling notes | Leave the spot where you stood when the warning began. |
 
-The Witness has 324 health on CHILL and 388 on HARD. Aim at the mask.
-When the rings draw in, prepare to dodge the volley. At half health the
-sky goes dark, a third eye opens and a second fan comes from the other
-side of the mask. Watch for the converging chimes and the opening in
-the eclipse. At one quarter health the mask falls away. Aim for the
-light in the figure’s chest and watch for an extra ring of shots.
+The Witness has 480 health on CHILL and 576 on HARD. Aim at the mask.
+When the third eye opens and the rings draw in, prepare to dodge the
+volley. At half health the mask falls away and the second phase begins.
+Aim for the light in the figure’s chest. Watch for a second fan from
+the opposite side, an extra ring of shots, the converging chimes and
+the opening in the eclipse.
 
 After the Witness dissolves and the crystals rise, walk east to the
 house. You can still turn back. **Tap Up at the light** when you are
@@ -469,8 +497,7 @@ return to the title.
 The guardian's gold life meter turns pink at half health.
 Skulls above the doorways mark both ends of a hall. Horns mark the
 fight with Iris. You can turn back under the skull. Once you move
-fully inside, the shutters fall and the shafts close. The music fades
-under the guardian’s growl. Shards gather around an eye that bursts open
+fully inside, the shutters fall and the shafts close. The guardian growls. Shards gather around an eye that bursts open
 to reveal the guardian. You can move and aim during the reveal. Attacks
 on both sides wait until it ends. Both halves of
 the 640 × 240 arena stay connected, so you can run the full width without
@@ -479,13 +506,13 @@ color. Victory immediately reopens the doors and refills your health.
 If you die, the approach reopens and the guardian is at full health on your
 next visit.
 
-Red sparks and embers falling from the heart meter signal damage. A mint ring means
-Sun Ward blocked the hit. At zero hearts, Astra bursts into shards and
+Red sparks and embers falling from the life meter signal damage. A mint ring means
+Sun Ward blocked the hit. At zero health, Astra bursts into shards and
 a blue spark rises from the spot. The return takes about two and a half seconds.
 
 **Progress lasts for this run.** In CHILL, death returns you to the last
 guardian you defeated or the start. Above Iris the sky bridge, Quiet Bell and Still Point
-serve as checkpoints. You keep equipped weapons, relics, gear, extra hearts, heart pieces, cleared
+serve as checkpoints. You keep equipped weapons, relics, gear, life upgrades, Life Shards, cleared
 enemies, shortcuts, maps, awakenings, crystals and memories. Reusing the seed recreates the
 same layout with fresh encounters.
 
@@ -498,6 +525,11 @@ same layout with fresh encounters.
 
 ## Controls
 
+The N64 column describes the seven-song cartridge. In builds with the
+sequenced score, L goes back a page, lowers the selected seed digit and
+aims diagonally down while firing. Hold Z for the Inventory guide in those
+builds. The Mac preview uses the keyboard column.
+
 | Action | N64 | Mac keyboard |
 |---|---|---|
 | Move | D-pad or stick | Arrows or WASD |
@@ -508,7 +540,7 @@ same layout with fresh encounters.
 | Fire continuously | Hold B | K or B |
 | Strafe while keeping your facing | Hold Z + R | Hold Shift + E |
 | Plant feet and aim | Hold R and aim with stick or D-pad | Hold E and use arrows |
-| Aim diagonally down | L while firing | Q while firing |
+| Aim diagonally down | Hold R and point diagonally down while firing | Q while firing |
 | Low dash after collecting Slide | Down + A on solid ground | Down + Space |
 | Echo / Ripple | C-up / C-down | U / I |
 | Prism / Orbit | C-left / C-right | C / V |
@@ -518,10 +550,12 @@ same layout with fresh encounters.
 | Enter a door or use an instrument while grounded, with B and R released | Tap Up or flick the stick up | Up or W |
 | Leave a sky memory or meditation | A, B or Start | Space, K or Enter |
 | Pause or resume | Start | Enter |
-| Change pause page | L / R | Q / E |
+| Next track or Auto | Tap L | — |
+| Toggle music | Hold L for 3 seconds | — |
+| Change pause page | Z / R | Q / E |
 | Swap the two maps directly | C-left or C-right | C or V |
 | Browse inventory | Stick or D-pad up / down | Up / Down |
-| Show movement guide in Inventory | Hold Z | Hold Shift |
+| Show movement guide in Inventory | Hold C-up | Hold Shift |
 | Equip a highlighted beam | A | Space |
 | Choose / back out of a pause menu | A / B | Space / K |
 
@@ -582,7 +616,7 @@ guard to reveal the pickup on the right. Drop back through the bridge with
 | F | Firefly | Tidal Vault surface, Breaker and double jump | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | Cinder Wood surface, Breaker and double jump | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
 | R | Ripple | Lotus Dusk surface. Slide under a low gold gate, climb the shaft and defeat the Petal Mantis. | Four orbiting lights trace an expanding ring that pierces wisps. Walls stop them. |
-| H | Holy Beam | Defeat the archangel at the end of a Golden Tide side passage. | Pierces ordinary enemies for four damage. Deals seven to the Witness. Equips on pickup. Use Inventory to switch back. |
+| H | Holy Beam | Defeat the archangel in the hidden beam chapel of the White Tower. | Pierces ordinary enemies for four damage. Deals seven to the Witness. Equips on pickup. Use Inventory to switch back. |
 | M | Seeker pods | Hidden climbs in Tidal, Cinder, Spore and Rime | Each pod adds one simultaneous homing missile, up to four. |
 
 At 60 ticks per second, Pulse fires every 10 ticks, Orbit and Ripple
@@ -593,12 +627,19 @@ Beams travel up to 540 pixels. Echo can travel up to 864 pixels and keeps
 ricocheting until it hits a target or runs out of time. Its trail turns gold
 at 4× damage. Each further bounce still adds 1×. Lance adds five damage once on hit.
 
-### Heart pieces and high ledges
+### Life Shards and high ledges
 
-Each district hides **two heart pieces**. Slide into a refuge for one.
-Climb the Heart Spire for the other. Each piece restores your health,
-and every third piece adds a heart to your maximum for the rest of the run.
-You can collect all 12 at full health. Inventory tracks your total.
+The life meter uses alternating upright and inverted triangles. The colors
+cycle across your remaining health. Empty triangles are dark. A small, loose rainbow
+triangle restores one unit of health, whether you find it in the world,
+in the tower or after defeating an enemy.
+
+Each district hides **two Life Shards**. Slide into a refuge for one.
+Climb the Heart Spire for the other. Look for a large, faceted triangle
+mounted on the same statue as a **Life Star**. One shard refills your
+health. Three form a complete star. Each star adds one triangle to your
+maximum for the rest of the run. Inventory tracks all 12 shards and shows
+your progress toward the next star. You can collect shards at full health.
 
 The route to each spire spans three to eight screens. The longest routes
 link six crossings before the climb. Jump over pink spikes, bubbling
@@ -622,7 +663,7 @@ and overlooks. The spikes stand 20 to 28 pixels tall.
 
 | Districts | Climb | Try this |
 |---|---|---|
-| Lotus Dusk and Tidal Vault | Hanging Garden | Double jump onto the high shelf. Jump again to reach the heart. |
+| Lotus Dusk and Tidal Vault | Hanging Garden | Double jump onto the high shelf. Jump again to reach the shard. |
 | Cinder Wood and Spore Hollow | Launch Well | Run with **Z**, tap **Down** at full speed, then **Up + R** to launch. A triple jump works too. |
 | Rime Choir and Violet Deep | Needle Shaft | Jump up the middle, steer into a wall, then tap away and **A**. Alternate walls to climb. |
 
@@ -694,6 +735,22 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   `-Pastra.stats=true` to show performance counters. The game and replay
   use Kotlin/Native optimization by default. Pass `-Pastra.optimize=false`
   to compare an unoptimized build.
+- The playable build includes the [seven songs](#soundtrack) when all
+  seven WAV masters are in `~/Music/Astra-64`. Replace spaces with hyphens
+  in the titles, for example `The-Sky-Below.wav`. Use
+  `-Pastra.soundtrackDir=/path/to/masters` to change that folder and
+  `-Pastra.soundtrack=true` to require every file. The cartridge streams
+  stereo IMA ADPCM and retains SRAM saves and the real-time clock.
+  With missing masters, the default build falls back to the sequenced
+  score. Use `-Pastra.soundtrack=false` to select it explicitly. Stats,
+  replay and crossing builds also use the sequencer.
+- `./build-n64.sh -Pastra.musicDir="$HOME/Music/Astra-64"` builds
+  `build/n64/astra-64-music.z64`, a separate listening test with no saves.
+  Supply local masters named `The-Sky-Below.wav` and `Already-Here.wav`.
+  The first track starts at the title. Press **L** outside the Seed row
+  or **C-Up** while paused to fade to the other track. The selected song
+  loops across rooms, battles and menus. Effects and crystal notes still play.
+  This two-song test streams uncompressed PCM.
 - `build/n64/astra-64-crossings.z64` checks the two northwest exits from
   Lotus Dusk on seed `000002`. It starts after The Lantern with Plume,
   Speed Booster, Slide and Jet Wings. It slides into Cinder Wood and back,
@@ -701,7 +758,7 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   Each 860-tick lap takes about 14.3 seconds at 60 Hz. The district name
   appears below the health bar. Restart the ROM to exercise first-time
   mesh recording again. Later laps reuse the display lists.
-- `build/n64/astra-64-replay.z64` loops a 24,932-tick diagnostic. It collects
+- `build/n64/astra-64-replay.z64` loops a 25,532-tick diagnostic. It collects
   the Speed Booster at Dusk Relay, runs west and climbs to Star Observatory,
   collects Slide outside, finds the map inside, checks both atlas pages and climbs for Jet Wings.
   It skips to a low gate and slides under it. After editing the seed,
@@ -715,7 +772,7 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   Plume in Inventory. It skips travel between the later halls and walks past
   each western skull to start the fight. It uses controller inputs against
   every guardian. It watches the Hell Gate open, closes in on each
-  hydra head and jumps as the eye aims. It collects the six heart shrines,
+  hydra head and jumps as the eye aims. It collects six Life Stars and six vault memories,
   crosses the raised bridge, enters the White Tower, collects its map
   and samples five tiers before skipping to the Still Point. After the Witness
   fight it walks home, taps Up and plays through the results and sunrise
@@ -781,7 +838,10 @@ draws the facade, waterfalls, eclipse, mirrors and final transformation.
 [Shrine.kt](src/commonMain/kotlin/Shrine.kt) draws the temple.
 
 [WhiteTowerTest.kt](src/commonTest/kotlin/WhiteTowerTest.kt) checks
-alternate routes, rewards, the map, Holy Beam damage and save migration.
+alternate routes, rewards, the map, Holy Beam placement and damage, the
+half-health transformation and save migration.
+[MachineryTest.kt](src/commonTest/kotlin/MachineryTest.kt) checks rail
+travel, arc warnings, safe approaches and one-unit healing in both worlds.
 [EmpyreanTest.kt](src/commonTest/kotlin/EmpyreanTest.kt) checks the bridge,
 climbing and descending every shaft, the Sun Shrine round trip, the three
 angel attacks, sustained Ripple fire, the summit, music, command budgets
@@ -968,7 +1028,12 @@ dodges with starting equipment, damage across rooms and the draw budget.
 exercises both air pickup orders, gold walls, lift motion, hazard timing,
 route difficulty, all six scores and the return to Drift.
 
-[Score.kt](src/commonMain/kotlin/Score.kt) defines a 24-bar surface theme,
+[Soundtrack.kt](src/commonMain/kotlin/Soundtrack.kt) chooses one of seven
+streams and uses Kengine's `MusicLoop` to fade between selections.
+[SoundtrackTest.kt](src/commonTest/kotlin/SoundtrackTest.kt) covers all
+districts, the tower, controls, temporary labels and the life meter.
+
+For the sequenced score, [Score.kt](src/commonMain/kotlin/Score.kt) defines a 24-bar surface theme,
 two eight-bar interior themes and a four-bar guardian theme per district.
 Kengine's `StepSequencer` advances at 60 ticks per second. All themes
 share a 16-step pattern with seven ticks per sixteenth note, or 128.57 BPM.
@@ -991,7 +1056,8 @@ checks that pausing keeps the beat and that walking along a district edge
 leaves the score and the sky together. The change takes 24 ticks and 48
 pixels of travel into the room, or 72 ticks if you stop near the edge.
 
-On N64, Astra 64 uses Kengine’s CPU mixer. Channel zero sustains a chord
+On N64, Astra 64 uses Kengine’s CPU mixer. In the sequenced score,
+channel zero sustains a chord
 while seven channels share percussion, melody and effects. Kengine's
 `MusicLoop` fades the outgoing chord by 35 volume units per tick and
 holds it at zero for six ticks so a buffer refill can pick up the fade.

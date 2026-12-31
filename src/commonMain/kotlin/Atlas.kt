@@ -170,9 +170,9 @@ internal class Chunk(val id: Int, private val pool: TerrainPool? = null) {
     var medium: MediumEnemy? = null
     var wounds = 0
     var feature = false
-    var trap: Byte = 0 // Fixed spikes or a timed vent facing into the room.
+    var trap: Byte = 0 // Negative codes for floor hazards, positive for vent directions.
     val spikeBed get() = trap.toInt() == SPIKE_BED
-    val ventSide get() = if (spikeBed) 0 else trap.toInt()
+    val ventSide get() = maxOf(0,trap.toInt())
     val floorVent get() = ventSide == Way.S
     val wallVent get() = ventSide == Way.W || ventSide == Way.E
     val mutation get() = !sunblade && medium == null && !sentry && (id*13+variant*7+row)%9 < 4
@@ -532,9 +532,9 @@ internal class Atlas {
         }
         for (c in cells) {
             c.trap = 0
-            if (c.zone !in 0 until ZONES || c.interior || c.room == cells[lairs[c.zone]].room ||
+            if (c.zone !in 0 until ZONES || c.room == cells[lairs[c.zone]].room ||
                 c.id == start || boosterRoute.way(c.id) != 0 || skillRoute.way(c.id) != 0) continue
-            c.trap = c.chooseTrap().toByte()
+            c.trap = c.chooseTrap(seed).toByte()
         }
         return true
     }

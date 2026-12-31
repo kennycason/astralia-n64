@@ -30,14 +30,14 @@ class MediumEnemyTest {
         val jelly = a.cells.first { it.medium == MediumEnemy.BELL_JELLY && it.trial }
         val belfry = a.cells.single { it.belfry }
         val patrol = a.cells.first { it.sunblade && !it.trial && it.zone == 2 }
-        assertEquals(9,fight.enemyLife(mantis,0))       // 6
-        assertEquals(23,fight.enemyLife(jelly,0))       // 9 + 1 pressure + 5 guard
-        assertEquals(17,fight.enemyLife(belfry,0))      // 5 + 1 pressure + 5 guard
+        assertEquals(12,fight.enemyLife(mantis,0))       // 6
+        assertEquals(30,fight.enemyLife(jelly,0))       // 9 + 1 pressure + 5 guard
+        assertEquals(22,fight.enemyLife(belfry,0))      // 5 + 1 pressure + 5 guard
         assertEquals(6,fight.enemyLife(patrol,0))
         fight.hard = true
-        assertEquals(11,fight.enemyLife(mantis,31))
-        assertEquals(44,fight.enemyLife(jelly,31))      // 9 + 9 pressure + 10 guard + 1 hard
-        assertEquals(38,fight.enemyLife(belfry,31))
+        assertEquals(14,fight.enemyLife(mantis,31))
+        assertEquals(58,fight.enemyLife(jelly,31))      // 9 + 9 pressure + 10 guard + 1 hard
+        assertEquals(50,fight.enemyLife(belfry,31))
         assertEquals(15,fight.enemyLife(patrol,31))
     }
 
