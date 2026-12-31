@@ -117,7 +117,8 @@ internal class Bolt {
     var kind = 0
         private set
     var life = 0
-    val radius get() = if (kind == Relic.RIPPLE) minOf(23,6+(FLIGHT-life)*2) else 3
+    val age get() = FLIGHT-life
+    val radius get() = if (kind == Relic.RIPPLE) minOf(23,6+age*2) else 3
 
     fun steer(u: Int, v: Int) {
         val dist = maxOf(1,abs(u-x),abs(v-y))

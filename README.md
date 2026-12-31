@@ -615,7 +615,7 @@ guard to reveal the pickup on the right. Drop back through the bridge with
 | C | Coil | Lotus Dusk surface, Breaker and double jump | Extends the stored burst from 3.5 to 6 seconds. |
 | F | Firefly | Tidal Vault surface, Breaker and double jump | Shortens time between shots by three ticks for all weapons. |
 | W | Sun Ward | Cinder Wood surface, Breaker and double jump | Absorbs one hit, then recharges in eight seconds. A mint line beside your weapon means it is ready. |
-| R | Ripple | Lotus Dusk surface. Slide under a low gold gate, climb the shaft and defeat the Petal Mantis. | Four orbiting lights trace an expanding ring that pierces wisps. Walls stop them. |
+| R | Ripple | Lotus Dusk surface. Slide under a low gold gate, climb the shaft and defeat the Petal Mantis. | Rainbow and white waves cross as the beam expands. It pierces wisps and stops at walls. |
 | H | Holy Beam | Defeat the archangel in the hidden beam chapel of the White Tower. | Pierces ordinary enemies for four damage. Deals seven to the Witness. Equips on pickup. Use Inventory to switch back. |
 | M | Seeker pods | Hidden climbs in Tidal, Cinder, Spore and Rime | Each pod adds one simultaneous homing missile, up to four. |
 
@@ -736,7 +736,8 @@ SDL3_image and SDL3_ttf. It uses the same simulation with silent 2D graphics.
   use Kotlin/Native optimization by default. Pass `-Pastra.optimize=false`
   to compare an unoptimized build.
 - The playable build includes the [seven songs](#soundtrack) when all
-  seven WAV masters are in `~/Music/Astra-64`. Replace spaces with hyphens
+  seven WAV masters are together in `~/Music/Astra-64` or the project’s
+  `music/` folder, checked in that order. Replace spaces with hyphens
   in the titles, for example `The-Sky-Below.wav`. Use
   `-Pastra.soundtrackDir=/path/to/masters` to change that folder and
   `-Pastra.soundtrack=true` to require every file. The cartridge streams

@@ -228,28 +228,6 @@ internal fun RenderContext.beamTrail(b: Bolt, x: Int, y: Int) {
                 fillRect(x+dx*s-1,y+dy*s-1,3,3,PALE)
             }
         }
-        Relic.RIPPLE -> {
-            // The orbit expands with the actual damage radius. A narrow
-            // forward axis makes the near and far sides trade places.
-            val radius = b.radius
-            val angle = (b.life*2) and 31
-            for (i in 0..31 step 4) {
-                val a = (angle+i) and 31
-                val k = (a+4) and 31
-                val side = wave[a]*radius/256
-                val next = wave[k]*radius/256
-                val depth = wave[(a+8) and 31]*radius/512
-                val ahead = wave[(k+8) and 31]*radius/512
-                val sx = x+(u*depth-v*side)/256
-                val sy = y+(v*depth+u*side)/256
-                val tx = x+(u*ahead-v*next)/256
-                val ty = y+(v*ahead+u*next)/256
-                drawLine(sx,sy,tx,ty,if (depth < 0) VIOLET else MINT)
-                if (i%8 == 0) {
-                    projectile(sx,sy,if (i%16 == 0) 18 else 16)
-                }
-            }
-        }
         Relic.PRISM -> for (d in -1..1) {
             val sx = x-v*d/38
             val sy = y+u*d/38

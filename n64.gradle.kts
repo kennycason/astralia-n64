@@ -7,14 +7,16 @@ val crossings = providers.gradleProperty("astra.crossings").orNull == "true"
 require(!crossings || (!garden && !replay)) { "Build the crossing trace separately from Garden or the full replay" }
 val musicDir = providers.gradleProperty("astra.musicDir").orNull?.let { file(it) }
 val musicTest = musicDir != null
-val soundtrackDir = file(providers.gradleProperty("astra.soundtrackDir").orNull
-    ?: System.getProperty("user.home") + "/Music/Astra-64")
 val tracks = mapOf("sky" to "The-Sky-Below", "undertow" to "Undertow",
     "afterglow" to "Afterglow", "here" to "Already-Here", "sea" to "The-Still-Sea",
     "machine" to "Quiet-Machine", "mirrors" to "Infinite-Mirrors")
+fun hasMasters(dir: File) = tracks.values.all { dir.resolve("$it.wav").isFile }
+val soundtrackDir = providers.gradleProperty("astra.soundtrackDir").orNull?.let { file(it) }
+    ?: file(System.getProperty("user.home") + "/Music/Astra-64").takeIf { hasMasters(it) }
+    ?: file("music")
 val soundtrack = !musicTest && !garden && !crossings && !replay && !stats &&
     (providers.gradleProperty("astra.soundtrack").orNull?.toBooleanStrict()
-        ?: tracks.values.all { soundtrackDir.resolve("$it.wav").isFile })
+        ?: hasMasters(soundtrackDir))
 require(!musicTest || !(garden || replay || crossings || stats)) { "Build the music test separately" }
 kengineN64 {
     artifactBaseName.set(when {

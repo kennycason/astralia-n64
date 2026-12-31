@@ -395,7 +395,12 @@ private fun Astra.actors(r: RenderContext) {
         r.fillRect(sx+6,sy,2,1,VIOLET)
     }
     val light = beamColor(selected)
-    for (b in shots) if (b.life > 0 && abs(b.x-cameraX) < 165 && abs(b.y-cameraY) < 125) {
+    for (b in shots) if (b.life > 0) {
+        if (b.kind == Relic.RIPPLE) {
+            drawRipple(r,b,l+b.x,f-b.y)
+            continue
+        }
+        if (abs(b.x-cameraX) >= 165 || abs(b.y-cameraY) >= 125) continue
         val col = beamColor(b.kind)
         r.beamTrail(b,l+b.x,f-b.y)
         if (b.charged) {
@@ -407,7 +412,7 @@ private fun Astra.actors(r: RenderContext) {
         }
         r.fillRect(l+b.x-b.dx/40-2,f-b.y+b.dy/40-2,4,4,col)
         val frame = when (b.kind) {
-            Relic.PRISM, Relic.RIPPLE -> 17
+            Relic.PRISM -> 17
             Relic.ORBIT -> 18
             Relic.ECHO -> 19
             else -> 16

@@ -184,7 +184,7 @@ private fun Astra.describe(r: RenderContext, item: Item) {
             if (keys) "C   PRISM / PULSE" else "C-LEFT   PRISM / PULSE")
         Item.ORBIT -> r.lines("FIRES THREE SHOTS AT ONCE.",
             if (keys) "V   ORBIT / PULSE" else "C-RIGHT   ORBIT / PULSE")
-        Item.RIPPLE -> r.lines("EXPANDS AS IT TRAVELS.",
+        Item.RIPPLE -> r.lines("TWIN WAVES EXPAND.",
             "PIERCES SWARMS OF WISPS.", "SOLID WALLS STOP THE WAVE.",
             if (keys) "I   RIPPLE / PULSE" else "C-DOWN   RIPPLE / PULSE")
         Item.SEEKER, Item.SALVO, Item.SWARM, Item.BARRAGE -> r.lines(
