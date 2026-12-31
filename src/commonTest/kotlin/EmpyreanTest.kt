@@ -440,16 +440,19 @@ class EmpyreanTest {
         val audio = AudioContext(16)
         fun notes(): List<Int> {
             val sample = mutableListOf<Int>()
-            repeat(1700) {
+            repeat(1700+28) {
                 audio.beginFrame()
                 g.audio(audio)
                 assertEquals(0,audio.droppedCommandCount)
+                if (it < 28) return@repeat // Finish the outgoing beat.
                 for (i in 0 until audio.commandCount) sample.add(audio.commandField(i,1))
             }
             if (g.homeward) {
-                // The last four bars deliberately leave out the drum kit.
+                // Only the heartbeat and soft bass remain under the walk home.
                 for (pitch in listOf(1,3,5,6,8)) assertTrue(AudioAssetId.sound("key$pitch") in sample)
-                for (i in 0..2) assertFalse(AudioAssetId.sound("drum$i") in sample)
+                assertTrue(sample.count { it == AudioAssetId.sound("drum0") } in 60..61)
+                for (i in 1..2) assertFalse(AudioAssetId.sound("drum$i") in sample)
+                for (i in 0..3) assertTrue(AudioAssetId.sound("bass$i") in sample)
             } else assertTrue(sample.distinct().size > 10)
             return sample
         }

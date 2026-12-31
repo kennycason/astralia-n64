@@ -47,6 +47,8 @@ internal class Runner(private val atlas: Atlas? = null) {
         private set
     private var wall = 0
     private var wallTicks = 0
+    private var wallSpeed = 0
+    private var wallBoost = false
     private var awayTicks = 0
     private var wallPressTicks = 0
     private var redirectWing = false
@@ -167,6 +169,8 @@ internal class Runner(private val atlas: Atlas? = null) {
     private fun forgetWall() {
         wall = 0
         wallTicks = 0
+        wallSpeed = 0
+        wallBoost = false
         awayTicks = 0
         wallPressTicks = 0
         redirectWing = false
@@ -184,6 +188,10 @@ internal class Runner(private val atlas: Atlas? = null) {
         if (wingTicks > 0) wingTicks--
         if (landing > 0) landing--
         if (wallTicks > 0 && --wallTicks == 0) forgetWall()
+        if (!run) {
+            wallSpeed = 0
+            wallBoost = false
+        }
         if (awayTicks > 0) awayTicks--
         if (wallPressTicks > 0 && --wallPressTicks == 0) redirectWing = false
         if (kickTicks > 0) kickTicks--
@@ -286,7 +294,8 @@ internal class Runner(private val atlas: Atlas? = null) {
             lastWall = wall
             wallGrace = 12
             if (!strafe) face = -wall
-            vx = -wall * (2 * ONE + 0x80)
+            vx = -wall * maxOf(2 * ONE + 0x80, wallSpeed)
+            if (wallBoost) speedTicks = chargeTime
             kickTicks = 6
             if (redirectWing && !press) {
                 // A came first. Redirect the existing rise without a second launch.
@@ -323,7 +332,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         }
         if (spinning) spin = (spin + 48) and 1023
         val old = px
-        moveAcross(opened)
+        moveAcross(opened,run)
         // Include a press on the very frame we reach the wall. Holding A or
         // continuing to push against the wall never refreshes this window.
         if (bufferPress && canKick) {
@@ -356,7 +365,7 @@ internal class Runner(private val atlas: Atlas? = null) {
         return false
     }
 
-    private fun moveAcross(opened: Boolean) {
+    private fun moveAcross(opened: Boolean, run: Boolean = false) {
         if (vx == 0) return
         val r = RADIUS * ONE
         var next = (px + vx).coerceIn(r, (if (atlas != null) Atlas.WIDTH else Garden.width) * ONE - r)
@@ -380,14 +389,20 @@ internal class Runner(private val atlas: Atlas? = null) {
                     return
                 }
             }
-            speedTicks = 0
             if (spinning || atlas != null) {
                 val side = if (vx > 0) 1 else -1
                 if (side != wall) forgetWall()
                 wall = side
+                // Remember the approach through the input buffer. Pushing
+                // against the wall again must not replace it with a tiny step.
+                if (atlas != null && run && !grounded && abs(vx) > wallSpeed) {
+                    wallSpeed = minOf(abs(vx),6 * ONE)
+                    wallBoost = boosted
+                }
                 // Counters tick down before the next input sample.
                 wallTicks = if (atlas == null) 9 else WALL_CONTACT+1
             }
+            speedTicks = 0
             vx = 0
         }
         px = next

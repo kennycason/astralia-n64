@@ -13,13 +13,19 @@ def sine(cycles):
     return math.sin(math.tau * cycles)
 
 
-def render(name, seconds, instrument):
+def render(name, seconds, instrument, *, percussion=False):
     count = round(seconds * RATE / 2) * 2
-    data = bytearray()
+    samples = []
     for i in range(count):
         t = i / RATE
         sample = instrument(t, i / count)
-        data.extend(struct.pack("<h", round(29400 * math.tanh(sample))))
+        samples.append(round(29400 * math.tanh(sample)))
+    if percussion:
+        # Tame the top octave of the noise attacks. This leaves headroom
+        # between samples when a clap overlaps a kick and the host resamples.
+        samples = [round(.15*a+.70*b+.15*c) for a,b,c in
+                   zip([0]+samples, samples, samples[1:]+[0])]
+    data = struct.pack(f"<{count}h", *samples)
     with wave.open(str(OUT / (name + ".wav")), "wb") as out:
         out.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
         out.writeframes(data)
@@ -27,37 +33,67 @@ def render(name, seconds, instrument):
 
 
 def pad(chord):
-    # Integer-Hz oscillators and whole-cycle modulation give a seamless
-    # one-second loop even as the sequencer changes tempo between districts.
+    # Half-second loops. Snap every partial and modulation rate to an
+    # even number of cycles per second, including the detuned upper voice.
     root, fifth, third, color = chord
+    tones = [round(x/2)*2 for x in (root*2, fifth*2, third*2, color)]
 
     def electric(t, u):
-        wobble = .021*sine(t)
-        bass = sine(root*t + .07*sine(2*root*t)) + .42*sine(2*root*t)
-        chord = (sine(2*fifth*t+wobble) + sine(2*third*t-wobble) +
-                 .72*sine(color*t) + .38*sine((2*third+1)*t))
-        shimmer = .25 + .072*sine(2*t) + .035*sine(3*t)
-        return (.48+.105*sine(4*t))*bass + shimmer*chord + .085*sine(3*root*t+.1*sine(2*t))
+        # The bank needs even sample counts. Use the exact loop fraction
+        # to avoid losing one sample of phase at the seam at 22050 Hz.
+        t = u / 2
+        drift = .024*sine(2*t)
+        cloud = 0.
+        for i, hz in enumerate(tones):
+            phase = hz*t+(-1 if i%2 else 1)*drift
+            cloud += .21*sine(phase) + .069*sine(2*phase) + .035*sine(3*phase)
+        shimmer = sine((tones[2]+2)*t) + sine((tones[3]*2-2)*t)
+        return cloud + (.074+.036*sine(4*t))*shimmer
     return electric
 
 
+def rolling_bass(root):
+    # Separate one-shot for each root. The short filter decay, quiet hat
+    # and second sixteenth all fit in one voice between the kicks.
+    rng = Random(730+root)
+    previous = 0.
+
+    def sound(t, u):
+        nonlocal previous
+        noise = rng.uniform(-1,1)
+        hat = (noise-previous)*math.exp(-19*t)
+        previous = noise
+        second = max(0., t-7/60)
+        attack = math.exp(-31*t)+.65*math.exp(-42*second)*min(1.,second*400)
+        phase = root*t+.075*(1-math.exp(-75*t))
+        sub = sine(phase)
+        edge = .48*sine(2*phase)+.29*sine(3*phase)+.16*sine(5*phase)
+        sweep = sine(4*phase+.22*attack*sine(2*phase))
+        growl = math.tanh(1.85*(sub+.65*edge+attack*(edge+.52*sweep)))
+        env = min(1.,t*450,(1-u)*6)*(.77+.29*attack)
+        # Keep the octave audible on speakers that roll off below 100 Hz.
+        return env*(.74*growl+.42*sub+.34*sine(2*phase)+.65*hat)
+    return sound
+
+
 def voice(midi, glass):
-    # A short FM attack, doubled an octave up, with one quiet delay tap.
+    # Two detuned saws with a resonant attack and a sixteenth echo.
     hz = 440 * 2 ** ((midi-69)/12)
 
     def key(t):
         if t <= 0:
             return 0
-        phase = hz*t + .012*sine(5*t)
-        bend = .18*math.exp(-26*t)*sine((3 if glass else 2)*phase)
-        return (1-math.exp(-240*t))*math.exp(-6*t)*(
-            1.13*sine(phase+bend) + .47*sine(2.005*phase) + .34*sine(phase/2))
-    return lambda t,u: (key(t)+.27*key(t-.147))*min(1,(1-u)*8)
+        p = hz*t+.012*sine(5*t)
+        opening = math.exp(-17*t)
+        edge = sum(sine(h*p)/h for h in range(2,10))
+        core = sine(p)+.55*sine(1.005*p)+.23*sine(p/2)
+        ring = sine((4 if glass else 3)*p+.34*opening*sine(2*p))
+        return (1-math.exp(-420*t))*math.exp(-9*t)*(
+            .62*core + (.25+.91*opening)*edge + .55*opening*ring)
+    return lambda t,u: (key(t)+.28*key(t-7/60))*min(1,(1-u)*8)
 
 
 def hit(kind):
-    # One channel per kit hit. A delayed, quieter hat between eighths
-    # keeps the groove moving while the other voices carry battle cues.
     rng = Random(814+kind)
     air = 0.
 
@@ -66,17 +102,18 @@ def hit(kind):
         noise = rng.uniform(-1,1)
         air += .56*(noise-air)
         fizz = noise-air
-        gate = min(1,t*1000,(1-u)*10)
+        gate = min(1,t*1100,(1-u)*10)
         if kind == 0:
-            body = 1.95*sine(51*t+2.2*(1-math.exp(-44*t)))*math.exp(-12*t)
-            body += .18*fizz*math.exp(-150*t)
+            # Pitch falls into a sustained low A with a clipped midrange
+            # transient that survives a small TV speaker.
+            phase = 54*t+2.55*(1-math.exp(-51*t))+.34*(1-math.exp(-500*t))
+            body = 2.42*sine(phase)*math.exp(-8*t)
+            body += .77*sine(2*phase)*math.exp(-12*t)+.72*fizz*math.exp(-135*t)
         elif kind == 1:
-            clap = math.exp(-21*t)+.65*math.exp(-130*abs(t-.014))
-            body = .79*air*clap + .76*sine(182*t+.65*(1-math.exp(-73*t)))*math.exp(-21*t)
+            clap = math.exp(-22*t)+.76*math.exp(-155*abs(t-.011))+.82*math.exp(-172*abs(t-.024))
+            body = (1.24*air+.60*fizz)*clap+.53*sine(186*t+.36*(1-math.exp(-73*t)))*math.exp(-28*t)
         else:
-            body = (.66*fizz+.09*sine(5261*t)+.08*sine(6757*t))*math.exp(-23*t)
-        if t > .113:
-            body += .24*fizz*math.exp(-80*(t-.113))*min(1,(t-.113)*900)
+            body = (1.16*fizz+.15*sine(5261*t)+.13*sine(6757*t))*math.exp(-21*t)
         return body*gate
     return sound
 
@@ -109,11 +146,13 @@ def build():
     # Dm9, Bbmaj7, Fmaj7, Cadd9, Gm9, Asus4 and Ebmaj7.
     chords = [(73,110,174,329), (58,87,146,220), (44,131,174,330),
               (65,98,165,294), (49,117,147,220), (55,82,147,196), (39,117,196,293)]
-    size = sum(render(f"pad{i}", 1, pad(notes)) for i, notes in enumerate(chords))
+    size = sum(render(f"pad{i}", .5, pad(notes)) for i, notes in enumerate(chords))
+    for i, chord in enumerate(chords):
+        size += render(f"bass{i}", .22, rolling_bass(chord[0]), percussion=True)
     for i, midi in enumerate([50,53,55,57,60,62,64,65,67,69,70,72]):
         size += render(f"key{i}", .26, voice(midi, i > 5))
-    for i, length in enumerate([.30,.22,.19]):
-        size += render(f"drum{i}", length, hit(i))
+    for i, length in enumerate([.31,.19,.14]):
+        size += render(f"drum{i}", length, hit(i), percussion=True)
     for i, length in enumerate([.34,.21,.17,.32,.15,.47]):
         size += render(f"accent{i}", length, accent(i))
     # Each district gets a three-note call around its existing accent.

@@ -473,7 +473,7 @@ class EncounterTest {
         assertEquals(0,g.endingTick)
     }
 
-    @Test fun bellWardenChangesTheBeatAtHalfHealthWithoutCrowdingOutCombat() {
+    @Test fun bellWardenAddsAFillWithoutMovingTheKickOrCrowdingOutCombat() {
         val g = Astra().apply { begin(0x1af142) }
         g.awaken(5)
         val arena = g.world.cells[g.world.lairs[5]]
@@ -485,23 +485,25 @@ class EncounterTest {
         fun firstBar(): List<Int> {
             val score = Score()
             val hits = mutableListOf<Int>()
-            repeat(8*12) {
+            val kicks = mutableListOf<Int>()
+            repeat(4*28) {
                 audio.beginFrame()
                 score.play(g,audio)
                 assertEquals(0,audio.droppedCommandCount)
                 assertTrue(audio.commandCount <= 3)
                 for (i in 0 until audio.commandCount) {
                     val index = drums.indexOf(audio.commandField(i,1))
+                    if (index == 0) kicks.add(it)
                     if (index >= 0) hits.add(index)
                 }
             }
+            assertEquals(listOf(0,28,56,84),kicks)
             return hits
         }
         val first = firstBar()
         g.fight.health = g.fight.maximum/2
         val second = firstBar()
-        assertEquals(first.dropLast(2)+listOf(0,1),second)
-        assertNotEquals(first,second)
+        assertEquals(first+1,second)
     }
 
     @Test fun eachSurfaceCourtVaultAndGuardianHasItsOwnMusicAndDistrictVoice() {
@@ -522,12 +524,19 @@ class EncounterTest {
             if (battle) g.awaitArrival()
             assertEquals(battle,g.inBattle)
             val notes = mutableListOf<Int>()
-            repeat(5000) {
+            val kick = AudioAssetId.sound("drum0")
+            // Sample an integral number of beats in every location so the
+            // next comparison begins at the same point in the shared clock.
+            repeat(180*28) { t ->
                 audio.beginFrame()
                 g.audio(audio)
+                var kicks = 0
                 for (i in 0 until audio.commandCount) {
                     if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) notes.add(audio.commandField(i,1))
+                    if (audio.commandField(i,1) == kick) kicks++
                 }
+                assertEquals(if (t%28 == 0) 1 else 0,kicks)
+                assertEquals(0,audio.droppedCommandCount)
                 assertTrue(audio.commandCount <= 3)
             }
             assertTrue(AudioAssetId.sound("accent$z") in notes)

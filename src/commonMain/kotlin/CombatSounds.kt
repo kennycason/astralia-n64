@@ -19,6 +19,7 @@ private val snarl = voice("snarl",60)
 private val roar = voice("roar",76)
 private val vent = SoundCue(AudioAssetId.sound("vent"),mixLevel(62),priority=1)
 private val crumble = SoundCue(AudioAssetId.sound("crumble"),mixLevel(70),priority=1)
+private val looseStone = SoundCue(AudioAssetId.sound("crumble"),mixLevel(38))
 private val ward = SoundCue(AudioAssetId.sound("ward"),mixLevel(76),priority=1)
 
 internal class CombatSounds {
@@ -38,6 +39,7 @@ internal class CombatSounds {
     }
 
     fun erupt() { slot.offer(vent) }
+    fun ledgeFalls() { slot.offer(looseStone) }
     fun defeat() { slot.offer(crumble) }
     fun block() { slot.offer(ward) }
 

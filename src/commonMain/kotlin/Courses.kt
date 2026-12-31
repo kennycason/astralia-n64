@@ -4,7 +4,7 @@ import com.kengine.render.RenderContext
 import com.kengine.render.drawStar
 import kotlin.math.abs
 
-private const val BREAK = 32
+internal const val CRUMBLE_BREAK = 32
 private const val RESTORE = 108
 
 // Vary the gap and the route across it together, without rerolling the map.
@@ -37,7 +37,6 @@ internal fun Chunk.pitContour() = when (zone) {
 }
 
 internal fun Chunk.courseTerrain() {
-    crumble = 0
     when (kind) {
         Place.NEEDLE -> {
             // Two kickable rock faces with a 64 px chimney between them.
@@ -65,18 +64,51 @@ internal fun Chunk.courseTerrain() {
     }
 }
 
-// The brittle shelf is the last block. Remove it from *all* collision and
-// drawing loops together, then restore the same one-way block after a pause.
-internal fun Chunk.updateCrumble(body: Runner) {
-    if (crumble.toInt() == 0) {
-        val b = blocks[count-1]
-        if (!body.grounded || body.y != b.top ||
-            body.x+Runner.RADIUS <= b.left || body.x-Runner.RADIUS >= b.right) return
+// Never change the main generation stream or roll again when a gate opens.
+// Keep the authored pit crossings and the opening routes intact. In other
+// rooms, pick at most one raised step or balcony, never a shaft landing.
+internal fun Atlas.crumbleSlot(c: Chunk): Int {
+    if (c.kind == Place.CRUMBLE) return c.count-1
+    if (c.crossing || c.climb || c.basin != 0 || c.feature || c.wingGate != 0 ||
+        c.room == 0 || c.id == start || c.lair >= 0 || c.guarded || c.belfry ||
+        c.site == Site.LANDMARK || c.instrument || c.door >= 0 || c.switchX != 0 ||
+        c.shortcutWalls != 0 || c.seals != 0 || c.temple || c.archangel ||
+        boosterRoute.way(c.id) != 0 || skillRoute.way(c.id) != 0) return -1
+
+    // Three in five eligible rooms. Use the rest of the roll to alternate
+    // between lower steps, upper steps and side balconies.
+    val roll = ((seed xor (c.id*0x45d9f3b))*0x41c64e6d) ushr 8
+    if (roll%5 >= 3) return -1
+    var candidates = 0
+    for (i in 0 until c.count) {
+        val b = c.blocks[i]
+        if (b.oneWay && b.bottom > c.y) candidates++
     }
+    if (candidates == 0) return -1
+    var choice = roll/5%candidates
+    for (i in 0 until c.count) {
+        val b = c.blocks[i]
+        if (b.oneWay && b.bottom > c.y && choice-- == 0) return i
+    }
+    return -1
+}
+
+internal val Chunk.crumbleDeck get() = blocks[if (crumble >= CRUMBLE_BREAK) count else crumbleSlot.toInt()]
+
+// Park the fallen ledge just outside the active block range. Every collision
+// and drawing loop sees the same gap, and restoration undoes the swap.
+private fun Chunk.swapDeck(last: Int) {
+    val index = crumbleSlot.toInt()
+    val deck = blocks[index]
+    blocks[index] = blocks[last]
+    blocks[last] = deck
+}
+
+internal fun Chunk.updateCrumble() {
     when ((++crumble).toInt()) {
-        BREAK -> count--
+        CRUMBLE_BREAK -> swapDeck(--count)
         RESTORE -> {
-            count++
+            swapDeck(count++)
             crumble = 0
         }
     }
@@ -182,27 +214,32 @@ internal fun Astra.drawCourse(r: RenderContext, c: Chunk) {
         r.fillRect(start-2,base-3,4,7,GOLD)
         r.fillRect(end-2,base-3,4,7,GOLD)
     }
-    if (c.kind != Place.CRUMBLE) return
-    val broken = c.crumble >= BREAK
-    val deck = c.blocks[if (broken) c.count else c.count-1]
+}
+
+internal fun Astra.drawCrumble(r: RenderContext, c: Chunk) {
+    val broken = c.crumble >= CRUMBLE_BREAK
+    val deck = c.crumbleDeck
     val x = 160+deck.left-cameraX
     val y = 120+cameraY-deck.top
+    if (x >= 320 || x+deck.width <= 0 || y >= 240 || y < -16 && !broken) return
     if (!broken) {
-        val danger = c.crumble > 0 && (c.crumble > BREAK-10 || c.crumble%6 < 3)
+        val danger = c.crumble > 0 && (c.crumble > CRUMBLE_BREAK-10 || c.crumble%6 < 3)
         val color = if (danger) PINK else GOLD
-        r.fillRect(x,y,128,3,color)
-        for (i in 0..4) {
-            val u = x+10+24*i
+        r.fillRect(x,y,deck.width,3,color)
+        val cracks = deck.width/24
+        for (i in 0 until cracks) {
+            val u = x+(deck.width-cracks*24)/2+7+24*i
             r.drawTriangle(u,y,u+8,y,u+3,y+12,INK)
             r.drawTriangle(u+4,y+5,u+10,y+4,u+7,y+15,color)
         }
     } else {
-        val age = c.crumble-BREAK
-        for (i in 0..7) {
+        val age = c.crumble-CRUMBLE_BREAK
+        val pieces = deck.width/16
+        for (i in 0 until pieces) {
             val u = x+i*16
-            val v = y+age*age/3+abs(4-i)*age
-            if (v < base) r.drawTriangle(u,v,u+14,v+2,u+5,v+10,GOLD)
-            if (c.crumble > RESTORE-24) r.fillRect(u+4,y,6,2,MINT)
+            val v = y+age*age/3+abs(pieces/2-i)*age
+            if (v in -10..239 && v < cameraY+104-c.y) r.drawTriangle(u,v,u+14,v+2,u+5,v+10,GOLD)
+            if (c.crumble > RESTORE-24 && y >= -1) r.fillRect(u+4,y,6,2,MINT)
         }
     }
 }

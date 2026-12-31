@@ -37,6 +37,7 @@ kengineN64 {
     if (!garden) {
         music("drift") { source.set(project.file("assets/drift.wav")) }
         for (i in 0..6) music("pad$i") { source.set(project.file("assets/score/pad$i.wav")) }
+        for (i in 0..6) sound("bass$i") { source.set(project.file("assets/score/bass$i.wav")) }
         for (i in 0..11) sound("key$i") { source.set(project.file("assets/score/key$i.wav")) }
         for (i in 0..2) sound("drum$i") { source.set(project.file("assets/score/drum$i.wav")) }
         for (i in 0..5) for (voice in listOf("low","accent","high")) {

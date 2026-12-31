@@ -62,6 +62,7 @@ fun main(args: Array<String>) {
         }
     } else {
         room.mesh(WorldArt.GATEHOUSE) { gatehouse() }
+        room.mesh(WorldArt.PORTAL) { portal() }
         room.mesh(WorldArt.FLOOR) { ledge(320, false) }
         room.mesh(WorldArt.BRIDGE) { ledge(320, true) }
         room.mesh(WorldArt.WALL) { cliff(224) }
@@ -88,6 +89,7 @@ fun main(args: Array<String>) {
         room.mesh(WorldArt.WORKS) { engineHouse() }
         room.mesh(WorldArt.FRONDS) { fronds() }
         room.mesh(WorldArt.CITY) { city() }
+        room.mesh(WorldArt.GALLERY) { gallery() }
         for (z in 0 until Atlas.ZONES) {
             room.mesh(WorldArt.SKY+z) { horizon(z) }
             if (z > 0) room.mesh(WorldArt.GROWTH+z) { flora(z) }
@@ -774,6 +776,31 @@ private fun Mesh.gatehouse() {
     panel(-38,-8,38,96,-16,0x271a40)
     triangle(0x4e346d,Point(-43,102,-16),Point(43,102,-16),Point(0,141,-16))
     panel(-41,96,41,102,-16,0x896298)
+    doorway()
+    // Eclipse and four-pointed star echo the title without changing it.
+    disk(0,103,-5,20,0xf36eaa)
+    disk(1,104,5,16,0x170f31)
+    triangle(0xffcf6f,Point(-10,104,16),Point(10,104,16),Point(0,102,16))
+    quad(0xffe9aa,Point(0,115,16),Point(2,104,16),Point(0,93,16),Point(-2,104,16))
+}
+
+// The reverse side has the same opening, with twin lanterns in place of
+// the towers. Leave the rest of the bay open to the distant gallery.
+private fun Mesh.portal() {
+    panel(-32,-8,32,62,-12,0x281931)
+    triangle(0x281931,Point(-36,62,-12),Point(36,62,-12),Point(0,94,-12))
+    for (s in listOf(-1,1)) {
+        val x = s*39
+        quad(0xc18476,Point(0,94,-9),Point(x,62,-9),Point(x,58,-9),Point(0,90,-9))
+        panel(x-1,54,x+1,65,-5,0xfaac76)
+        quad(0xf28356,Point(x,57,-4),Point(x+5,47,-4),Point(x,37,-4),Point(x-5,47,-4))
+        panel(x-2,43,x+2,52,-2,0xffefb4)
+        panel(x-5,53,x+5,55,-2,0xc18476)
+    }
+    doorway()
+}
+
+private fun Mesh.doorway() {
     panel(-26,-8,26,56,-7,0x6b467a)
     triangle(0x9a619a,Point(-26,56,-7),Point(26,56,-7),Point(0,78,-7))
     panel(-21,-8,21,54,1,0x0b0a22)
@@ -783,11 +810,6 @@ private fun Mesh.gatehouse() {
         panel(x-2,0,x+2,57,3,if (s < 0) 0xfa6899 else AQUA)
         panel(x-5,0,x+5,7,4,0x9377a5)
     }
-    // Eclipse and four-pointed star echo the title without changing it.
-    disk(0,103,-5,20,0xf36eaa)
-    disk(1,104,5,16,0x170f31)
-    triangle(0xffcf6f,Point(-10,104,16),Point(10,104,16),Point(0,102,16))
-    quad(0xffe9aa,Point(0,115,16),Point(2,104,16),Point(0,93,16),Point(-2,104,16))
 }
 
 // A pearly moon behind long, torn storm clouds. The nearer basalt and
@@ -862,6 +884,31 @@ private fun Mesh.city() {
             panel(x+19,12,x+34,19,3,0x241a37)
             triangle(0x241a37,Point(x+19,0,3),Point(x+19,12,3),Point(x+32,12,3))
         }
+    }
+}
+
+// Open arches in the middle distance. The sky, moon and district colors
+// stay visible through the windows, even in the underground vaults.
+private fun Mesh.gallery() {
+    val stone = 0x261932
+    val edge = 0x5e4169
+    panel(-240,91,240,124,0,stone)
+    panel(-240,-124,240,-77,0,stone)
+    panel(-240,-80,240,-77,1,edge)
+    for (x in -240..240 step 120) {
+        panel(x-7,-79,x+7,54,0,stone)
+        panel(x-5,-69,x-3,43,1,edge)
+        panel(x+4,-69,x+6,43,1,0x422750)
+        for (s in listOf(-1,1)) {
+            val knee = x+s*26
+            val tip = x+s*60
+            quad(stone,Point(x,26,0),Point(knee,69,0),Point(knee,91,0),Point(x,91,0))
+            triangle(stone,Point(knee,69,0),Point(tip,91,0),Point(knee,91,0))
+            quad(edge,Point(x,26,1),Point(knee,69,1),Point(knee,72,1),Point(x,30,1))
+            quad(edge,Point(knee,69,1),Point(tip,91,1),Point(tip,94,1),Point(knee,72,1))
+        }
+        for (y in listOf(-70,43)) panel(x-12,y,x+12,y+3,2,edge)
+        quad(0xaa7494,Point(x,54,2),Point(x+3,63,2),Point(x,72,2),Point(x-3,63,2))
     }
 }
 

@@ -23,6 +23,48 @@ class AmbienceTest {
         return result
     }
 
+    @Test fun doorsAndBattlesChangeOnTheNextKickWithoutResettingTheClock() {
+        val g = Astra()
+        val score = Score()
+        fun enter(id: Int) {
+            val c = g.world.cells[id]
+            g.body.reset(c.x+80,c.y+16)
+            g.update(pad)
+            assertSame(c,g.here)
+        }
+        val hits = mutableMapOf<Int,MutableList<Int>>()
+        val kicks = mutableListOf<Int>()
+        repeat(336) { t ->
+            val w = g.world
+            when (t) {
+                3 -> { g.begin(1); enter(w.entrances[0]) }
+                35, 73 -> enter(w.cells[w.entrances[0]].door)
+                46 -> enter(w.entrances[0]) // Cancel the first request before the beat.
+                111 -> enter(w.cells[w.backDoors[0]].door)
+                132 -> enter(w.entrances[4])
+                161 -> g.pausePage = PausePage.entries.first()
+                187 -> g.pausePage = null
+                192 -> { g.awaken(5); enter(w.lairs[5]); g.awaitArrival() }
+                246 -> g.title = true
+            }
+            out.beginFrame()
+            score.play(g,out)
+            assertEquals(0,out.droppedCommandCount)
+            assertTrue(out.commandCount <= 3)
+            for (i in 0 until out.commandCount) {
+                if (out.commandField(i,0) != AudioCommandType.PLAY_SOUND) continue
+                val id = out.commandField(i,1)
+                if (id == AudioAssetId.sound("drum0")) kicks.add(t)
+                hits.getOrPut(id) { mutableListOf() }.add(t)
+            }
+        }
+        assertEquals((0 until 336 step 28).toList(),kicks)
+        assertEquals(listOf(28,84),hits[AudioAssetId.sound("low0")].orEmpty())
+        assertEquals(listOf(42,70,126),hits[AudioAssetId.sound("bass0")].orEmpty())
+        assertEquals(listOf(98,210,238),hits[AudioAssetId.sound("bass2")].orEmpty())
+        assertEquals(listOf(154,182),hits[AudioAssetId.sound("bass1")].orEmpty())
+    }
+
     @Test fun pauseKeepsTheSameBeatAndNotesAcrossPagesAndResume() {
         val playing = Astra().apply { begin(1) }
         val browsing = Astra().apply { begin(1) }

@@ -35,6 +35,8 @@ internal object WorldArt {
     const val GROTTO_INNER = 99
     const val GROTTO_EAST = 100
     const val TRACERY = 101
+    const val GALLERY = 102
+    const val PORTAL = 103
 }
 
 internal object Place {
@@ -145,7 +147,13 @@ internal class Chunk(val id: Int, private val pool: TerrainPool? = null) {
     var kind = Place.PASSAGE
     var room = -1
     val course get() = room in FIRST_COURSE until FIRST_COURSE+Atlas.ZONES
-    var lift = -1
+    // Both indices fit in the space previously used by the lift index.
+    // Keep the cartridge's preallocated rooms in the same allocation class.
+    private var liftSlot: Byte = -1
+    var lift: Int
+        get() = liftSlot.toInt()
+        set(value) { liftSlot = value.toByte() }
+    var crumbleSlot: Byte = -1
     var links = 0
     var exits = 0
     var gates = 0
@@ -187,7 +195,7 @@ internal class Chunk(val id: Int, private val pool: TerrainPool? = null) {
     var switchX = 0
     var wisps = 0
     var basin = 0
-    // Ticks 0..107 fit in the last spare byte of a cartridge room.
+    // One independently timed ledge per room, 0..107 ticks.
     var crumble: Byte = 0
     val crossing get() = kind == Place.CROSSING || kind == Place.CRUMBLE
     val climb get() = kind == Place.ASCENT || kind == Place.RUNWAY || kind == Place.NEEDLE
@@ -287,8 +295,8 @@ internal class Atlas {
     private val reachable = BooleanArray(COLS*SURFACE)
     private val parent = IntArray(COLS*SURFACE)
     private val queue = IntArray(COLS*SURFACE)
-    private val lifts = IntArray(COLS*ROWS)
-    private var liftCount = 0
+    private val moving = IntArray(COLS*ROWS)
+    private var movingCount = 0
     private var motorTick = 0
     val boosterRoute = OpeningRoute()
     val skillRoute = OpeningRoute()
@@ -367,6 +375,7 @@ internal class Atlas {
             c.switchX = 0
             c.wisps = 0
             c.basin = 0
+            c.crumbleSlot = -1
             c.crumble = 0
             c.contour = Contour.FLAT
             c.lift = -1
@@ -1928,7 +1937,7 @@ internal class Atlas {
     // Only guardian seals close links. Height, momentum and the one-way
     // landings decide which climbs a player can make.
     fun unlock(keys: Int, deepOpen: Boolean = true) {
-        liftCount = 0
+        movingCount = 0
         pool.reset()
         for (c in cells) {
             c.blocks.fill(vacant)
@@ -1944,7 +1953,8 @@ internal class Atlas {
             c.exits = exits
             c.gates = 0
             terrain(c)
-            if (c.lift >= 0 || c.kind == Place.CRUMBLE) lifts[liftCount++] = c.id
+            if (c.lift >= 0) moving[movingCount++] = c.id
+            else c.crumbleSlot = crumbleSlot(c).toByte()
         }
     }
 
@@ -2036,6 +2046,8 @@ internal class Atlas {
     private fun terrain(c: Chunk) {
         val exits = c.exits
         c.count = 0
+        c.crumbleSlot = -1
+        c.crumble = 0
         val south = exits and Way.S != 0
         val north = exits and Way.N != 0
         val arena = c.lair >= 0
@@ -2236,12 +2248,25 @@ internal class Atlas {
 
     fun moveLifts(tick: Int, body: Runner) {
         motorTick = tick
-        for (i in 0 until liftCount) {
-            val c = cells[lifts[i]]
-            if (c.kind == Place.CRUMBLE) {
-                c.updateCrumble(body)
+        // Only touched ledges need a clock. Check both feet at room seams,
+        // then keep ticking active ledges even after they leave the screen.
+        if (body.grounded) visit(body.x-Runner.RADIUS+1,body.y,body.x+Runner.RADIUS-1,body.y) { c ->
+            if (c.crumbleSlot >= 0 && c.crumble.toInt() == 0) {
+                val deck = c.crumbleDeck
+                if (body.y == deck.top && body.x+Runner.RADIUS > deck.left && body.x-Runner.RADIUS < deck.right)
+                    moving[movingCount++] = c.id
+            }
+        }
+        var i = 0
+        while (i < movingCount) {
+            val c = cells[moving[i]]
+            if (c.lift < 0) {
+                if (c.crumbleSlot >= 0) c.updateCrumble()
+                if (c.crumble.toInt() == 0) moving[i] = moving[--movingCount]
+                else i++
                 continue
             }
+            i++
             val platform = c.blocks[c.lift]
             val x = c.x+driveX(c,tick)
             val y = c.y+driveY(c,tick)

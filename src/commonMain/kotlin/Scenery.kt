@@ -6,10 +6,17 @@ import com.kengine.render.RenderContext
 // a 480px skyline so it keeps moving in the same direction across rooms.
 internal fun Astra.panorama(r: RenderContext) {
     val c = backdrop
+    if (c.interior) {
+        // Four identical open bays frame the district sky. Wrap by one
+        // bay at a time, well outside both edges of the visible area.
+        val shift = 60-cameraX/4%120
+        if (r.supportsWorld3D) window.anchored(r,WorldArt.GALLERY,cameraX+shift,cameraY,180)
+        else r.gallery(160+shift)
+        return
+    }
     val landscape = when {
-        c.zone == 1 && !c.interior || c.room == 0 && c.row == world.cells[world.coast].row -> WorldArt.COAST
-        c.room == 0 || c.kind == Place.CITY || c.kind == Place.TERRACE ||
-            c.interior && !c.vault && (c.zone == 0 || c.zone == 3) -> WorldArt.CITY
+        c.zone == 1 || c.room == 0 && c.row == world.cells[world.coast].row -> WorldArt.COAST
+        c.room == 0 || c.kind == Place.CITY || c.kind == Place.TERRACE -> WorldArt.CITY
         else -> return
     }
     val scroll = cameraX/3
@@ -19,6 +26,24 @@ internal fun Astra.panorama(r: RenderContext) {
         if (x < cameraX-408 || x > cameraX+408) continue
         if (r.supportsWorld3D) window.anchored(r,landscape,x,y,150)
         else r.skyline(x-cameraX+160,landscape == WorldArt.COAST)
+    }
+}
+
+private fun RenderContext.gallery(center: Int) {
+    val stone = 0xff321926.toInt()
+    val edge = 0xff69415e.toInt()
+    fillRect(0,0,320,29,stone)
+    fillRect(0,197,320,43,stone)
+    fillRect(0,197,320,2,edge)
+    for (i in -2..2) {
+        val x = center+i*120
+        if (x !in -60..380) continue
+        drawTriangle(x-60,28,x,28,x,84,stone)
+        drawTriangle(x,28,x+60,28,x,84,stone)
+        fillRect(x-7,40,14,160,stone)
+        fillRect(x-5,77,2,113,edge)
+        fillRect(x-12,74,24,3,edge)
+        fillRect(x-10,186,20,3,edge)
     }
 }
 

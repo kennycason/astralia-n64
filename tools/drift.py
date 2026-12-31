@@ -1,4 +1,4 @@
-"""Drift, an eight-bar 120 BPM loop for Astra 64's title and ending."""
+"""Drift, an eight-bar 128.57 BPM loop for Astra 64's title and ending."""
 from math import exp, pi, sin, tanh, tau
 from pathlib import Path
 from random import Random
@@ -6,7 +6,8 @@ import struct
 import wave
 
 RATE = 22050
-BAR = 2 * RATE
+BEAT = 28 * RATE // 60
+BAR = 4 * BEAT
 
 
 def hz(note):
@@ -47,17 +48,20 @@ def build():
 
         for key in chord:
             w = tau*hz(key)
-            note(band, step(0), 2.04, .042,
+            note(band, step(0), BAR/RATE+.04, .042,
                  lambda t: sin(w*t+.32*sin(9*t))+.58*sin(w*1.004*t), .095)
-            for col in (2, 7, 10, 14):
-                note(band, step(col), .17, .081,
+            for col in (2, 6, 10, 14):
+                note(band, step(col), .16, .094,
                      lambda t: sin(w*t+.78*exp(-18*t)*sin(3*w*t))*exp(-8*t))
 
-        for col, offset, length in [(0,0,.28),(3,12,.11),(5,0,.23),(7,7,.10),
-                                    (8,0,.20),(10,12,.21),(13,7,.12),(15,12,.10)]:
-            w = tau*hz(bass+offset)
-            note(band, step(col), length, .29, lambda t: tanh(1.25*sin(w*t) +
-                 .49*sin(2*w*t)+.34*exp(-12*t)*sin(3*w*t))*exp(-2.3*t))
+        for col in (2,6,10,14):
+            w = tau*hz(bass)
+            note(band, step(col), .22, .48, lambda t: (tanh(1.98*sin(w*t) +
+                 .73*sin(2*w*t)+.76*exp(-16*t)*sin(5*w*t))+.32*sin(2*w*t))*exp(-2.1*t))
+        for col in (3,11,15):
+            w = tau*hz(bass+(19 if col == 15 else 12))
+            note(band, step(col), .11, .19, lambda t:
+                 (sin(w*t)+.6*sin(3*w*t)+.26*sin(4*w*t))*exp(-18*t))
 
         for col, key in calls[bar]:
             w = tau*hz(key)
@@ -65,16 +69,14 @@ def build():
                  (sin(w*t+.085*sin(33*t)+.5*exp(-18*t)*sin(w*2*t)) +
                   .5*sin(w*1.003*t)+.25*sin(w*.5*t))*exp(-6*t))
 
-        for col in range(0,16,4):
-            note(drums,step(col),.26,.60,lambda t:
-                 sin(tau*(51*t+2.2*(1-exp(-45*t))))*exp(-14*t),.001)
+        # Score.kt keeps the live kick on the common clock across menus.
         for col in (4,12):
-            note(drums,step(col),.19,.26,lambda t:
+            note(drums,step(col),.19,.40,lambda t:
                  (.51*sin(tau*189*t)+rng.uniform(-1,1))*exp(-17*t))
         for col in range(1,16,2):
             note(drums,step(col+.09),.05,.045,lambda t:rng.uniform(-1,1)*exp(-63*t),.001)
         for col in (2,6,10,14):
-            note(drums,step(col),.14,.105,lambda t:rng.uniform(-1,1)*exp(-25*t),.001)
+            note(drums,step(col),.14,.33,lambda t:rng.uniform(-1,1)*exp(-25*t),.001)
 
     # Wrap the dotted-eighth delay through the loop. Duck the chords and
     # bass under each kick before the final gentle saturation.
@@ -82,12 +84,13 @@ def build():
     for i in range(size):
         # Start ducking 6 ms before the kick, including the wrap to bar
         # one. An instantaneous gain change clicks on sustained notes.
-        beat = BAR//4
-        phase = i % beat
-        attack = max(0., 1-(beat-phase)/(.006*RATE))
+        phase = i % BEAT
+        attack = max(0., 1-(BEAT-phase)/(.006*RATE))
         pulse = 1-.73*max(exp(-17*phase/RATE), sin(.5*pi*attack)**2)
-        hook = lead[i]+.32*lead[i-round(.375*RATE)]+.14*lead[i-round(.75*RATE)]
-        value = tanh(1.54*(drums[i]+pulse*(band[i]+hook)))
+        hook = lead[i]+.32*lead[i-round(3*BEAT/4)]+.14*lead[i-round(3*BEAT/2)]
+        # The same treble roll-off as the live kit, wrapped through bar one.
+        kit = .15*drums[i-1]+.70*drums[i]+.15*drums[(i+1)%size]
+        value = tanh(1.54*(kit+pulse*(band[i]+hook)))
         data.extend(struct.pack("<h",round(30900*value)))
     with wave.open(str(Path(__file__).resolve().parents[1]/"assets/drift.wav"), "wb") as out:
         out.setparams((1,2,RATE,0,"NONE","not compressed"))

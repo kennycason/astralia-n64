@@ -1021,6 +1021,7 @@ class Astra(
         }
         tick = (tick+1) and 8191
         world.moveLifts(tick,body)
+        if (here.crumble.toInt() == CRUMBLE_BREAK) combatSounds.ledgeFalls()
         if (timer > 0) timer--
         if (pickupTicks > 0) pickupTicks--
         if (grace > 0) grace--

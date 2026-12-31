@@ -1,8 +1,11 @@
 package game.astra
 
+import com.kengine.audio.AudioAssetId
+import com.kengine.audio.AudioContext
 import com.kengine.input.InputButton
 import com.kengine.input.InputButton.*
 import com.kengine.input.InputState
+import com.kengine.render.RenderCommandType
 import com.kengine.render.RenderContext
 import kotlin.test.*
 
@@ -256,6 +259,110 @@ class CourseTest {
         assertEquals(count,c.count)
         assertEquals(0,c.crumble.toInt())
         assertSame(deck,c.blocks[c.count-1])
+    }
+
+    @Test fun dryCrumbleLedgesVaryBySeedButStayPutWhenGatesOpen() {
+        val a = Atlas()
+        val layouts = mutableSetOf<List<Int>>()
+        for (seed in 0..7) {
+            a.generate(seed)
+            a.openEmpyrean()
+            a.unlock(0,false)
+            fun layout() = a.cells.map { c ->
+                if (c.crumbleSlot < 0) -1 else c.crumbleDeck.left+Atlas.WIDTH*c.crumbleDeck.top
+            }
+            val locked = layout()
+            assertTrue(layouts.add(locked))
+            a.unlock(Doors.ALL)
+            assertEquals(locked,layout())
+            val dry = a.cells.filter { it.crumbleSlot >= 0 && !it.crossing && it.trap.toInt() == 0 }
+            assertEquals((0..Empyrean.ZONE).toSet(),dry.map { it.zone }.toSet())
+            assertTrue(dry.count { !it.interior && !it.tower } > 80)
+            assertTrue(dry.count { it.interior } > 15)
+            assertTrue(dry.count { it.tower } > 15)
+            assertTrue(dry.any { it.links and Way.N != 0 } && dry.any { it.links and Way.N == 0 })
+            for (c in dry) {
+                assertTrue(c.crumbleDeck.oneWay && c.crumbleDeck.bottom > c.y)
+                assertTrue(c.lift < 0 && c.lair < 0 && !c.climb && !c.guarded && !c.instrument)
+                assertTrue(c.id != a.start && c.door < 0 && c.shortcutWalls == 0)
+                assertEquals(0,a.boosterRoute.way(c.id) or a.skillRoute.way(c.id))
+            }
+        }
+    }
+
+    @Test fun twoLowerStepsCanFallAndRecoverIndependentlyOffscreen() {
+        val a = Atlas().apply { generate(1) }
+        val b = Runner(a)
+        val rooms = a.cells.filter { it.crumbleSlot >= 0 && it.crumbleSlot < it.count-1 && !it.crossing }
+        val first = rooms.first { it.crumbleDeck.width == 96 }
+        val next = rooms.first { it.crumbleDeck.width == 128 }
+        val before = first.blocks.take(first.count)
+        val deck = first.crumbleDeck
+        val second = next.crumbleDeck
+        var tick = 0
+        fun waitOn(d: Block, time: Int) {
+            b.reset(d.left+d.width/2,d.top)
+            repeat(time) { a.moveLifts(tick++,b) }
+        }
+        waitOn(before.last(),40)
+        assertEquals(0,first.crumble.toInt())
+        waitOn(deck,10)
+        waitOn(second,22)
+        assertSame(deck,first.crumbleDeck)
+        assertEquals(before.toSet()-deck,first.blocks.take(first.count).toSet())
+        assertEquals(22,next.crumble.toInt())
+        b.reset(a.cells[a.start].centerX,a.cells[a.start].y+16)
+        repeat(76) { a.moveLifts(tick++,b) }
+        assertEquals(before,first.blocks.take(first.count))
+        assertEquals(0,first.crumble.toInt())
+        assertEquals(98,next.crumble.toInt())
+        assertFalse(second in next.blocks.take(next.count))
+        repeat(10) { a.moveLifts(tick++,b) }
+        assertEquals(0,next.crumble.toInt())
+        assertSame(second,next.blocks[next.crumbleSlot.toInt()])
+        waitOn(deck,32)
+        a.unlock(Doors.ALL)
+        assertEquals(0,first.crumble.toInt())
+        waitOn(first.crumbleDeck,1)
+        assertEquals(1,first.crumble.toInt())
+    }
+
+    @Test fun cracksFitBothLedgeWidthsAndTheFallHasOneLocalSound() {
+        val g = game()
+        val r = RenderContext(512)
+        val audio = AudioContext(16)
+        val sound = AudioAssetId.sound("crumble")
+        for (width in listOf(96,128)) {
+            val c = g.world.cells.first { it.crumbleSlot >= 0 && !it.crossing && !it.enemy &&
+                it.trap.toInt() == 0 && it.crumbleDeck.width == width && it.crumbleDeck.bottom < it.y+110 }
+            val d = c.crumbleDeck
+            g.visit(c)
+            g.body.reset(d.left+width/2,d.top)
+            fun checkStripe(color: Int) {
+                g.cameraX = c.centerX
+                g.cameraY = c.y+120
+                for (mesh in listOf(false,true)) {
+                    r.beginFrame(320,240,mesh)
+                    g.draw(r)
+                    assertEquals(0,r.droppedCommandCount)
+                    assertTrue((0 until r.commandCount).any {
+                        r.commandField(it,0) == RenderCommandType.FILL_RECT &&
+                            r.commandField(it,1) == d.left-c.x && r.commandField(it,2) == c.y+240-d.top &&
+                            r.commandField(it,3) == width && r.commandField(it,5) == color
+                    })
+                }
+            }
+            checkStripe(GOLD)
+            repeat(36) { t ->
+                g.update(idle)
+                audio.beginFrame()
+                g.audio(audio)
+                assertEquals(if (t == 31) 1 else 0,(0 until audio.commandCount).count { audio.commandField(it,1) == sound })
+                if (t == 30) checkStripe(PINK)
+                if (t == 31) assertFalse(g.body.grounded)
+            }
+            assertTrue(g.body.y < d.top)
+        }
     }
 
     @Test fun everyDistrictOffersTwoPermanentPiecesEvenAtFullHealth() {

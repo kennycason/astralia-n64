@@ -20,13 +20,24 @@ internal fun Astra.landmark(r: RenderContext, c: Chunk) {
     if (x !in -120..440 || floor !in 0..412) return
     val phase = (tick/4+c.col) and 31
     if (c.door >= 0) {
-        if (r.supportsWorld3D) window.anchored(r,WorldArt.GATEHOUSE,c.centerX,c.y+16,30)
-        else {
-            r.fillRect(x-54,floor-97,108,97,INK)
-            r.drawTriangle(x-63,floor-94,x,floor-149,x+63,floor-94,INK)
+        if (r.supportsWorld3D) {
+            val model = if (c.interior) WorldArt.PORTAL else WorldArt.GATEHOUSE
+            window.anchored(r,model,c.centerX,c.y+16,30)
+        } else {
+            if (c.interior) {
+                r.fillRect(x-32,floor-65,64,65,INK)
+                r.drawTriangle(x-36,floor-65,x,floor-95,x+36,floor-65,INK)
+                for (s in -1..1 step 2) {
+                    r.fillRect(x+s*37-3,floor-63,6,14,AMBER)
+                    r.fillRect(x+s*37-1,floor-60,2,8,PALE)
+                }
+            } else {
+                r.fillRect(x-54,floor-97,108,97,INK)
+                r.drawTriangle(x-63,floor-94,x,floor-149,x+63,floor-94,INK)
+                r.drawSpark(x,floor-101,9,GOLD)
+            }
             r.fillRect(x-24,floor-63,48,63,GLASS)
             r.fillRect(x-20,floor-59,40,59,INK)
-            r.drawSpark(x,floor-101,9,GOLD)
         }
         // Name the destination on approach, including behind a locked gate.
         val dest = world.cells[c.door]
@@ -93,7 +104,7 @@ internal fun Astra.weather(r: RenderContext) {
     val z = backdrop.zone
     val rain = backdrop.kind == Place.GROTTO || z == 1 && !backdrop.interior
     val sheltered = backdrop.kind == Place.WORKS || backdrop.kind == Place.CHIMNEY ||
-        backdrop.kind == Place.PASSAGE || backdrop.vault
+        backdrop.kind == Place.PASSAGE || backdrop.interior
     if (z == 1 && backdrop.vault) {
         // Reflections below the walkable causeway. The ripples follow the
         // bottom deck, so climbing out of the channel leaves them behind.

@@ -138,6 +138,7 @@ private fun Astra.scenery(r: RenderContext) {
             if (c.trap.toInt() != 0 || c.trial && c.shielded) drawTraps(r,c)
             if (c.feature || c.id == world.coast && c.kind == Place.TERRACE) drawFeature(r,c)
         }
+        if (c.crumbleSlot >= 0) drawCrumble(r,c)
         if (c.instrument) instrument(r,c)
         if (world.skyThreshold(c)) {
             if (irisFall == 0) skyGate(r,c)

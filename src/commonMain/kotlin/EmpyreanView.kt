@@ -172,6 +172,7 @@ internal fun Astra.drawEmpyrean(r: RenderContext) {
         if (!window.shows(c)) return@visit
         for (i in 0 until c.count) skyTile(r,c.blocks[i])
         if (c.crossing) drawCourse(r,c)
+        if (c.crumbleSlot >= 0) drawCrumble(r,c)
         if (c.id == Empyrean.ENTRY) skyGate(r,c)
         if (c.temple || c.door >= 0 && c.id != Tower.DOOR) sanctuary(r,c)
         if (c.chart) {

@@ -430,6 +430,7 @@ class UpgradeTest {
             g.body.reset(c.centerX,c.y+16)
             g.update(idle)
             val notes = mutableListOf<Int>()
+            val opening = mutableSetOf<Int>()
             val chords = mutableSetOf<Int>()
             repeat(3200) {
                 audio.beginFrame()
@@ -438,25 +439,29 @@ class UpgradeTest {
                 for (i in 0 until audio.commandCount) {
                     val id = audio.commandField(i,1)
                     if (id == drift) {
-                        assertTrue(z == 0 && it < 7 && audio.commandField(i,2) < 176)
+                        assertTrue(z == 0 && it < 28 && audio.commandField(i,2) < 176)
                         continue
                     }
-                    if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) notes.add(id)
+                    if (audio.commandField(i,0) == AudioCommandType.PLAY_SOUND) {
+                        notes.add(id)
+                        if (it < 28+2*112) opening.add(id)
+                    }
                     else chords.add(id)
                 }
             }
             assertTrue(chords.size >= 4 && notes.size >= 32)
             for (voice in listOf("low","accent","high")) {
                 val id = AudioAssetId.sound("$voice$z")
-                assertTrue(id in notes.take(12) && notes.count { it == id } >= 2,"$voice in zone $z")
+                assertTrue(id in opening && notes.count { it == id } >= 2,"$voice in zone $z")
             }
             assertTrue(arrangements.add(notes))
         }
         g.title = true
-        repeat(12) {
+        repeat(12+28) {
             audio.beginFrame()
             g.audio(audio)
             if (audio.commandCount > 0 && audio.commandField(0,1) == drift) {
+                assertEquals(0,(1+6*3200+it)%28)
                 assertEquals(176,audio.commandField(0,2))
                 return
             }

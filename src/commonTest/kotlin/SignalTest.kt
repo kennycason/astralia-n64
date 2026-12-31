@@ -42,6 +42,34 @@ class SignalTest {
         }
     }
 
+    @Test fun holdingRunMirrorsTheApproachSpeedThroughABufferedWallKick() {
+        val c = map.cells[map.start]
+        c.count = 0
+        c.block(WorldArt.FLOOR,0,0,320,16)
+        for (x in listOf(0,304)) c.block(WorldArt.WALL,x,16,16,224)
+        for (side in listOf(-1,1)) for (boost in listOf(false,true)) {
+            for (release in listOf(false,true)) for (early in listOf(false,true)) {
+                val b = Runner(map)
+                if (boost) b.gear = Gear.BOOSTER or Gear.KINETIC
+                b.reset(c.centerX-side*126,c.y+16)
+                for (t in 0 until 90) {
+                    val jump = b.grounded && (b.x-c.centerX)*side >= 72
+                    if (jump) assertEquals(side*(if (boost) 6*Runner.ONE else Runner.DASH),b.vx)
+                    b.step(side,true,false,jump,true,false)
+                    if (!b.grounded && b.vx == 0) break
+                }
+                assertFalse(b.grounded)
+                assertEquals(0,b.vx)
+                b.step(side,!release,false,early,true,false)
+                b.step(-side,true,false,!early,true,false)
+                val speed = if (release) 2*Runner.ONE+0x80 else if (boost) 6*Runner.ONE else Runner.DASH
+                assertEquals(-side*speed,b.vx)
+                assertEquals(boost && !release,b.boosted)
+                assertTrue(b.vy > 0)
+            }
+        }
+    }
+
     @Test fun wallContactAndEarlyPressExpireIndependently() {
         for (delay in 15..16) {
             val b = atWall(-1)

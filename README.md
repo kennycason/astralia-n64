@@ -358,10 +358,15 @@ attack timing and damage stay the same.
 
 Each district has a second family of enemies. Aim for the golden eye in the
 middle. Each district has its own instrument, with separate themes for the
-surface, court, vault and guardian. The music keeps playing on every
-pause page. The sky, weather and music wait for you to cross into the
-next district, so stepping back across a boundary keeps the same song.
-Drift returns at the ending.
+surface, court, vault and guardian. A steady kick connects the themes
+and keeps time on every pause page. The sky and music wait for you to
+cross into the next district, so stepping back across a boundary keeps
+the same song. The new melody enters on the next beat. Drift returns
+at the ending.
+
+Inside a gatehouse, the district sky shows through a row of pointed
+windows. A pair of amber lamps marks the inside of the doorway. The
+drums soften and dust drifts across the room.
 
 The opening shore and Tidal Vault look out over a line of broken cliffs
 and a signal mast. Watch the distant lights move behind the pillars of
@@ -534,6 +539,8 @@ same layout with fresh encounters.
   release A, then press away and A again. You have a quarter second after
   wall contact. Either input can come up to five frames before the other,
   and you can hold away the whole time. A wall kick preserves spare jumps.
+  Hold Z through contact and takeoff to carry your running speed and
+  active blue boost away from the wall. Release Z for a shorter kick.
 - **High Jump** extends a held ground jump from 111 to 156 pixels at rest.
   Tap A for a short hop. Wall kicks and air jumps keep their usual height.
   Any move that reaches a high landing works, even before you find wings.
@@ -600,8 +607,13 @@ Deep. The sloped stone banks stay dry even at high tide.
 
 Gaps range from 176 to 240 pixels. Take a running jump over the open
 ones. The longest pits are deeper and have a single landing off to one
-side. A cracked gold platform falls just over half a second after you
-land on it, then reappears.
+side.
+
+Watch for **cracked gold ledges** in ordinary passages, on climbs, in
+building interiors and in the White Tower. A gold ledge flashes pink
+when stepped on and gives way after just over half a second. Mint dots
+mark where it will return. Each room has at most one of these ledges,
+so you can wait on another step or go straight into your next jump.
 
 If you fall in, keep moving and jump out. You take damage where you land
 and can take another hit when the grace period ends. Look for pink spikes
@@ -958,18 +970,21 @@ route difficulty, all six scores and the return to Drift.
 
 [Score.kt](src/commonMain/kotlin/Score.kt) defines a 24-bar surface theme,
 two eight-bar interior themes and a four-bar guardian theme per district.
-Kengine's `StepSequencer` advances at 60 ticks per second. Each song has its
-own `StepPattern` so entering a different room theme starts on the first
-note even when both songs share a tempo. Give each bar one harmony digit
-and keep the melody rows and both rhythm rows the same length.
+Kengine's `StepSequencer` advances at 60 ticks per second. All themes
+share a 16-step pattern with seven ticks per sixteenth note, or 128.57 BPM.
+The kick lands every 28 ticks, with bass halfway between kicks. A change
+of room starts the new melody at the next kick. The clap stays on beats
+two and four. Give each bar one harmony digit and keep the melody rows
+at six, seven, eight or ten notes per song. Two alternating eight-character
+rows add percussion, plucks and local instruments between eighth notes.
 Each district repeats its opening call every eight bars on a lute, water
 drop, anvil, bass pulse, hollow log or glass bell. The same instrument
 plays a variation inside the court. Electric keys, moving bass chords
 and a kick, clap and hi-hat kit carry the surface and battle themes.
-The guardians switch to a kick-clap pickup at half health.
+Guardians add a hi-hat and clap fill at half health.
 The surface themes trade phrases with their local instrument and change
 the drum pattern in the second half of each eight-bar call. The Empyrean
-has a theme for each level, a separate duel and a quiet four-bar walk
+has three climbing themes, a separate duel and a quiet four-bar walk
 home. The Hell Gate plays a rising chord and the Witness returns it in
 reverse. [AmbienceTest.kt](src/commonTest/kotlin/AmbienceTest.kt)
 checks that pausing keeps the beat and that walking along a district edge
@@ -982,7 +997,7 @@ while seven channels share percussion, melody and effects. Kengine's
 holds it at zero for six ticks so a buffer refill can pick up the fade.
 Astra 64 scales authored levels by 5/3. The mixer smooths voice changes
 and limits combined peaks. Run `python3 tools/score.py` to regenerate
-the 667,216-byte PCM bank. Keep the number of instruments in sync with
+the 577,692-byte PCM bank. Keep the number of instruments in sync with
 `n64.gradle.kts`.
 
 Run `python3 tools/growls.py` to regenerate the six guardian voices in
@@ -997,11 +1012,13 @@ checks these rules.
 Run `python3 tools/resonance.py` to rebuild the low pickup, doorway and
 signal chords independently of the title music and Garden. Run
 `python3 tools/forge.py` to regenerate the Garden pilgrim GLB, sound cues and
-16-second, 120 BPM title loop. Run `python3 tools/drift.py` to regenerate
-only the title loop. Pulse sweeps from 180 to 66 Hz with a quiet attack. [BakeWorld.kt](src/jvmMain/kotlin/BakeWorld.kt) builds the mesh
+eight-bar title loop. Run `python3 tools/drift.py` to regenerate only the
+14.93-second loop. Keep its beat length in sync with `Score.kt`, which
+plays the kick live. Pulse sweeps from 180 to 66 Hz with a quiet attack.
+[BakeWorld.kt](src/jvmMain/kotlin/BakeWorld.kt) builds the mesh
 header. Run `python3 tools/petals.py` with Pillow to regenerate
 `assets/petals.png` for both hosts. The first 16 frames animate two poses
-for each hostile shot. Four beam cores follow. Astra 64 uses 57 of the
+for each hostile shot. Four beam cores follow. Astra 64 uses 59 of the
 64 resident mesh slots. [Cavern.kt](src/commonMain/kotlin/Cavern.kt) uses the district sky
 as the world mesh and offsets instances relative to it. Young hydras share
 the crown model with Iris. A single scale mesh makes up her necks and body.

@@ -13,9 +13,9 @@ class SceneryTest {
 
     // Project the anchor independently, using the camera and mesh commands
     // delivered to the GL host. At 320x240 the focal length is 120*500/200.
-    private fun screen(i: Int, axis: Int): Int {
-        val distance = r.commandField(0,3)-r.commandField(i,3)
-        val offset = r.commandField(i,axis)-r.commandField(0,axis)
+    private fun screen(i: Int, axis: Int, camera: Int = 0): Int {
+        val distance = r.commandField(camera,3)-r.commandField(i,3)
+        val offset = r.commandField(i,axis)-r.commandField(camera,axis)
         return (offset*300.0/distance).roundToInt()
     }
 
@@ -85,6 +85,43 @@ class SceneryTest {
                     right = x+240
                 }
                 assertTrue(right >= 160)
+            }
+        }
+    }
+
+    @Test fun courtAndVaultWindowsFrameTheSkyOnlyIndoors() {
+        val g = Astra().apply { begin(1) }
+        for (z in 0 until Atlas.ZONES) {
+            val front = g.world.cells[g.world.entrances[z]]
+            val back = g.world.cells[g.world.backDoors[z]]
+            for (c in listOf(front,g.world.cells[front.door],g.world.cells[back.door],back)) {
+                g.body.reset(c.centerX,c.y+16)
+                g.update(InputState())
+                assertSame(c,g.backdrop)
+                // This diagnostic relocation bypasses the normal door camera cut.
+                g.cameraX = c.centerX
+                g.cameraY = c.y+120
+                for (mesh in listOf(false,true)) {
+                    r.beginFrame(320,240,mesh)
+                    g.draw(r)
+                    assertEquals(0,r.droppedCommandCount)
+                    if (!mesh) continue
+                    val camera = (0 until r.commandCount).single {
+                        r.commandField(it,0) == RenderCommandType.DRAW_WORLD_3D
+                    }
+                    assertEquals(WorldArt.SKY+z,r.commandField(camera,6))
+                    val doorway = if (c.interior) WorldArt.PORTAL else WorldArt.GATEHOUSE
+                    assertTrue((1 until r.commandCount).any {
+                        r.commandField(it,0) == RenderCommandType.DRAW_MESH_3D &&
+                            r.commandField(it,5) == doorway
+                    })
+                    val gallery = (1 until r.commandCount).filter {
+                        r.commandField(it,0) == RenderCommandType.DRAW_MESH_3D &&
+                            r.commandField(it,5) == WorldArt.GALLERY
+                    }
+                    assertEquals(if (c.interior) 1 else 0,gallery.size)
+                    if (c.interior) assertTrue(abs(screen(gallery.single(),1,camera)) <= 60)
+                }
             }
         }
     }

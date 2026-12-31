@@ -58,8 +58,7 @@ internal class Lessons {
             c.kind == Place.CHIMNEY || c.kind == Place.NEEDLE -> Lesson.WALL
             c.kind == Place.RUNWAY -> if (g.body.hasBooster) Lesson.CHARGE else Lesson.TRIPLE
             c.kind == Place.ASCENT -> Lesson.DOUBLE
-            c.kind == Place.CRUMBLE -> Lesson.CRUMBLE
-            c.crossing -> Lesson.OVERLOOK
+            c.crossing -> if (c.crumbleSlot >= 0) Lesson.CRUMBLE else Lesson.OVERLOOK
             c.id == g.world.ascent && g.world.start == g.world.coast -> Lesson.TURN
             c.id == g.world.ascent+Atlas.COLS && g.world.start == g.world.coast && !g.body.hasBooster -> Lesson.RELAY
             c.id == g.world.junction-Atlas.COLS -> Lesson.FORK
@@ -74,6 +73,7 @@ internal class Lessons {
             c.chart -> Lesson.MAP
             c.shard -> Lesson.MEMORY
             c.shrine -> Lesson.SHRINE
+            c.crumbleSlot >= 0 -> Lesson.CRUMBLE
             c.basin >= 4 -> Lesson.OVERLOOK
             c.basin == 2 && g.gear and Gear.HIGH_JUMP != 0 -> Lesson.CREST
             c.basin == 2 -> Lesson.BASIN
